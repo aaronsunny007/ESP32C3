@@ -12,11 +12,13 @@ static const float RESTART_MS = 600;        // a game over ignores taps this lon
 RTC_DATA_ATTR uint32_t dinoHighScore = 0;
 
 static float randomGap(float speed) { return 55 + speed * 0.4f + (float)(esp_random() % 70); }
+static float snackGap() { return 180 + (float)(esp_random() % 220); }   // px between leaves
 
 void dinoReset(DinoGame &g) {
   g = DinoGame();
   g.speed = START_SPEED;
   g.nextGap = 60;
+  g.nextSnack = 150;
 }
 
 void dinoJump(DinoGame &g) {
@@ -38,7 +40,7 @@ void dinoUpdate(DinoGame &g, uint32_t dtMs) {
   float step = g.speed * dt;
   g.distance += step;
 
-  // the dino
+  // the panda
   if (g.y > 0 || g.vy > 0) {
     g.vy -= GRAVITY * dt;
     g.y += g.vy * dt;
@@ -64,8 +66,36 @@ void dinoUpdate(DinoGame &g, uint32_t dtMs) {
     g.nextGap = randomGap(g.speed);
   }
 
+  // the leaves in the air
+  g.nextSnack -= step;
+  for (auto &s : g.snacks) {
+    if (!s.used) continue;
+    s.x -= step;
+    if (s.x + 6 < 0) s.used = false;
+  }
+  if (g.nextSnack <= 0) {
+    for (auto &s : g.snacks) {
+      if (s.used) continue;
+      s.used = true;
+      s.x = 128;
+      s.h = 26 + esp_random() % 11;   // always above a standing panda: you have to jump
+      break;
+    }
+    g.nextSnack = snackGap();
+  }
+
   // a hit: the panda's box (a little smaller than the drawing) against each bamboo
   float dinoBottom = g.y, dinoTop = g.y + RUNNER_H - 3;
+  for (auto &s : g.snacks) {          // a leaf caught: points, and the panda munches it
+    if (!s.used) continue;
+    bool overlapX = s.x < DINO_X + DINO_W - 2 && s.x + 6 > DINO_X + 2;
+    bool overlapY = dinoBottom < s.h + 2 && dinoTop + 2 > s.h - 2;
+    if (overlapX && overlapY) {
+      s.used = false;
+      g.bonus += SNACK_POINTS;
+      g.munchAt = millis();
+    }
+  }
   for (auto &c : g.cacti) {
     if (!c.used) continue;
     bool overlapX = c.x < DINO_X + DINO_W - 3 && c.x + c.w > DINO_X + 3;
@@ -73,6 +103,7 @@ void dinoUpdate(DinoGame &g, uint32_t dtMs) {
     if (overlapX && overlapY) {
       g.phase = DinoGame::OVER;
       g.overAt = millis();
+      g.newBest = g.score() > dinoHighScore && dinoHighScore > 0;   // not on the very first game
       if (g.score() > dinoHighScore) dinoHighScore = g.score();
       return;
     }

@@ -8,6 +8,8 @@
 #include "panda_anim.h"
 #include "greeting_img.h"
 #include "music_img.h"
+#define STR_(x) #x
+#define STR(x) STR_(x)
 #include "ble_link.h"
 #if WIFI_MODE
 #include <WiFi.h>
@@ -530,11 +532,80 @@ static const char *const RUNNER_ROWS[RUNNER_H] = {
 };
 static const char *const RUNNER_LEGS_B[2] = {".....###..###.......", "......##..##........"};
 
-static void drawDino(int x, int y, bool legsB) {
-  for (int r = 0; r < RUNNER_H; r++) {
-    const char *row = (legsB && r >= RUNNER_H - 2) ? RUNNER_LEGS_B[r - (RUNNER_H - 2)] : RUNNER_ROWS[r];
-    for (int c = 0; c < RUNNER_W; c++)
-      if (row[c] == '#') display.drawPixel(x + c, y + r, SSD1306_WHITE);
+// Game over: the panda sits down and eats a bamboo stalk (drawn in code, it gets shorter).
+// Rows 0-9 are the head from RUNNER_ROWS; these are rows 10-17.
+static const char *const SIT_BODY[8] = {
+  ".......#########....", "....###########.##..", "...#############....", "..##############....",
+  "..##############....", "..#############.....", "##.###########.#....", "####.........###....",
+};
+// A new best score: the panda dances, arms up (rows 10-17; the legs swap each beat).
+static const char *const DANCE_BODY[8] = {
+  ".......#########....", "..#.############.#..", "..###.#########.##..", "....###########.....",
+  "....##########......", "....##########......", "....###....###......", "...###......###.....",
+};
+
+// Draws picture rows; the dark pixels inside the outline are drawn dark too, so the sky
+// (clouds, stars) never shows through the eye patches.
+static void drawRows(int x, int y, const char *const *rows, int count) {
+  for (int r = 0; r < count; r++) {
+    const char *row = rows[r];
+    int first = -1, last = -1;
+    for (int c = 0; c < RUNNER_W; c++) if (row[c] == '#') { if (first < 0) first = c; last = c; }
+    for (int c = first; first >= 0 && c <= last; c++)
+      display.drawPixel(x + c, y + r, row[c] == '#' ? SSD1306_WHITE : SSD1306_BLACK);
+  }
+}
+
+// pose: 0 running (legsB = the other leg picture), 1 sitting (chew = mouth open), 2 dancing
+static void drawDino(int x, int y, bool legsB, int pose = 0, bool chew = false) {
+  drawRows(x, y, RUNNER_ROWS, 10);                             // the head, always the same
+  if (pose == 1) {
+    drawRows(x, y + 10, SIT_BODY, 8);
+    if (chew) display.drawFastHLine(x + 11, y + 10, 2, SSD1306_BLACK);   // mouth open
+  } else if (pose == 2) {
+    drawRows(x, y + 10, DANCE_BODY, 8);
+  } else {
+    drawRows(x, y + 10, RUNNER_ROWS + 10, RUNNER_H - 12);
+    drawRows(x, y + RUNNER_H - 2, legsB ? RUNNER_LEGS_B : RUNNER_ROWS + RUNNER_H - 2, 2);
+  }
+}
+
+// A bamboo leaf floating in the air (a snack), 6x4, centred on (x + 3, y).
+static void drawLeaf(int x, int y) {
+  static const char *const LEAF[4] = {"....##", "..####", ".####.", "##...."};
+  for (int r = 0; r < 4; r++)
+    for (int c = 0; c < 6; c++)
+      if (LEAF[r][c] == '#') display.drawPixel(x + c, y - 2 + r, SSD1306_WHITE);
+}
+
+// The sky: the sun and two drifting clouds by day, the moon and twinkling stars by night.
+static void drawSky(bool night, int run, bool clouds) {
+  const int cx = 108, cy = 16;                                 // clear of the score and the texts
+  if (night) {
+    display.fillCircle(cx, cy, 5, SSD1306_WHITE);              // crescent moon
+    display.fillCircle(cx + 3, cy - 2, 5, SSD1306_BLACK);
+    static const uint8_t STARS[][2] = {{20, 12}, {44, 22}, {66, 10}, {86, 30}, {58, 34}, {30, 30}, {120, 34}, {96, 12}};
+    unsigned long tw = millis() / 350;
+    for (int i = 0; i < 8; i++) {
+      int sx = ((STARS[i][0] - run / 16) % SCREEN_WIDTH + SCREEN_WIDTH) % SCREEN_WIDTH;   // they drift slowly
+      if ((tw + i) % 4) display.drawPixel(sx, STARS[i][1], SSD1306_WHITE);
+      else { display.drawPixel(sx - 1, STARS[i][1], SSD1306_WHITE); display.drawPixel(sx + 1, STARS[i][1], SSD1306_WHITE); }
+    }
+  } else {
+    display.drawCircle(cx, cy, 4, SSD1306_WHITE);              // sun with rays
+    for (int k = 0; k < 8; k++) {
+      float a = k * PI / 4;
+      display.drawLine(cx + cos(a) * 6, cy + sin(a) * 6, cx + cos(a) * 8, cy + sin(a) * 8, SSD1306_WHITE);
+    }
+    for (int i = 0; clouds && i < 2; i++) {                    // clouds: an outline, filled shape minus a smaller one
+      int x = SCREEN_WIDTH + 20 - ((run / 6 + i * 70) % (SCREEN_WIDTH + 40)), y = 10 + i * 5;
+      display.fillRoundRect(x, y + 3, 16, 5, 2, SSD1306_WHITE);
+      display.fillCircle(x + 5, y + 3, 3, SSD1306_WHITE);
+      display.fillCircle(x + 10, y + 2, 4, SSD1306_WHITE);
+      display.fillRoundRect(x + 1, y + 4, 14, 3, 1, SSD1306_BLACK);
+      display.fillCircle(x + 5, y + 3, 2, SSD1306_BLACK);
+      display.fillCircle(x + 10, y + 2, 3, SSD1306_BLACK);
+    }
   }
 }
 
@@ -555,9 +626,11 @@ static void drawBamboo(int x, int ground, int h, bool leafRight) {
 }
 
 void uiDino(const DinoGame &g) {
-  const int ground = 60;
+  const int ground = 60, px = 8;           // px: the panda's left edge (dino.cpp uses the same)
   display.clearDisplay();
   int run = (int)g.distance;
+  unsigned long now = millis();
+  if (g.phase != DinoGame::OVER) drawSky(g.night(), run, g.phase == DinoGame::RUNNING);   // the game-over box goes there
   for (int x = 0; x < SCREEN_WIDTH; x++)   // the ground, with small stones moving past
     if (((x + run) % 9) < 7) display.drawPixel(x, ground, SSD1306_WHITE);
   for (int i = 0; i < 4; i++) display.drawPixel((SCREEN_WIDTH - ((run / 2 + i * 37) % SCREEN_WIDTH)), ground + 2, SSD1306_WHITE);
@@ -567,20 +640,51 @@ void uiDino(const DinoGame &g) {
     drawBamboo(x, ground, c.h, true);
     if (c.w >= 8) drawBamboo(x + 5, ground, c.h - 4, false);
   }
-  bool onGround = g.y < 0.5f;
-  drawDino(8, ground - RUNNER_H - (int)g.y, onGround && g.phase == DinoGame::RUNNING && (run / 6) % 2);
+  for (const auto &s : g.snacks)           // leaves to catch, bobbing a little
+    if (s.used) drawLeaf((int)s.x, ground - s.h + (int)((now / 250 + (int)s.x / 9) % 2));
+
+  int py = ground - RUNNER_H;
+  if (g.phase == DinoGame::OVER) {
+    unsigned long t = now - g.overAt;
+    if (g.newBest) {                       // dance: hop and swap legs each beat
+      bool beat = (t / 300) % 2;
+      drawDino(px, py - (beat ? 3 : 0), false, 2);
+      for (int k = 0; k < 3; k++)          // sparkles around it
+        if ((t / 200 + k) % 3 == 0) {
+          int sx = px + 3 + k * 8, sy = py - 6 - (k % 2) * 4;
+          display.drawFastHLine(sx - 1, sy, 3, SSD1306_WHITE);
+          display.drawFastVLine(sx, sy - 1, 3, SSD1306_WHITE);
+        }
+    } else {                               // sit and eat the stalk, bite by bite
+      int bitten = min((int)(t / 700), 8);
+      drawDino(px, py, false, 1, (t / 350) % 2);
+      display.fillRect(px + 17, py + 3 + bitten, 2, 15 - bitten, SSD1306_WHITE);
+      if (bitten < 8) display.drawLine(px + 19, py + 5 + bitten, px + 21, py + 2 + bitten, SSD1306_WHITE);   // its leaf
+    }
+  } else {
+    bool onGround = g.y < 0.5f;
+    drawDino(px, py - (int)g.y, onGround && g.phase == DinoGame::RUNNING && (run / 6) % 2);
+    if (now - g.munchAt < 500 && g.munchAt) {   // just caught a leaf: munch it, show the points
+      display.drawLine(px + 12, py - (int)g.y + 10, px + 15, py - (int)g.y + 8, SSD1306_WHITE);
+      display.setCursor(px + 20, py - (int)g.y - 2);
+      display.print("+" STR(SNACK_POINTS));
+    }
+  }
+
   char buf[24];
   snprintf(buf, sizeof(buf), "HI %05lu %05lu", (unsigned long)dinoHighScore, (unsigned long)g.score());
   display.setCursor(SCREEN_WIDTH - strlen(buf) * 6, 0);
+  display.fillRect(SCREEN_WIDTH - strlen(buf) * 6 - 1, 0, strlen(buf) * 6 + 1, 8, SSD1306_BLACK);
   display.print(buf);
   if (g.phase == DinoGame::READY) {
     centered("Tap to jump", 18);
     centered("hold = back", 30);
   } else if (g.phase == DinoGame::OVER) {
-    display.fillRoundRect(14, 14, SCREEN_WIDTH - 28, 26, 4, SSD1306_BLACK);
-    display.drawRoundRect(14, 14, SCREEN_WIDTH - 28, 26, 4, SSD1306_WHITE);
-    centered("Game over", 18);
-    centered("tap: again", 29);
+    display.fillRoundRect(30, 12, SCREEN_WIDTH - 34, 26, 4, SSD1306_BLACK);
+    display.drawRoundRect(30, 12, SCREEN_WIDTH - 34, 26, 4, SSD1306_WHITE);
+    const char *top = g.newBest ? "NEW BEST!" : "Game over";
+    display.setCursor(30 + (SCREEN_WIDTH - 34 - (int)strlen(top) * 6) / 2, 16); display.print(top);
+    display.setCursor(30 + (SCREEN_WIDTH - 34 - 10 * 6) / 2, 27); display.print("tap: again");
   }
   display.display();
 }
