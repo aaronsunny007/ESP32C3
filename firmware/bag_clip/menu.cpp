@@ -4,18 +4,19 @@
 #include "ui.h"
 #include "dino.h"
 #include "motivation.h"
+#include "pet.h"
 
 // The list, in the order it shows. Change a label here; the behaviour is in menuHold().
-enum Item : uint8_t { IT_MUSIC, IT_DINO, IT_MOTIVATION, IT_GREETING, IT_BRIGHTNESS, IT_INFO, IT_POWER, IT_EXIT, IT_COUNT };
+enum Item : uint8_t { IT_MUSIC, IT_DINO, IT_FEED, IT_MOTIVATION, IT_GREETING, IT_BRIGHTNESS, IT_INFO, IT_POWER, IT_EXIT, IT_COUNT };
 static const char *const LABELS[IT_COUNT] = {
-  "Music player", "Panda run", "Motivation", "Show greeting", "Brightness", "Info", "Power off", "Exit",
+  "Music player", "Panda run", "Feed panda", "Motivation", "Show greeting", "Brightness", "Info", "Power off", "Exit",
 };
 
 // Brightness steps the Brightness screen cycles through (OLED contrast 1-255).
 static const uint8_t BRIGHT_LEVELS[] = {40, 120, 255};
 static const char *const BRIGHT_NAMES[] = {"Low", "Medium", "High"};
 
-enum View : uint8_t { V_OFF, V_LIST, V_MUSIC, V_DINO, V_MOTIVATION, V_BRIGHTNESS };
+enum View : uint8_t { V_OFF, V_LIST, V_MUSIC, V_DINO, V_FEED, V_MOTIVATION, V_BRIGHTNESS };
 static View view = V_OFF;
 static uint8_t sel = 0;            // highlighted item in the list
 static uint8_t quote = 0;          // motivation line on show
@@ -24,6 +25,8 @@ static bool dirty = true;          // redraw at the next loop
 static unsigned long lastTouch = 0, lastDraw = 0, lastStep = 0;
 static Command pending = CMD_TOGGLE;
 static DinoGame game;
+static FeedResult fed = FEED_YUM;  // what Feed panda said
+static unsigned long fedAt = 0;
 
 static void show(View v) { view = v; dirty = true; }
 
@@ -83,6 +86,7 @@ MenuAction menuHold() {
   switch (sel) {
     case IT_MUSIC:      show(V_MUSIC); return MENU_NONE;
     case IT_DINO:       dinoReset(game); show(V_DINO); return MENU_NONE;
+    case IT_FEED:       fed = petFeed(); fedAt = millis(); show(V_FEED); return MENU_NONE;
     case IT_MOTIVATION: quote = randomQuote(); show(V_MOTIVATION); return MENU_NONE;
     case IT_BRIGHTNESS: brightLevel = nearestBright(); show(V_BRIGHTNESS); return MENU_NONE;
     case IT_GREETING:   view = V_OFF; return MENU_GREETING;
@@ -108,7 +112,7 @@ MenuAction menuLoop(const AppState &st) {
 
   // How often each screen is redrawn: the game smoothly, the player for its clock and
   // scrolling title, the rest only when something changed.
-  unsigned long every = view == V_DINO ? 33 : view == V_MUSIC ? 100 : 0;
+  unsigned long every = view == V_DINO ? 33 : view == V_MUSIC ? 100 : (view == V_FEED && now - fedAt < 3400) ? 150 : 0;
   if (!dirty && !(every && now - lastDraw >= every)) return MENU_NONE;
   dirty = false;
   lastDraw = now;
@@ -116,6 +120,7 @@ MenuAction menuLoop(const AppState &st) {
     case V_LIST:       uiMenuList(LABELS, IT_COUNT, sel); break;
     case V_MUSIC:      uiMusic(st); break;
     case V_DINO:       uiDino(game); break;
+    case V_FEED:       uiFeed(fed, petStreak(), now - fedAt); break;
     case V_MOTIVATION: uiMotivation(MOTIVATION[quote], quote + 1, MOTIVATION_COUNT); break;
     case V_BRIGHTNESS: uiBrightness(BRIGHT_NAMES, sizeof(BRIGHT_LEVELS), brightLevel); break;
     default: break;

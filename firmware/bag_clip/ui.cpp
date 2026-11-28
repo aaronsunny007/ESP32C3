@@ -8,6 +8,8 @@
 #include "panda_anim.h"
 #include "greeting_img.h"
 #include "music_img.h"
+#include "mood_img.h"
+#include "pet.h"
 #define STR_(x) #x
 #define STR(x) STR_(x)
 #include "ble_link.h"
@@ -30,6 +32,7 @@ static const uint8_t ICON_PLAY[]  PROGMEM = {0x40, 0x60, 0x70, 0x78, 0x70, 0x60,
 static const uint8_t ICON_PAUSE[] PROGMEM = {0x6C, 0x6C, 0x6C, 0x6C, 0x6C, 0x6C, 0x6C};
 static const uint8_t ICON_BT[]    PROGMEM = {0x30, 0x28, 0xA8, 0x70, 0xA8, 0x28, 0x30};
 static const uint8_t ICON_NOTE[]  PROGMEM = {0x1E, 0x12, 0x12, 0x12, 0x76, 0xF6, 0x60};
+static const uint8_t ICON_HEART[] PROGMEM = {0x6C, 0xFE, 0xFE, 0x7C, 0x38, 0x10, 0x00};
 
 bool uiBegin() {
   Wire.begin(OLED_SDA, OLED_SCL);
@@ -191,8 +194,11 @@ static void drawNowPlaying(const AppState &st) {
     scrollStart = millis();
   }
   int speed = SCROLL_PX_PER_S[constrain(settings.scrollSpeed, 1, 5)];
+  // Left: the album cover, or the panda in headphones (dancing while the song plays). With
+  // a cover, the panda takes over for DANCE_FOR_S seconds every DANCE_EVERY_S.
   bool art = settings.showArt && st.artValid;
-  int x0 = art ? ART_SIZE + 4 : 0;
+  bool dance = !art || (st.playing && (millis() / 1000) % DANCE_EVERY_S >= DANCE_EVERY_S - DANCE_FOR_S);
+  int x0 = ART_SIZE + 4;
 
   drawMarquee(st.title, x0, 11, speed);
   drawMarquee(st.artist, x0, 22, speed);
@@ -201,10 +207,17 @@ static void drawNowPlaying(const AppState &st) {
     snprintf(next, sizeof(next), "\x10 %s", st.nextTitle);   // cp437 right-pointing triangle
     drawMarquee(next, x0, 33, speed);
   }
-  // Mask the scrolled text where the thumbnail goes, then draw the thumbnail.
-  if (art) {
-    display.fillRect(0, 9, x0, 34, SSD1306_BLACK);
+  // Mask the scrolled text where the picture goes, then draw the picture.
+  display.fillRect(0, 9, x0, 34, SSD1306_BLACK);
+  if (!dance) {
     display.drawBitmap(0, 10, st.art, ART_SIZE, ART_SIZE, SSD1306_WHITE);
+  } else if (st.playing) {                     // dance: sway side to side, bob, a note pops up
+    unsigned long beat = millis() / 300;
+    static const int8_t SWAY[4] = {0, 1, 0, -1};
+    display.drawBitmap(1 + SWAY[beat % 4], 10 + (int)(beat % 2), MUSIC_PANDA_VIBE, MUSIC_PANDA_VIBE_W, MUSIC_PANDA_VIBE_H, SSD1306_WHITE);
+    if (beat % 4 < 2) display.drawBitmap(27, 9 + (int)(beat % 2), ICON_NOTE, 7, 7, SSD1306_WHITE);
+  } else {
+    display.drawBitmap(1, 10, MUSIC_PANDA_WAIT, MUSIC_PANDA_VIBE_W, MUSIC_PANDA_VIBE_H, SSD1306_WHITE);
   }
   drawStatusBar(st);   // drawn last so long text never covers it
 
@@ -258,12 +271,47 @@ static bool pandaAdvance() {
   return pgm_read_byte(&PANDA_ANIM_SEQ[pandaStep].frame) != before;
 }
 
+// Which picture the idle panda shows instead of its usual animation (nullptr = the
+// animation): giggling after a pat, hungry, or what it does at this time of day.
+static bool patShowing() { return petPatAt() && millis() - petPatAt() < PAT_SHOW_MS; }
+
+static const uint8_t *moodPicture() {
+  unsigned long now = millis();
+  if (patShowing()) return MOOD_HAPPY;
+  if (petHungry()) return MOOD_HUNGRY;
+  switch (moodNow()) {
+    case MOOD_NIGHT: return MOOD_SLEEP;
+    case MOOD_LUNCH: return (!pandaResting && (now / 400) % 2) ? MOOD_EAT_B : MOOD_EAT_A;
+    case MOOD_MORNING: return (!pandaResting && (now / 1000) % 12 >= 10) ? MOOD_YAWN : nullptr;   // a yawn every 12 s
+    default: return nullptr;
+  }
+}
+
+// The idle panda redraws faster while something moves (hearts, z's, munching).
+static bool pandaBusy() {
+  if (patShowing()) return true;
+  if (pandaResting || petHungry()) return false;
+  Mood m = moodNow();
+  return m == MOOD_LUNCH || m == MOOD_NIGHT;
+}
+
 static void drawPanda(const AppState &st) {
-  uint8_t frame = pgm_read_byte(&PANDA_ANIM_SEQ[pandaStep].frame);
-  display.drawBitmap(0, (SCREEN_HEIGHT - PANDA_ANIM_H) / 2,
-                     PANDA_ANIM_FRAMES_DATA[frame], PANDA_ANIM_W, PANDA_ANIM_H, SSD1306_WHITE);
-  int x = PANDA_ANIM_W + 4;   // text to the right of the animation
-  if (!st.bleConnected && !st.spotifyDirect) {
+  unsigned long now = millis();
+  const uint8_t *pic = moodPicture();
+  int py = (SCREEN_HEIGHT - PANDA_ANIM_H) / 2;
+  if (pic) display.drawBitmap(0, py, pic, PANDA_ANIM_W, PANDA_ANIM_H, SSD1306_WHITE);
+  else display.drawBitmap(0, py, PANDA_ANIM_FRAMES_DATA[pgm_read_byte(&PANDA_ANIM_SEQ[pandaStep].frame)],
+                          PANDA_ANIM_W, PANDA_ANIM_H, SSD1306_WHITE);
+  int x = PANDA_ANIM_W + 4;   // text to the right of the panda
+  Mood mood = moodNow();
+  if (patShowing()) {                          // petted: giggles, hearts float up
+    unsigned long t = now - petPatAt();
+    display.setCursor(x, 6); display.print("Hehe!");
+    for (int k = 0; k < 3; k++) {
+      long hy = 40 - (long)(t / 40) + k * 12;
+      if (hy > 14 && hy < 42) display.drawBitmap(x + 4 + k * 17, (int)hy, ICON_HEART, 7, 7, SSD1306_WHITE);
+    }
+  } else if (!st.bleConnected && !st.spotifyDirect) {
     display.setCursor(x, 6);  display.print("Phone not");
     display.setCursor(x, 16); display.print("connected");
     display.setCursor(x, 28); display.print("zzz");
@@ -275,6 +323,25 @@ static void drawPanda(const AppState &st) {
     display.setCursor(x, 6);  display.print("Paused");
     display.setCursor(x, 18); display.print("tap to");
     display.setCursor(x, 28); display.print("play");
+  } else if (petHungry()) {
+    display.setCursor(x, 6);  display.print("I'm hungry");
+    display.setCursor(x, 18); display.print("Feed me in");
+    display.setCursor(x, 28); display.print("the menu");
+  } else if (mood == MOOD_NIGHT) {
+    display.setCursor(x, 6);  display.print("Good night");
+    int step = pandaResting ? 2 : (int)(now / 500) % 4;   // z, zZ, zZz drifting up
+    const char *zs = "zZz";
+    for (int k = 0; k < 3 && k <= step; k++) {
+      display.setCursor(x + 6 + k * 9, 30 - k * 5);
+      display.print(zs[k]);
+    }
+  } else if (mood == MOOD_MORNING) {
+    display.setCursor(x, 6);  display.print("Good");
+    display.setCursor(x, 16); display.print("morning!");
+  } else if (mood == MOOD_LUNCH) {
+    display.setCursor(x, 6);  display.print("Lunch");
+    display.setCursor(x, 16); display.print("time!");
+    display.setCursor(x, 28); display.print("nom nom");
   } else {
     display.setCursor(x, 6);  display.print("Nothing");
     display.setCursor(x, 16); display.print("playing");
@@ -292,6 +359,11 @@ static void drawInfo(const AppState &st) {
   char line[32];
   display.setCursor(0, 0);
   display.print("Bag Clip v" FW_VERSION);
+  if (clockValid()) {                          // the time from the phone
+    snprintf(line, sizeof(line), "%02d:%02d", clockHour(), clockMinute());
+    display.setCursor(SCREEN_WIDTH - 30, 0);
+    display.print(line);
+  }
   display.setCursor(0, 12);
   display.print(st.appLinked ? "Phone: app linked" : st.bleConnected ? "Phone: connected" : "Phone: not connected");
   display.setCursor(0, 22);
@@ -325,7 +397,7 @@ void uiRender(Screen screen, const AppState &st, bool force) {
     bool newPicture = pandaAdvance() || pandaDirty;
     pandaDirty = false;
     bool hasToast = st.toast[0] && (long)(millis() - st.toastUntil) < 300;   // show and clear it promptly
-    unsigned long refresh = hasToast ? 250UL : pandaResting ? 5000UL : 1000UL;
+    unsigned long refresh = hasToast ? 250UL : pandaBusy() ? 100UL : pandaResting ? 5000UL : 1000UL;
     due = newPicture || millis() - lastFrame >= refresh;
   } else {
     unsigned long interval = (screen == SCR_NOW_PLAYING || screen == SCR_OTA) ? FRAME_MS : 250;
@@ -686,6 +758,37 @@ void uiDino(const DinoGame &g) {
     display.setCursor(30 + (SCREEN_WIDTH - 34 - (int)strlen(top) * 6) / 2, 16); display.print(top);
     display.setCursor(30 + (SCREEN_WIDTH - 34 - 10 * 6) / 2, 27); display.print("tap: again");
   }
+  display.display();
+}
+
+// Feed panda (menu): it munches the bamboo for a few seconds, then smiles. Already fed
+// today: it's full.
+void uiFeed(int result, int streak, unsigned long ms) {
+  display.clearDisplay();
+  bool munching = result != FEED_FULL && ms < 3000;
+  const uint8_t *pic = munching ? ((ms / 300) % 2 ? MOOD_EAT_B : MOOD_EAT_A) : MOOD_HAPPY;
+  display.drawBitmap(0, 0, pic, PANDA_ANIM_W, PANDA_ANIM_H, SSD1306_WHITE);
+  int x = PANDA_ANIM_W + 4;
+  char line[16];
+  if (result == FEED_FULL) {
+    display.setCursor(x, 6);  display.print("I'm full!");
+    display.setCursor(x, 18); display.print("Come back");
+    display.setCursor(x, 28); display.print("tomorrow");
+  } else if (munching) {
+    display.setCursor(x, 6);  display.print("nom nom");
+    display.setCursor(x, 18); display.print("nom...");
+  } else {
+    display.setCursor(x, 6);  display.print("Yum!");
+    display.setCursor(x, 18); display.print("Thank you!");
+    if (result == FEED_YUM) {
+      snprintf(line, sizeof(line), "%d day%s", streak, streak == 1 ? "" : "s");
+      display.setCursor(x, 32); display.print(line);
+      display.setCursor(x, 42); display.print("in a row");
+    }
+    display.drawBitmap(SCREEN_WIDTH - 9, 6, ICON_HEART, 7, 7, SSD1306_WHITE);
+  }
+  display.setCursor(x, 56);
+  display.print("hold:back");
   display.display();
 }
 

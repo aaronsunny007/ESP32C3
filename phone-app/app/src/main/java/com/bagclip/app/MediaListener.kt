@@ -113,7 +113,7 @@ class MediaListener : NotificationListenerService() {
             ?: meta?.description?.title?.toString()
         if (c == null || meta == null || title.isNullOrBlank()) {
             val core = "clear=1\npbat=${phoneBattery()}"
-            if (force || core != lastCore) { lastCore = core; ClipLink.sendNowPlaying(core) }
+            if (force || core != lastCore) { lastCore = core; ClipLink.sendNowPlaying("$core\ntime=${localTime()}") }
             if (lastArtKey != "") { lastArtKey = ""; ClipLink.sendArt(ByteArray(0)) }
             Status.nowPlaying = "Nothing playing"
             return
@@ -137,7 +137,7 @@ class MediaListener : NotificationListenerService() {
         }
         if (force || core != lastCore) {
             lastCore = core
-            ClipLink.sendNowPlaying("$core\npos=${position(state)}")
+            ClipLink.sendNowPlaying("$core\npos=${position(state)}\ntime=${localTime()}")
         }
         Status.nowPlaying = "${if (playing) "▶" else "⏸"} $title — $artist"
 
@@ -151,6 +151,13 @@ class MediaListener : NotificationListenerService() {
             val bytes = try { bmp?.let { ArtDither.convert(it) } } catch (e: Exception) { null }
             ClipLink.sendArt(bytes ?: ByteArray(0))
         }
+    }
+
+    /** The phone's local time in seconds (since 1970, shifted into its time zone): the clip's
+     *  clock for the panda's moods and the daily feeding. Sent with every update. */
+    private fun localTime(): Long {
+        val now = System.currentTimeMillis()
+        return (now + java.util.TimeZone.getDefault().getOffset(now)) / 1000
     }
 
     private fun position(s: PlaybackState?): Long {
