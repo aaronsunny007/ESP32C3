@@ -1,10 +1,14 @@
-// The dino game (menu -> Dino game): tap to jump over the cacti. The game logic lives
-// here; ui.cpp draws it (uiDino).
+// Panda run (menu -> Panda run): tap to make the panda jump over the bamboo. The game
+// logic lives here; ui.cpp draws it (uiDino). (The code still says "dino" and "cactus":
+// it started as a dino game.)
 #pragma once
 #include <Arduino.h>
 
 #define DINO_MAX_CACTI 4
+#define RUNNER_W 20       // the panda picture in ui.cpp is this big
+#define RUNNER_H 18
 
+// One bamboo clump: one stalk (w = 3) or two (w = 8, the second a little shorter).
 struct DinoCactus { float x; uint8_t w, h; bool used; };
 
 struct DinoGame {

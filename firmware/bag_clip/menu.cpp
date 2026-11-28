@@ -8,7 +8,7 @@
 // The list, in the order it shows. Change a label here; the behaviour is in menuHold().
 enum Item : uint8_t { IT_MUSIC, IT_DINO, IT_MOTIVATION, IT_GREETING, IT_BRIGHTNESS, IT_INFO, IT_POWER, IT_EXIT, IT_COUNT };
 static const char *const LABELS[IT_COUNT] = {
-  "Music player", "Dino game", "Motivation", "Show greeting", "Brightness", "Info", "Power off", "Exit",
+  "Music player", "Panda run", "Motivation", "Show greeting", "Brightness", "Info", "Power off", "Exit",
 };
 
 // Brightness steps the Brightness screen cycles through (OLED contrast 1-255).

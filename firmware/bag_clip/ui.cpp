@@ -519,21 +519,39 @@ void uiMusic(const AppState &st) {
   display.display();
 }
 
-// The dino, 16x16, two leg pictures for running.
-static const char *const DINO_ROWS[16] = {
-  "........#######.", ".......##.######", ".......#########", ".......#########",
-  ".......#####....", ".......#######..", "#.....######....", "#....#######....",
-  "##..##########..", "###########.#...", ".#########......", "..########......",
-  "...######.......", "....##.##.......", "....#...#.......", "....##..##......",
+// The panda in Panda run, RUNNER_W x RUNNER_H (dino.h), '#' = lit. The last two rows
+// have two pictures so the legs move while running. Edit the picture here.
+static const char *const RUNNER_ROWS[RUNNER_H] = {
+  ".....###.......###..", "....#...#.....#...#.", "....#...#######...#.", ".....#############..",
+  ".....#############..", ".....###..####..###.", ".....##..#.##..#.##.", ".....##....##....##.",
+  ".....###..####..###.", "......######.#####..", ".......#########....", "....############....",
+  "..#########.###.....", "..#########..##.....", "....########.#......", "....#########.......",
+  "....###....###......", "....###....###......",
 };
-static const char *const DINO_LEGS_B[3] = {"....##.##.......", "....##..#.......", ".......###......"};
+static const char *const RUNNER_LEGS_B[2] = {".....###..###.......", "......##..##........"};
 
 static void drawDino(int x, int y, bool legsB) {
-  for (int r = 0; r < 16; r++) {
-    const char *row = (legsB && r >= 13) ? DINO_LEGS_B[r - 13] : DINO_ROWS[r];
-    for (int c = 0; c < 16; c++)
+  for (int r = 0; r < RUNNER_H; r++) {
+    const char *row = (legsB && r >= RUNNER_H - 2) ? RUNNER_LEGS_B[r - (RUNNER_H - 2)] : RUNNER_ROWS[r];
+    for (int c = 0; c < RUNNER_W; c++)
       if (row[c] == '#') display.drawPixel(x + c, y + r, SSD1306_WHITE);
   }
+}
+
+// One bamboo stalk, 3 px wide and h tall standing on the ground: a slanted cut at the
+// top, a joint every 5 px (a dark notch with the joint ring bulging out under it) and a
+// leaf near the top.
+static void drawBamboo(int x, int ground, int h, bool leafRight) {
+  int top = ground - h;
+  display.fillRect(x, top, 3, h, SSD1306_WHITE);
+  display.drawPixel(leafRight ? x : x + 2, top, SSD1306_BLACK);    // the cut
+  for (int y = ground - 5; y > top + 2; y -= 5) {
+    display.drawPixel(x + 1, y - 1, SSD1306_BLACK);
+    display.drawFastHLine(x - 1, y, 5, SSD1306_WHITE);
+  }
+  int ly = top + 4, dir = leafRight ? 1 : -1, sx = leafRight ? x + 3 : x - 1;
+  display.drawLine(sx, ly, sx + 3 * dir, ly - 3, SSD1306_WHITE);   // leaf
+  display.drawPixel(sx + 2 * dir, ly - 3, SSD1306_WHITE);
 }
 
 void uiDino(const DinoGame &g) {
@@ -543,17 +561,14 @@ void uiDino(const DinoGame &g) {
   for (int x = 0; x < SCREEN_WIDTH; x++)   // the ground, with small stones moving past
     if (((x + run) % 9) < 7) display.drawPixel(x, ground, SSD1306_WHITE);
   for (int i = 0; i < 4; i++) display.drawPixel((SCREEN_WIDTH - ((run / 2 + i * 37) % SCREEN_WIDTH)), ground + 2, SSD1306_WHITE);
-  for (const auto &c : g.cacti) {
+  for (const auto &c : g.cacti) {          // bamboo: one stalk, or two side by side
     if (!c.used) continue;
-    int x = (int)c.x, trunk = max(3, (int)c.w - 4), tx = x + (c.w - trunk) / 2;
-    display.fillRect(tx, ground - c.h, trunk, c.h, SSD1306_WHITE);
-    display.fillRect(x, ground - c.h + 3, 2, 5, SSD1306_WHITE);            // left arm
-    display.fillRect(x, ground - c.h + 7, tx - x, 2, SSD1306_WHITE);
-    display.fillRect(x + c.w - 2, ground - c.h + 5, 2, 4, SSD1306_WHITE);  // right arm
-    display.fillRect(tx + trunk, ground - c.h + 8, x + c.w - tx - trunk, 2, SSD1306_WHITE);
+    int x = (int)c.x;
+    drawBamboo(x, ground, c.h, true);
+    if (c.w >= 8) drawBamboo(x + 5, ground, c.h - 4, false);
   }
   bool onGround = g.y < 0.5f;
-  drawDino(8, ground - 16 - (int)g.y, onGround && g.phase == DinoGame::RUNNING && (run / 6) % 2);
+  drawDino(8, ground - RUNNER_H - (int)g.y, onGround && g.phase == DinoGame::RUNNING && (run / 6) % 2);
   char buf[24];
   snprintf(buf, sizeof(buf), "HI %05lu %05lu", (unsigned long)dinoHighScore, (unsigned long)g.score());
   display.setCursor(SCREEN_WIDTH - strlen(buf) * 6, 0);

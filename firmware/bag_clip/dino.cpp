@@ -6,7 +6,7 @@ static const float GRAVITY      = 900.0f;   // px/s^2
 static const float START_SPEED  = 70.0f;    // px/s
 static const float MAX_SPEED    = 150.0f;
 static const float SPEED_UP     = 2.5f;     // px/s faster every second
-static const float DINO_X = 8, DINO_W = 16; // the dino's box (ui.cpp draws it there)
+static const float DINO_X = 8, DINO_W = RUNNER_W; // the panda's box (ui.cpp draws it there)
 static const float RESTART_MS = 600;        // a game over ignores taps this long
 
 RTC_DATA_ATTR uint32_t dinoHighScore = 0;
@@ -57,15 +57,15 @@ void dinoUpdate(DinoGame &g, uint32_t dtMs) {
       if (c.used) continue;
       c.used = true;
       c.x = 128;
-      c.w = 6 + esp_random() % 6;
+      c.w = (esp_random() % 3 == 0) ? 8 : 3;   // a pair of stalks now and then
       c.h = 10 + esp_random() % 7;
       break;
     }
     g.nextGap = randomGap(g.speed);
   }
 
-  // a hit: the dino's box (a little smaller than the drawing) against each cactus
-  float dinoBottom = g.y, dinoTop = g.y + 13;
+  // a hit: the panda's box (a little smaller than the drawing) against each bamboo
+  float dinoBottom = g.y, dinoTop = g.y + RUNNER_H - 3;
   for (auto &c : g.cacti) {
     if (!c.used) continue;
     bool overlapX = c.x < DINO_X + DINO_W - 3 && c.x + c.w > DINO_X + 3;
