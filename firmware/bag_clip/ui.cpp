@@ -1,8 +1,14 @@
 #include "ui.h"
 #include <Wire.h>
 #include <Adafruit_GFX.h>
-#include <Adafruit_SSD1306.h>
 #include "config.h"
+#if OLED_TYPE == OLED_SH1106
+#include <Adafruit_SH110X.h>
+#define SSD1306_WHITE SH110X_WHITE   // the drawing code below uses the SSD1306 colour names
+#define SSD1306_BLACK SH110X_BLACK
+#else
+#include <Adafruit_SSD1306.h>
+#endif
 #include "battery.h"
 #include "settings.h"
 #include "panda_anim.h"
@@ -18,7 +24,11 @@
 #endif
 
 // 400 kHz I2C during and after a frame. A full frame then takes ~23 ms.
+#if OLED_TYPE == OLED_SH1106
+static Adafruit_SH1106G display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1, 400000UL, 400000UL);
+#else
 static Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1, 400000UL, 400000UL);
+#endif
 static unsigned long lastFrame = 0;
 static uint32_t shownTrackVersion = 0;
 static unsigned long scrollStart = 0;
@@ -36,8 +46,12 @@ static const uint8_t ICON_HEART[] PROGMEM = {0x6C, 0xFE, 0xFE, 0x7C, 0x38, 0x10,
 
 bool uiBegin() {
   Wire.begin(OLED_SDA, OLED_SCL);
+#if OLED_TYPE == OLED_SH1106
+  if (!display.begin(OLED_ADDR, true)) {
+#else
   if (!display.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR)) {
-    Serial.println("SSD1306 not found: check wiring / address (0x3C or 0x3D)");
+#endif
+    Serial.println("OLED not found: check wiring / address (0x3C or 0x3D) / OLED_TYPE in config.h");
     return false;
   }
   display.setTextColor(SSD1306_WHITE);
@@ -51,11 +65,20 @@ void uiSetContrast(uint8_t contrast) {
   static int current = -1;
   if (current == contrast) return;
   current = contrast;
+#if OLED_TYPE == OLED_SH1106
+  display.oled_command(0x81);        // set contrast (same command number on both chips)
+  display.oled_command(contrast);
+#else
   display.ssd1306_command(SSD1306_SETCONTRAST);
   display.ssd1306_command(contrast);
+#endif
 }
 
+#if OLED_TYPE == OLED_SH1106
+void uiOff() { display.oled_command(0xAE); }   // display off
+#else
 void uiOff() { display.ssd1306_command(SSD1306_DISPLAYOFF); }
+#endif
 
 static void centered(const char *s, int y, int size = 1) {
   display.setTextSize(size);
