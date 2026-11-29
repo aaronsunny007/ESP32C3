@@ -74,11 +74,36 @@ void uiSetContrast(uint8_t contrast) {
 #endif
 }
 
+static bool screenOn = true;
+static void screenCommand(uint8_t c) {
 #if OLED_TYPE == OLED_SH1106
-void uiOff() { display.oled_command(0xAE); }   // display off
+  display.oled_command(c);
 #else
-void uiOff() { display.ssd1306_command(SSD1306_DISPLAYOFF); }
+  display.ssd1306_command(c);
 #endif
+}
+void uiOff() {
+  if (!screenOn) return;
+  screenCommand(0xAE);   // display off (same command on both chips): ~0 mA instead of several
+  screenOn = false;
+}
+
+// Sends the picture to the screen, but only if it changed: most frames of a paused or
+// idle screen are identical, and each send keeps the I2C bus busy for ~23 ms. The screen
+// keeps the last picture in its own memory, so skipping is invisible. Also switches the
+// screen back on after uiOff().
+static uint32_t shownHash = 0;
+static bool shownValid = false;
+static void show() {
+  if (!screenOn) { screenCommand(0xAF); screenOn = true; }
+  const uint8_t *p = display.getBuffer();
+  uint32_t h = 2166136261u;   // FNV-1a over the 1 KB frame buffer: ~10 us
+  for (int i = 0; i < SCREEN_WIDTH * SCREEN_HEIGHT / 8; i++) h = (h ^ p[i]) * 16777619u;
+  if (shownValid && h == shownHash) return;
+  shownHash = h;
+  shownValid = true;
+  display.display();
+}
 
 static void centered(const char *s, int y, int size = 1) {
   display.setTextSize(size);
@@ -95,7 +120,7 @@ void uiMessage(const char *l1, const char *l2, const char *l3) {
   centered(l1, y);
   if (l2) centered(l2, y + 12);
   if (l3) centered(l3, y + 24);
-  display.display();
+  show();
 }
 
 // Power-on greeting: 0 = "Hpy bday Kusuma." (panda in its cap), 1 = "From your lovely panda".
@@ -104,7 +129,7 @@ void uiMessage(const char *l1, const char *l2, const char *l3) {
 void uiGreeting(uint8_t stage) {
   display.clearDisplay();
   display.drawBitmap(0, 0, stage == 0 ? GREET_BDAY : GREET_FROM, GREET_BDAY_W, GREET_BDAY_H, SSD1306_WHITE);
-  display.display();
+  show();
 }
 
 // Between the two screens: the panda's paw takes the cap off (about 1.2 s). Only the
@@ -113,7 +138,7 @@ void uiGreetingHatOff() {
   for (uint8_t i = 0; i < GREET_ANIM_COUNT; i++) {
     display.fillRect(0, 0, GREET_ANIM_W, GREET_ANIM_H, SSD1306_BLACK);
     display.drawBitmap(0, 0, GREET_ANIM_DATA[i], GREET_ANIM_W, GREET_ANIM_H, SSD1306_WHITE);
-    display.display();
+    show();
     delay(pgm_read_word(&GREET_ANIM_MS[i]));
   }
 }
@@ -490,7 +515,7 @@ void uiRender(Screen screen, const AppState &st, bool force) {
     display.drawRoundRect(4, 22, SCREEN_WIDTH - 8, 20, 4, SSD1306_WHITE);
     centered(st.toast, 28);
   }
-  display.display();
+  show();
 }
 
 // ---------- menu screens (menu.cpp says when to draw them) ----------
@@ -536,7 +561,7 @@ void uiMenuList(const char *const *labels, int count, int selected) {
   int thumbY = top + (trackH - thumbH) * first / max(1, count - rows);
   for (int y = top; y < top + trackH; y += 2) display.drawPixel(SCREEN_WIDTH - 2, y, SSD1306_WHITE);
   display.fillRect(SCREEN_WIDTH - 3, thumbY, 3, thumbH, SSD1306_WHITE);
-  display.display();
+  show();
 }
 
 // The Music player (menu -> Music player). Top: title and artist, scrolling when long.
@@ -613,7 +638,7 @@ void uiMusic(const AppState &st) {
   }
   centered((millis() / HINT_SWAP_MS) % 2 ? "hold: back to menu" : "1:play 2:next 3:prev", 56);
   drawToast(st);
-  display.display();
+  show();
 }
 
 // The panda in Panda run, RUNNER_W x RUNNER_H (dino.h), '#' = lit. The last two rows
@@ -781,7 +806,7 @@ void uiDino(const DinoGame &g) {
     display.setCursor(30 + (SCREEN_WIDTH - 34 - (int)strlen(top) * 6) / 2, 16); display.print(top);
     display.setCursor(30 + (SCREEN_WIDTH - 34 - 10 * 6) / 2, 27); display.print("tap: again");
   }
-  display.display();
+  show();
 }
 
 // Feed panda (menu): it munches the bamboo for a few seconds, then smiles. Already fed
@@ -812,7 +837,7 @@ void uiFeed(int result, int streak, unsigned long ms) {
   }
   display.setCursor(x, 56);
   display.print("hold:back");
-  display.display();
+  show();
 }
 
 // Breaks text into lines of at most 21 characters at spaces; returns how many lines.
@@ -847,7 +872,7 @@ void uiMotivation(const char *text, int number, int count) {
   for (int i = 0; i < n; i++) centered(lines[i], y + i * 10);
   display.setCursor(0, 56);
   display.print("tap: next hold: back");
-  display.display();
+  show();
 }
 
 void uiChoice(const char *title, const char *const *names, int count, int selected) {
@@ -868,7 +893,7 @@ void uiChoice(const char *title, const char *const *names, int count, int select
   }
   display.setCursor(1, 52);
   display.print("tap change  hold save");
-  display.display();
+  show();
 }
 
 // Ring my clip (the app's button): the giggling panda waves "Here I am!" with notes
@@ -883,5 +908,5 @@ void uiRing(unsigned long ms) {
     display.drawBitmap(x + 4 + i * 18, y, ICON_NOTE, 7, 7, SSD1306_WHITE);
   }
   display.setCursor(x, 56); display.print("tap: stop");
-  display.display();
+  show();
 }

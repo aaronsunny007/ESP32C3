@@ -10,6 +10,9 @@ static NimBLECharacteristic *buttonsChar = nullptr;
 static unsigned long lastStatus = 0;
 static String lastStatusText;
 static int connections = 0;
+static const uint16_t NO_CONN = 0xFFFF;
+static volatile uint16_t phoneConn = NO_CONN;   // the connection paired with the PIN
+static volatile bool slowParams = false;        // it's on the idle (slower) connection settings
 
 // Connections that haven't finished PIN pairing yet. Anything still unpaired after
 // UNPAIRED_KICK_MS is dropped, so a stray device can't sit on the clip and lock the phone out.
@@ -46,6 +49,7 @@ class ServerCallbacks : public NimBLEServerCallbacks {
   void onDisconnect(NimBLEServer *, NimBLEConnInfo &info, int) override {
     stateLock();
     pendingRemove(info.getConnHandle());
+    if (info.getConnHandle() == phoneConn) { phoneConn = NO_CONN; slowParams = false; }
     AppState &s = stateRef();
     s.blePasskey = 0;
     connections = max(0, connections - 1);
@@ -78,6 +82,8 @@ class ServerCallbacks : public NimBLEServerCallbacks {
     stateLock(); pendingRemove(info.getConnHandle()); stateUnlock();
     NimBLEDevice::stopAdvertising();   // the phone is in; saves power
     // Paired with the PIN: switch to a slow, low-power connection.
+    phoneConn = info.getConnHandle();
+    slowParams = false;
     server->updateConnParams(info.getConnHandle(), BLE_CONN_MIN_INTERVAL, BLE_CONN_MAX_INTERVAL,
                              BLE_CONN_LATENCY, BLE_CONN_TIMEOUT);
   }
@@ -232,7 +238,8 @@ static String statusText() {
 
 void bleBegin() {
   NimBLEDevice::init(DEVICE_NAME);
-  NimBLEDevice::setMTU(247);   // a whole now-playing update fits in one or two packets
+  NimBLEDevice::setMTU(247);
+  NimBLEDevice::setPower(BLE_TX_POWER_DBM);   // the phone is close: no need for full power   // a whole now-playing update fits in one or two packets
   // Bonding + PIN (shown on the OLED) + LE Secure Connections, so nobody nearby can
   // read what you're playing, change settings or skip your songs.
   NimBLEDevice::setSecurityAuth(true, true, true);
@@ -272,6 +279,15 @@ void bleBegin() {
 }
 
 bool bleHasBonds() { return NimBLEDevice::getNumBonds() > 0; }
+
+void bleSetIdle(bool idle) {
+  uint16_t h = phoneConn;
+  if (h == NO_CONN || idle == slowParams) return;
+  slowParams = idle;
+  if (idle) NimBLEDevice::getServer()->updateConnParams(h, BLE_IDLE_MIN_INTERVAL, BLE_IDLE_MAX_INTERVAL, BLE_IDLE_LATENCY, BLE_CONN_TIMEOUT);
+  else      NimBLEDevice::getServer()->updateConnParams(h, BLE_CONN_MIN_INTERVAL, BLE_CONN_MAX_INTERVAL, BLE_CONN_LATENCY, BLE_CONN_TIMEOUT);
+  Serial.printf("[ble] %s connection\n", idle ? "idle (slow)" : "fast");
+}
 
 bool bleSendToPhone(Command c) {
   if (!buttonsChar || !stateGet().appLinked) return false;

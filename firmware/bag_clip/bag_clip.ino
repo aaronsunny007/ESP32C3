@@ -55,6 +55,16 @@ static Screen lastScreen = SCR_PANDA;
 RTC_DATA_ATTR static uint8_t greetStage = GREETING_ENABLED ? 0 : GREET_DONE;
 static int8_t greetShown = -1;        // which greeting screen is on the OLED right now
 static bool forceRedraw = false;      // repaint the normal screen once the greeting ends
+static bool screenIsOff = false;      // idle long enough: the OLED is switched off (SCREEN_OFF_SEC)
+static TaskHandle_t loopTask = nullptr;
+
+// A touch wakes the main loop at once, so it can doze for LOOP_IDLE_MS while idle
+// without missing a quick tap.
+static void IRAM_ATTR touchIsr() {
+  BaseType_t woken = pdFALSE;
+  if (loopTask) vTaskNotifyGiveFromISR(loopTask, &woken);
+  portYIELD_FROM_ISR(woken);
+}
 static int8_t greetSounded = -1;      // which greeting screen has played its tune
 static unsigned long ringStart = 0;   // Ring my clip
 static bool ringShown = false;
@@ -70,6 +80,7 @@ static void markActivity() {
 // squashing it), a "wake when pressed" would fire at once and loop, so instead the clip
 // checks again every STUCK_PAD_RECHECK_S seconds until the pad is free.
 static void sleepNow() {
+  detachInterrupt(TOUCH_PIN);
   esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
   if (digitalRead(TOUCH_PIN) == HIGH) {
     esp_sleep_enable_timer_wakeup(STUCK_PAD_RECHECK_S * 1000000ULL);
@@ -152,6 +163,12 @@ static void handleTouch() {
   }
   if (down && !lastTouch && soundRinging()) {   // Ring my clip: a touch stops it
     soundRingStop();
+    ignoreUntilRelease = true;
+    lastTouch = down;
+    markActivity();
+    return;
+  }
+  if (down && !lastTouch && screenIsOff) {   // the screen is off: this touch only turns it on
     ignoreUntilRelease = true;
     lastTouch = down;
     markActivity();
@@ -263,6 +280,8 @@ void setup() {
 
   bleBegin();
   wifiLinkBegin();
+  loopTask = xTaskGetCurrentTaskHandle();
+  attachInterrupt(TOUCH_PIN, touchIsr, RISING);
   markActivity();
 }
 
@@ -299,6 +318,8 @@ void loop() {
   }
   if (st.playing || st.otaActive || st.blePasskey) lastActivity = now;
   if (st.playing) lastPlayingAt = now;
+  // Nothing playing and no touch for a while: a slower Bluetooth connection (config.h).
+  bleSetIdle(now - lastActivity > BLE_IDLE_AFTER_MS);
 
   // Greeting screens stay until tapped. Bluetooth keeps running underneath; only a
   // pairing PIN is allowed to cover them (the phone needs to see it).
@@ -355,11 +376,19 @@ void loop() {
     else if (pct > BATT_WARN_PERCENT + 5) battWarned = false;
   }
 
-  // Dim the idle panda after a few seconds; anything else is shown at full brightness.
+  // Dim the idle panda after a few seconds, and switch the screen off SCREEN_OFF_SEC
+  // later; anything else is shown at full brightness.
   bool dim = screen == SCR_PANDA && settings.dimAfterSec > 0 && now - idleScreenSince > settings.dimAfterSec * 1000UL;
-  uiSetContrast(dim ? DIM_BRIGHTNESS : settings.brightness);
-  uiPandaRest(dim);   // dimmed: stop animating (no redraws) until something happens
-  uiRender(screen, st, changed);
+  bool off = dim && SCREEN_OFF_SEC > 0 &&
+             now - idleScreenSince > (settings.dimAfterSec + SCREEN_OFF_SEC) * 1000UL;
+  if (off) {
+    uiOff();
+  } else {
+    uiSetContrast(dim ? DIM_BRIGHTNESS : settings.brightness);
+    uiPandaRest(dim);   // dimmed: stop animating (no redraws) until something happens
+    uiRender(screen, st, changed || screenIsOff);   // coming back on: draw it now
+  }
+  screenIsOff = off;
 
   // Even asleep the board draws a little, so a flat clip left on keeps draining the
   // LiPo: the message asks for the switch to be turned off.
@@ -371,5 +400,8 @@ void loop() {
   if (sleepMs > 0 && !st.playing && !st.otaActive && !st.blePasskey && now - lastActivity > sleepMs) {
     enterDeepSleep("Sleeping...", "Tap to wake");
   }
-  delay(5);   // leaves the CPU to the Bluetooth (and network) tasks
+  // Leave the CPU to the Bluetooth (and network) tasks. Dimmed or off, nothing on the
+  // screen moves, so the loop dozes longer: a touch (interrupt) or LOOP_IDLE_MS wakes it.
+  if (dim && !st.playing && !soundRinging()) ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(LOOP_IDLE_MS));
+  else delay(5);
 }

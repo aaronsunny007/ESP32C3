@@ -18,7 +18,7 @@ enum Screen : uint8_t {
 
 bool uiBegin();
 void uiSetContrast(uint8_t contrast);
-void uiOff();
+void uiOff();                      // screen off (it comes back on with the next picture drawn)
 void uiGreeting(uint8_t stage);
 void uiGreetingHatOff();
 void uiMessage(const char *line1, const char *line2 = nullptr, const char *line3 = nullptr);

@@ -19,4 +19,5 @@
 void bleBegin();
 void bleUpdate();                    // call from loop(): refreshes the status characteristic
 bool bleHasBonds();                  // a phone has paired before
+void bleSetIdle(bool idle);          // idle: ask the phone for the slower connection (config.h BLE_IDLE_*)
 bool bleSendToPhone(Command c);      // tell the app to play/pause/skip; false if the app isn't listening

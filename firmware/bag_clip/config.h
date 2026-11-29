@@ -2,7 +2,7 @@
 #pragma once
 #include <Arduino.h>
 
-#define FW_VERSION   "3.1.0"
+#define FW_VERSION   "3.2.0"
 
 // Birthday greeting at switch-on (pictures, text and animation: tools/make_oled_panda.py).
 // 1 = show it, 0 = skip it and start straight on the normal screens.
@@ -32,6 +32,18 @@
 #define BLE_ADV_MIN_INTERVAL   400   // x 0.625 ms = 250 ms between adverts while waiting for the phone
 #define BLE_ADV_MAX_INTERVAL   800   // x 0.625 ms = 500 ms
 #define CPU_MHZ_BLE_ONLY        80   // Bluetooth runs fine at 80 MHz and it saves ~10 mA
+// When nothing is playing and the clip hasn't been touched for BLE_IDLE_AFTER_MS, it asks
+// the phone for an even slower connection: an exchange every 500 ms, and the clip may skip
+// 2 of them. Taps still reach the phone within ~0.5 s; the phone's updates (a song starts,
+// Ring my clip) within ~1.5 s. Any touch or a song playing switches back to the fast one.
+#define BLE_IDLE_AFTER_MS   15000UL
+#define BLE_IDLE_MIN_INTERVAL  400   // x 1.25 ms = 500 ms
+#define BLE_IDLE_MAX_INTERVAL  400
+#define BLE_IDLE_LATENCY         2
+// Radio transmit power in dBm (-12 to +9 on the C3; the chip's default is +9). The phone
+// is usually within a metre or two, so +3 is plenty and saves a little on every packet.
+// If the clip drops the connection when the phone is in a pocket, try 6 or 9.
+#define BLE_TX_POWER_DBM         3
 
 // ---------- Pins (ESP32-C3 SuperMini) ----------
 #define OLED_SDA      8
@@ -113,3 +125,9 @@
 #define DEFAULT_SHOW_ART   true    // black-and-white album art thumbnail
 #define DEFAULT_SOUND         2    // 0 off, 1 low, 2 high
 #define DIM_BRIGHTNESS        1    // contrast used when dimmed
+// Saving power while idle (bag_clip.ino):
+#define SCREEN_OFF_SEC       60    // seconds after dimming that the screen switches off (0 = stay dim).
+                                   // Still connected: a tap turns it back on at once (that tap does
+                                   // nothing else), unlike deep sleep, which needs a reconnect.
+#define LOOP_IDLE_MS        100    // dimmed or off, the main loop wakes this often (a touch wakes it
+                                   // at once through an interrupt), instead of every 5 ms
