@@ -14,7 +14,7 @@ Source of truth for the hardware: *Spotify Bag Clip Complete Guide v6* (in `docs
 | Firmware v2 (Bluetooth setup, battery, panda, album art, queue, settings, OTA) | Written 25 Nov 2026, superseded by v3 |
 | Firmware v3: Bluetooth only + Android app (Wi-Fi optional, off) | Written 25 Nov 2026. Firmware and APK build on GitHub (see "Build check"), **not yet tested on hardware or a phone** |
 | Animated idle panda + GIF converter (`tools/gif_to_frames.py`) | Written 25 Nov 2026. Compile checked on GitHub, **not yet seen on a real OLED** |
-| Parts ordered | Main parts ordered 24–25 Nov 2026 (see "Parts"). **Still to buy:** breadboard, jumper wires (M-M + M-F), 1N5819 diode, 2 × 100 kΩ resistors, badge clip, foam tape |
+| Parts ordered | Main parts ordered 24–25 Nov 2026 (see "Parts"). **Still to buy:** breadboard, jumper wires (M-M + M-F), 1N5819 diode, 2 × 100 kΩ resistors, badge clip, foam tape, 1.3" OLED (bigger screen, optional upgrade) |
 | Pre-flight stage 1: USB & board | To do |
 | Pre-flight stage 2: OLED & touch | To do |
 | Pre-flight stage 3: install app, pair, song shows on the clip | To do |
@@ -22,7 +22,7 @@ Source of truth for the hardware: *Spotify Bag Clip Complete Guide v6* (in `docs
 | Pre-flight stage 5: battery smoke test + battery level | To do |
 | Enclosure + final assembly | To do |
 
-**Next step:** buy the missing parts (breadboard, jumper wires, diode, resistors, clip, foam tape; see "Parts → Still to buy"). Meanwhile, install the Android app from the latest GitHub build on the Pixel and check it still shows the song after an hour with the phone locked. When the parts arrive, solder the SuperMini's headers and flash `firmware/bag_clip` for pre-flight stages 1–2.
+**Next step:** buy the missing parts (breadboard, jumper wires, diode, resistors, clip, foam tape, 1.3" OLED; see "Parts → Still to buy"). Meanwhile, install the Android app from the latest GitHub build on the Pixel and check it still shows the song after an hour with the phone locked. When the parts arrive, solder the SuperMini's headers and flash `firmware/bag_clip` for pre-flight stages 1–2.
 
 ## How the clip talks to your phone (Bluetooth only)
 
@@ -137,6 +137,7 @@ Ordered so far: **₹868**.
 | Kapton or electrical tape | "kapton tape" / "electrical insulation tape" | 1 | Wraps the LiPo (skip if the soldering kit has tape) | 20–60 |
 | Flux paste | "soldering flux paste" | 1 | Only if the soldering kit has none | 30–60 |
 | 100 nF capacitor (optional) | "104 ceramic capacitor" | 1 | Steadier battery reading | 2 |
+| **1.3" OLED** (bigger screen, upgrade for the 0.96") | "1.3 inch OLED I2C SH1106 128x64 4 pin" (white or blue) | 1 | Same 128 × 64 pixels as the 0.96", just physically bigger, so every screen stays the same, only larger. Must be **I2C, 4 pins** (GND, VCC, SCL, SDA) and **SH1106** (most 1.3" boards are). Wires exactly like the 0.96". Firmware: set `#define OLED_TYPE OLED_SH1106` in `config.h` (and install the Adafruit SH110X library), or flash the `bag_clip-firmware-ble-sh1106` file from the GitHub build, which is made that way. The module is about 35 × 33 mm (the 0.96" is about 27 × 27 mm), so the case gets a few mm bigger; it uses a little more battery | 250–350 |
 | Multimeter (optional, recommended) | "digital multimeter DT830" | 1 | Battery calibration (`BATT_CAL`) and checking sleep current after removing the power LED (Step B3) | 150–250 |
 
 Stages 1–2 of the pre-flight checklist only need the board, OLED, touch sensor, breadboard and jumper wires. Step-by-step 3D build guide (bench test, soldered wiring, assembly, soldering basics): https://claude.ai/artifact/6hmrLLUdS83oHmUgmjvU4m (private to the repo owner unless shared). The diode and resistors aren't needed until stage 5.
@@ -237,6 +238,7 @@ The SuperMini's red power LED is on whenever the board has power, **including de
 | Library | Version | Needed for |
 |---|---|---|
 | Adafruit SSD1306 + Adafruit GFX Library | latest | always |
+| Adafruit SH110X | latest | only for the 1.3" OLED (`OLED_TYPE OLED_SH1106` in `config.h`) |
 | NimBLE-Arduino (h2zero) | **2.x** | always |
 | ArduinoJson (Benoit Blanchon) | **7.x** | Wi-Fi mode only |
 | TJpg_Decoder (Bodmer) | latest (1.1.x) | Wi-Fi mode only |
@@ -269,7 +271,7 @@ Service `b4c1a000-6f1a-4a8e-9c3e-2f5d7a0e1c00`. All characteristics need the PIN
 | `b4c1a002…` Settings | read / write | `brightness=200;dim=8;sleep=5;scroll=3;art=1` (any subset) |
 | `b4c1a003…` Control | phone → clip | `toggle`, `play`, `pause`, `next`, `prev`, `refresh` (the clip passes them on to the app) |
 | `b4c1a004…` Status | read / notify | `fw=`, `mode=`, `bat=`, `mv=`, `usb=`, `app=`, `playing=`, `title=` … lines |
-| `b4c1a005…` Now playing | phone → clip | newline-separated `key=value`, any subset: `title`, `artist`, `next`, `dur` (ms, 0 = unknown length), `pos` (ms), `play` (1/0), `app`, `pbat` (%), or `clear=1` for nothing playing. Up to 512 bytes |
+| `b4c1a005…` Now playing | phone → clip | newline-separated `key=value`, any subset: `title`, `artist`, `next`, `dur` (ms, 0 = unknown length), `pos` (ms), `play` (1/0), `app`, `pbat` (%), `time` (the phone's local time in seconds since 1970, shifted into its time zone: the clip's clock), or `clear=1` for nothing playing. Up to 512 bytes |
 | `b4c1a006…` Album art | phone → clip | exactly 128 bytes: 32×32, 1 bit per pixel, rows top to bottom, MSB = leftmost, 1 = lit. An empty write (0 bytes) clears the art; longer writes are rejected |
 | `b4c1a007…` Buttons | clip → phone (notify) | `toggle`, `next`, `prev`, `refresh` when the pad is tapped. Subscribing marks the app as linked |
 | `b4c1a001…` Wi-Fi | read / write | Wi-Fi mode only: `add` ⏎ `SSID` ⏎ `password`, or `del` ⏎ `SSID` |
@@ -373,7 +375,11 @@ Then look at `docs/images/greeting_1_preview.png`, `greeting_2_preview.png` and 
 | Bluetooth PIN | While your phone pairs |
 | Menu | Hold the pad 1.5 s. Tap moves to the next item, hold chooses it; inside an item, hold goes back. Closes by itself after 30 s untouched |
 | Music player | Menu: the song and artist, the panda with headphones (nods along, eyes closed, while a song plays), a record that spins while playing, big previous / play-pause / next buttons and a progress line; 1 tap play/pause, 2 taps next, 3 taps previous (the music plays on the phone). Panda: `tools/make_music_panda.py` writes `music_img.h`; layout numbers at the top of `uiMusic()` in `ui.cpp` |
-| Dino game | Menu: tap to jump over the cacti; the high score is kept until the clip is switched off |
+| Panda run | Menu: tap to make the panda jump over the bamboo (one stalk or a pair); it speeds up as you go. Jump into the floating bamboo leaves for +10 (the panda munches them). Day (sun, clouds) and night (moon, twinkling stars) swap every 300 points. Game over: the panda sits down and eats a bamboo stalk; with a new high score it dances instead and the box says NEW BEST!. The high score is kept until the clip is switched off. Pictures: `RUNNER_ROWS`, `SIT_BODY`, `DANCE_BODY`, `drawBamboo()`, `drawLeaf()`, `drawSky()` in `ui.cpp`; speeds and leaf spacing in `dino.cpp`; points per leaf and day/night length in `dino.h` |
+| Feed panda | Menu: the panda munches bamboo, then says thanks and shows how many days in a row it has been fed; fed already today: "I'm full!". Not fed by `HUNGRY_FROM_HOUR` (9:00): the idle panda looks sad with a tear and says "I'm hungry". Kept in flash (`pet.cpp`) |
+| Pet the panda | One tap on the idle panda: it giggles ("Hehe!", ^^ eyes, blush) with hearts floating up. If a song is paused, the tap also starts it again. (Starting music when nothing is loaded: menu → Music player → tap) |
+| Panda's day | Needs the phone's time (the app sends it with every update; the clip keeps it through sleep). Morning 6–10: yawns now and then, "Good morning!". Lunch 12–14: munches bamboo, "Lunch time!". Night 22–6: sleeps in a sleep cap with z's, "Good night". Hours in `config.h`; pictures from `tools/make_panda_moods.py` (`mood_img.h`). The Info screen shows the time |
+| Dancing panda | Now Playing: the panda in headphones dances (sways and bobs) where the album cover goes; with a cover it takes over for 5 s every 15 s (`DANCE_EVERY_S`, `DANCE_FOR_S` in `config.h`) |
 | Motivation | Menu: one line at a time, tap for the next. Edit the lines in `firmware/bag_clip/motivation.h` |
 | Brightness | Menu: tap through Low / Medium / High, hold to save |
 | Info | Menu: version, phone link, which app is playing, phone battery, clip battery voltage |

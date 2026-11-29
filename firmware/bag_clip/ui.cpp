@@ -1,20 +1,34 @@
 #include "ui.h"
 #include <Wire.h>
 #include <Adafruit_GFX.h>
-#include <Adafruit_SSD1306.h>
 #include "config.h"
+#if OLED_TYPE == OLED_SH1106
+#include <Adafruit_SH110X.h>
+#define SSD1306_WHITE SH110X_WHITE   // the drawing code below uses the SSD1306 colour names
+#define SSD1306_BLACK SH110X_BLACK
+#else
+#include <Adafruit_SSD1306.h>
+#endif
 #include "battery.h"
 #include "settings.h"
 #include "panda_anim.h"
 #include "greeting_img.h"
 #include "music_img.h"
+#include "mood_img.h"
+#include "pet.h"
+#define STR_(x) #x
+#define STR(x) STR_(x)
 #include "ble_link.h"
 #if WIFI_MODE
 #include <WiFi.h>
 #endif
 
 // 400 kHz I2C during and after a frame. A full frame then takes ~23 ms.
+#if OLED_TYPE == OLED_SH1106
+static Adafruit_SH1106G display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1, 400000UL, 400000UL);
+#else
 static Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1, 400000UL, 400000UL);
+#endif
 static unsigned long lastFrame = 0;
 static uint32_t shownTrackVersion = 0;
 static unsigned long scrollStart = 0;
@@ -28,11 +42,16 @@ static const uint8_t ICON_PLAY[]  PROGMEM = {0x40, 0x60, 0x70, 0x78, 0x70, 0x60,
 static const uint8_t ICON_PAUSE[] PROGMEM = {0x6C, 0x6C, 0x6C, 0x6C, 0x6C, 0x6C, 0x6C};
 static const uint8_t ICON_BT[]    PROGMEM = {0x30, 0x28, 0xA8, 0x70, 0xA8, 0x28, 0x30};
 static const uint8_t ICON_NOTE[]  PROGMEM = {0x1E, 0x12, 0x12, 0x12, 0x76, 0xF6, 0x60};
+static const uint8_t ICON_HEART[] PROGMEM = {0x6C, 0xFE, 0xFE, 0x7C, 0x38, 0x10, 0x00};
 
 bool uiBegin() {
   Wire.begin(OLED_SDA, OLED_SCL);
+#if OLED_TYPE == OLED_SH1106
+  if (!display.begin(OLED_ADDR, true)) {
+#else
   if (!display.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR)) {
-    Serial.println("SSD1306 not found: check wiring / address (0x3C or 0x3D)");
+#endif
+    Serial.println("OLED not found: check wiring / address (0x3C or 0x3D) / OLED_TYPE in config.h");
     return false;
   }
   display.setTextColor(SSD1306_WHITE);
@@ -46,11 +65,20 @@ void uiSetContrast(uint8_t contrast) {
   static int current = -1;
   if (current == contrast) return;
   current = contrast;
+#if OLED_TYPE == OLED_SH1106
+  display.oled_command(0x81);        // set contrast (same command number on both chips)
+  display.oled_command(contrast);
+#else
   display.ssd1306_command(SSD1306_SETCONTRAST);
   display.ssd1306_command(contrast);
+#endif
 }
 
+#if OLED_TYPE == OLED_SH1106
+void uiOff() { display.oled_command(0xAE); }   // display off
+#else
 void uiOff() { display.ssd1306_command(SSD1306_DISPLAYOFF); }
+#endif
 
 static void centered(const char *s, int y, int size = 1) {
   display.setTextSize(size);
@@ -189,8 +217,11 @@ static void drawNowPlaying(const AppState &st) {
     scrollStart = millis();
   }
   int speed = SCROLL_PX_PER_S[constrain(settings.scrollSpeed, 1, 5)];
+  // Left: the album cover, or the panda in headphones (dancing while the song plays). With
+  // a cover, the panda takes over for DANCE_FOR_S seconds every DANCE_EVERY_S.
   bool art = settings.showArt && st.artValid;
-  int x0 = art ? ART_SIZE + 4 : 0;
+  bool dance = !art || (st.playing && (millis() / 1000) % DANCE_EVERY_S >= DANCE_EVERY_S - DANCE_FOR_S);
+  int x0 = ART_SIZE + 4;
 
   drawMarquee(st.title, x0, 11, speed);
   drawMarquee(st.artist, x0, 22, speed);
@@ -199,10 +230,17 @@ static void drawNowPlaying(const AppState &st) {
     snprintf(next, sizeof(next), "\x10 %s", st.nextTitle);   // cp437 right-pointing triangle
     drawMarquee(next, x0, 33, speed);
   }
-  // Mask the scrolled text where the thumbnail goes, then draw the thumbnail.
-  if (art) {
-    display.fillRect(0, 9, x0, 34, SSD1306_BLACK);
+  // Mask the scrolled text where the picture goes, then draw the picture.
+  display.fillRect(0, 9, x0, 34, SSD1306_BLACK);
+  if (!dance) {
     display.drawBitmap(0, 10, st.art, ART_SIZE, ART_SIZE, SSD1306_WHITE);
+  } else if (st.playing) {                     // dance: sway side to side, bob, a note pops up
+    unsigned long beat = millis() / 300;
+    static const int8_t SWAY[4] = {0, 1, 0, -1};
+    display.drawBitmap(1 + SWAY[beat % 4], 10 + (int)(beat % 2), MUSIC_PANDA_VIBE, MUSIC_PANDA_VIBE_W, MUSIC_PANDA_VIBE_H, SSD1306_WHITE);
+    if (beat % 4 < 2) display.drawBitmap(27, 9 + (int)(beat % 2), ICON_NOTE, 7, 7, SSD1306_WHITE);
+  } else {
+    display.drawBitmap(1, 10, MUSIC_PANDA_WAIT, MUSIC_PANDA_VIBE_W, MUSIC_PANDA_VIBE_H, SSD1306_WHITE);
   }
   drawStatusBar(st);   // drawn last so long text never covers it
 
@@ -256,12 +294,47 @@ static bool pandaAdvance() {
   return pgm_read_byte(&PANDA_ANIM_SEQ[pandaStep].frame) != before;
 }
 
+// Which picture the idle panda shows instead of its usual animation (nullptr = the
+// animation): giggling after a pat, hungry, or what it does at this time of day.
+static bool patShowing() { return petPatAt() && millis() - petPatAt() < PAT_SHOW_MS; }
+
+static const uint8_t *moodPicture() {
+  unsigned long now = millis();
+  if (patShowing()) return MOOD_HAPPY;
+  if (petHungry()) return MOOD_HUNGRY;
+  switch (moodNow()) {
+    case MOOD_NIGHT: return MOOD_SLEEP;
+    case MOOD_LUNCH: return (!pandaResting && (now / 400) % 2) ? MOOD_EAT_B : MOOD_EAT_A;
+    case MOOD_MORNING: return (!pandaResting && (now / 1000) % 12 >= 10) ? MOOD_YAWN : nullptr;   // a yawn every 12 s
+    default: return nullptr;
+  }
+}
+
+// The idle panda redraws faster while something moves (hearts, z's, munching).
+static bool pandaBusy() {
+  if (patShowing()) return true;
+  if (pandaResting || petHungry()) return false;
+  Mood m = moodNow();
+  return m == MOOD_LUNCH || m == MOOD_NIGHT;
+}
+
 static void drawPanda(const AppState &st) {
-  uint8_t frame = pgm_read_byte(&PANDA_ANIM_SEQ[pandaStep].frame);
-  display.drawBitmap(0, (SCREEN_HEIGHT - PANDA_ANIM_H) / 2,
-                     PANDA_ANIM_FRAMES_DATA[frame], PANDA_ANIM_W, PANDA_ANIM_H, SSD1306_WHITE);
-  int x = PANDA_ANIM_W + 4;   // text to the right of the animation
-  if (!st.bleConnected && !st.spotifyDirect) {
+  unsigned long now = millis();
+  const uint8_t *pic = moodPicture();
+  int py = (SCREEN_HEIGHT - PANDA_ANIM_H) / 2;
+  if (pic) display.drawBitmap(0, py, pic, PANDA_ANIM_W, PANDA_ANIM_H, SSD1306_WHITE);
+  else display.drawBitmap(0, py, PANDA_ANIM_FRAMES_DATA[pgm_read_byte(&PANDA_ANIM_SEQ[pandaStep].frame)],
+                          PANDA_ANIM_W, PANDA_ANIM_H, SSD1306_WHITE);
+  int x = PANDA_ANIM_W + 4;   // text to the right of the panda
+  Mood mood = moodNow();
+  if (patShowing()) {                          // petted: giggles, hearts float up
+    unsigned long t = now - petPatAt();
+    display.setCursor(x, 6); display.print("Hehe!");
+    for (int k = 0; k < 3; k++) {
+      long hy = 40 - (long)(t / 40) + k * 12;
+      if (hy > 14 && hy < 42) display.drawBitmap(x + 4 + k * 17, (int)hy, ICON_HEART, 7, 7, SSD1306_WHITE);
+    }
+  } else if (!st.bleConnected && !st.spotifyDirect) {
     display.setCursor(x, 6);  display.print("Phone not");
     display.setCursor(x, 16); display.print("connected");
     display.setCursor(x, 28); display.print("zzz");
@@ -273,6 +346,25 @@ static void drawPanda(const AppState &st) {
     display.setCursor(x, 6);  display.print("Paused");
     display.setCursor(x, 18); display.print("tap to");
     display.setCursor(x, 28); display.print("play");
+  } else if (petHungry()) {
+    display.setCursor(x, 6);  display.print("I'm hungry");
+    display.setCursor(x, 18); display.print("Feed me in");
+    display.setCursor(x, 28); display.print("the menu");
+  } else if (mood == MOOD_NIGHT) {
+    display.setCursor(x, 6);  display.print("Good night");
+    int step = pandaResting ? 2 : (int)(now / 500) % 4;   // z, zZ, zZz drifting up
+    const char *zs = "zZz";
+    for (int k = 0; k < 3 && k <= step; k++) {
+      display.setCursor(x + 6 + k * 9, 30 - k * 5);
+      display.print(zs[k]);
+    }
+  } else if (mood == MOOD_MORNING) {
+    display.setCursor(x, 6);  display.print("Good");
+    display.setCursor(x, 16); display.print("morning!");
+  } else if (mood == MOOD_LUNCH) {
+    display.setCursor(x, 6);  display.print("Lunch");
+    display.setCursor(x, 16); display.print("time!");
+    display.setCursor(x, 28); display.print("nom nom");
   } else {
     display.setCursor(x, 6);  display.print("Nothing");
     display.setCursor(x, 16); display.print("playing");
@@ -290,6 +382,11 @@ static void drawInfo(const AppState &st) {
   char line[32];
   display.setCursor(0, 0);
   display.print("Bag Clip v" FW_VERSION);
+  if (clockValid()) {                          // the time from the phone
+    snprintf(line, sizeof(line), "%02d:%02d", clockHour(), clockMinute());
+    display.setCursor(SCREEN_WIDTH - 30, 0);
+    display.print(line);
+  }
   display.setCursor(0, 12);
   display.print(st.appLinked ? "Phone: app linked" : st.bleConnected ? "Phone: connected" : "Phone: not connected");
   display.setCursor(0, 22);
@@ -323,7 +420,7 @@ void uiRender(Screen screen, const AppState &st, bool force) {
     bool newPicture = pandaAdvance() || pandaDirty;
     pandaDirty = false;
     bool hasToast = st.toast[0] && (long)(millis() - st.toastUntil) < 300;   // show and clear it promptly
-    unsigned long refresh = hasToast ? 250UL : pandaResting ? 5000UL : 1000UL;
+    unsigned long refresh = hasToast ? 250UL : pandaBusy() ? 100UL : pandaResting ? 5000UL : 1000UL;
     due = newPicture || millis() - lastFrame >= refresh;
   } else {
     unsigned long interval = (screen == SCR_NOW_PLAYING || screen == SCR_OTA) ? FRAME_MS : 250;
@@ -519,54 +616,202 @@ void uiMusic(const AppState &st) {
   display.display();
 }
 
-// The dino, 16x16, two leg pictures for running.
-static const char *const DINO_ROWS[16] = {
-  "........#######.", ".......##.######", ".......#########", ".......#########",
-  ".......#####....", ".......#######..", "#.....######....", "#....#######....",
-  "##..##########..", "###########.#...", ".#########......", "..########......",
-  "...######.......", "....##.##.......", "....#...#.......", "....##..##......",
+// The panda in Panda run, RUNNER_W x RUNNER_H (dino.h), '#' = lit. The last two rows
+// have two pictures so the legs move while running. Edit the picture here.
+static const char *const RUNNER_ROWS[RUNNER_H] = {
+  ".....###.......###..", "....#...#.....#...#.", "....#...#######...#.", ".....#############..",
+  ".....#############..", ".....###..####..###.", ".....##..#.##..#.##.", ".....##....##....##.",
+  ".....###..####..###.", "......######.#####..", ".......#########....", "....############....",
+  "..#########.###.....", "..#########..##.....", "....########.#......", "....#########.......",
+  "....###....###......", "....###....###......",
 };
-static const char *const DINO_LEGS_B[3] = {"....##.##.......", "....##..#.......", ".......###......"};
+static const char *const RUNNER_LEGS_B[2] = {".....###..###.......", "......##..##........"};
 
-static void drawDino(int x, int y, bool legsB) {
-  for (int r = 0; r < 16; r++) {
-    const char *row = (legsB && r >= 13) ? DINO_LEGS_B[r - 13] : DINO_ROWS[r];
-    for (int c = 0; c < 16; c++)
-      if (row[c] == '#') display.drawPixel(x + c, y + r, SSD1306_WHITE);
+// Game over: the panda sits down and eats a bamboo stalk (drawn in code, it gets shorter).
+// Rows 0-9 are the head from RUNNER_ROWS; these are rows 10-17.
+static const char *const SIT_BODY[8] = {
+  ".......#########....", "....###########.##..", "...#############....", "..##############....",
+  "..##############....", "..#############.....", "##.###########.#....", "####.........###....",
+};
+// A new best score: the panda dances, arms up (rows 10-17; the legs swap each beat).
+static const char *const DANCE_BODY[8] = {
+  ".......#########....", "..#.############.#..", "..###.#########.##..", "....###########.....",
+  "....##########......", "....##########......", "....###....###......", "...###......###.....",
+};
+
+// Draws picture rows; the dark pixels inside the outline are drawn dark too, so the sky
+// (clouds, stars) never shows through the eye patches.
+static void drawRows(int x, int y, const char *const *rows, int count) {
+  for (int r = 0; r < count; r++) {
+    const char *row = rows[r];
+    int first = -1, last = -1;
+    for (int c = 0; c < RUNNER_W; c++) if (row[c] == '#') { if (first < 0) first = c; last = c; }
+    for (int c = first; first >= 0 && c <= last; c++)
+      display.drawPixel(x + c, y + r, row[c] == '#' ? SSD1306_WHITE : SSD1306_BLACK);
   }
 }
 
+// pose: 0 running (legsB = the other leg picture), 1 sitting (chew = mouth open), 2 dancing
+static void drawDino(int x, int y, bool legsB, int pose = 0, bool chew = false) {
+  drawRows(x, y, RUNNER_ROWS, 10);                             // the head, always the same
+  if (pose == 1) {
+    drawRows(x, y + 10, SIT_BODY, 8);
+    if (chew) display.drawFastHLine(x + 11, y + 10, 2, SSD1306_BLACK);   // mouth open
+  } else if (pose == 2) {
+    drawRows(x, y + 10, DANCE_BODY, 8);
+  } else {
+    drawRows(x, y + 10, RUNNER_ROWS + 10, RUNNER_H - 12);
+    drawRows(x, y + RUNNER_H - 2, legsB ? RUNNER_LEGS_B : RUNNER_ROWS + RUNNER_H - 2, 2);
+  }
+}
+
+// A bamboo leaf floating in the air (a snack), 6x4, centred on (x + 3, y).
+static void drawLeaf(int x, int y) {
+  static const char *const LEAF[4] = {"....##", "..####", ".####.", "##...."};
+  for (int r = 0; r < 4; r++)
+    for (int c = 0; c < 6; c++)
+      if (LEAF[r][c] == '#') display.drawPixel(x + c, y - 2 + r, SSD1306_WHITE);
+}
+
+// The sky: the sun and two drifting clouds by day, the moon and twinkling stars by night.
+static void drawSky(bool night, int run, bool clouds) {
+  const int cx = 108, cy = 16;                                 // clear of the score and the texts
+  if (night) {
+    display.fillCircle(cx, cy, 5, SSD1306_WHITE);              // crescent moon
+    display.fillCircle(cx + 3, cy - 2, 5, SSD1306_BLACK);
+    static const uint8_t STARS[][2] = {{20, 12}, {44, 22}, {66, 10}, {86, 30}, {58, 34}, {30, 30}, {120, 34}, {96, 12}};
+    unsigned long tw = millis() / 350;
+    for (int i = 0; i < 8; i++) {
+      int sx = ((STARS[i][0] - run / 16) % SCREEN_WIDTH + SCREEN_WIDTH) % SCREEN_WIDTH;   // they drift slowly
+      if ((tw + i) % 4) display.drawPixel(sx, STARS[i][1], SSD1306_WHITE);
+      else { display.drawPixel(sx - 1, STARS[i][1], SSD1306_WHITE); display.drawPixel(sx + 1, STARS[i][1], SSD1306_WHITE); }
+    }
+  } else {
+    display.drawCircle(cx, cy, 4, SSD1306_WHITE);              // sun with rays
+    for (int k = 0; k < 8; k++) {
+      float a = k * PI / 4;
+      display.drawLine(cx + cos(a) * 6, cy + sin(a) * 6, cx + cos(a) * 8, cy + sin(a) * 8, SSD1306_WHITE);
+    }
+    for (int i = 0; clouds && i < 2; i++) {                    // clouds: an outline, filled shape minus a smaller one
+      int x = SCREEN_WIDTH + 20 - ((run / 6 + i * 70) % (SCREEN_WIDTH + 40)), y = 10 + i * 5;
+      display.fillRoundRect(x, y + 3, 16, 5, 2, SSD1306_WHITE);
+      display.fillCircle(x + 5, y + 3, 3, SSD1306_WHITE);
+      display.fillCircle(x + 10, y + 2, 4, SSD1306_WHITE);
+      display.fillRoundRect(x + 1, y + 4, 14, 3, 1, SSD1306_BLACK);
+      display.fillCircle(x + 5, y + 3, 2, SSD1306_BLACK);
+      display.fillCircle(x + 10, y + 2, 3, SSD1306_BLACK);
+    }
+  }
+}
+
+// One bamboo stalk, 3 px wide and h tall standing on the ground: a slanted cut at the
+// top, a joint every 5 px (a dark notch with the joint ring bulging out under it) and a
+// leaf near the top.
+static void drawBamboo(int x, int ground, int h, bool leafRight) {
+  int top = ground - h;
+  display.fillRect(x, top, 3, h, SSD1306_WHITE);
+  display.drawPixel(leafRight ? x : x + 2, top, SSD1306_BLACK);    // the cut
+  for (int y = ground - 5; y > top + 2; y -= 5) {
+    display.drawPixel(x + 1, y - 1, SSD1306_BLACK);
+    display.drawFastHLine(x - 1, y, 5, SSD1306_WHITE);
+  }
+  int ly = top + 4, dir = leafRight ? 1 : -1, sx = leafRight ? x + 3 : x - 1;
+  display.drawLine(sx, ly, sx + 3 * dir, ly - 3, SSD1306_WHITE);   // leaf
+  display.drawPixel(sx + 2 * dir, ly - 3, SSD1306_WHITE);
+}
+
 void uiDino(const DinoGame &g) {
-  const int ground = 60;
+  const int ground = 60, px = 8;           // px: the panda's left edge (dino.cpp uses the same)
   display.clearDisplay();
   int run = (int)g.distance;
+  unsigned long now = millis();
+  if (g.phase != DinoGame::OVER) drawSky(g.night(), run, g.phase == DinoGame::RUNNING);   // the game-over box goes there
   for (int x = 0; x < SCREEN_WIDTH; x++)   // the ground, with small stones moving past
     if (((x + run) % 9) < 7) display.drawPixel(x, ground, SSD1306_WHITE);
   for (int i = 0; i < 4; i++) display.drawPixel((SCREEN_WIDTH - ((run / 2 + i * 37) % SCREEN_WIDTH)), ground + 2, SSD1306_WHITE);
-  for (const auto &c : g.cacti) {
+  for (const auto &c : g.cacti) {          // bamboo: one stalk, or two side by side
     if (!c.used) continue;
-    int x = (int)c.x, trunk = max(3, (int)c.w - 4), tx = x + (c.w - trunk) / 2;
-    display.fillRect(tx, ground - c.h, trunk, c.h, SSD1306_WHITE);
-    display.fillRect(x, ground - c.h + 3, 2, 5, SSD1306_WHITE);            // left arm
-    display.fillRect(x, ground - c.h + 7, tx - x, 2, SSD1306_WHITE);
-    display.fillRect(x + c.w - 2, ground - c.h + 5, 2, 4, SSD1306_WHITE);  // right arm
-    display.fillRect(tx + trunk, ground - c.h + 8, x + c.w - tx - trunk, 2, SSD1306_WHITE);
+    int x = (int)c.x;
+    drawBamboo(x, ground, c.h, true);
+    if (c.w >= 8) drawBamboo(x + 5, ground, c.h - 4, false);
   }
-  bool onGround = g.y < 0.5f;
-  drawDino(8, ground - 16 - (int)g.y, onGround && g.phase == DinoGame::RUNNING && (run / 6) % 2);
+  for (const auto &s : g.snacks)           // leaves to catch, bobbing a little
+    if (s.used) drawLeaf((int)s.x, ground - s.h + (int)((now / 250 + (int)s.x / 9) % 2));
+
+  int py = ground - RUNNER_H;
+  if (g.phase == DinoGame::OVER) {
+    unsigned long t = now - g.overAt;
+    if (g.newBest) {                       // dance: hop and swap legs each beat
+      bool beat = (t / 300) % 2;
+      drawDino(px, py - (beat ? 3 : 0), false, 2);
+      for (int k = 0; k < 3; k++)          // sparkles around it
+        if ((t / 200 + k) % 3 == 0) {
+          int sx = px + 3 + k * 8, sy = py - 6 - (k % 2) * 4;
+          display.drawFastHLine(sx - 1, sy, 3, SSD1306_WHITE);
+          display.drawFastVLine(sx, sy - 1, 3, SSD1306_WHITE);
+        }
+    } else {                               // sit and eat the stalk, bite by bite
+      int bitten = min((int)(t / 700), 8);
+      drawDino(px, py, false, 1, (t / 350) % 2);
+      display.fillRect(px + 17, py + 3 + bitten, 2, 15 - bitten, SSD1306_WHITE);
+      if (bitten < 8) display.drawLine(px + 19, py + 5 + bitten, px + 21, py + 2 + bitten, SSD1306_WHITE);   // its leaf
+    }
+  } else {
+    bool onGround = g.y < 0.5f;
+    drawDino(px, py - (int)g.y, onGround && g.phase == DinoGame::RUNNING && (run / 6) % 2);
+    if (now - g.munchAt < 500 && g.munchAt) {   // just caught a leaf: munch it, show the points
+      display.drawLine(px + 12, py - (int)g.y + 10, px + 15, py - (int)g.y + 8, SSD1306_WHITE);
+      display.setCursor(px + 20, py - (int)g.y - 2);
+      display.print("+" STR(SNACK_POINTS));
+    }
+  }
+
   char buf[24];
   snprintf(buf, sizeof(buf), "HI %05lu %05lu", (unsigned long)dinoHighScore, (unsigned long)g.score());
   display.setCursor(SCREEN_WIDTH - strlen(buf) * 6, 0);
+  display.fillRect(SCREEN_WIDTH - strlen(buf) * 6 - 1, 0, strlen(buf) * 6 + 1, 8, SSD1306_BLACK);
   display.print(buf);
   if (g.phase == DinoGame::READY) {
     centered("Tap to jump", 18);
     centered("hold = back", 30);
   } else if (g.phase == DinoGame::OVER) {
-    display.fillRoundRect(14, 14, SCREEN_WIDTH - 28, 26, 4, SSD1306_BLACK);
-    display.drawRoundRect(14, 14, SCREEN_WIDTH - 28, 26, 4, SSD1306_WHITE);
-    centered("Game over", 18);
-    centered("tap: again", 29);
+    display.fillRoundRect(30, 12, SCREEN_WIDTH - 34, 26, 4, SSD1306_BLACK);
+    display.drawRoundRect(30, 12, SCREEN_WIDTH - 34, 26, 4, SSD1306_WHITE);
+    const char *top = g.newBest ? "NEW BEST!" : "Game over";
+    display.setCursor(30 + (SCREEN_WIDTH - 34 - (int)strlen(top) * 6) / 2, 16); display.print(top);
+    display.setCursor(30 + (SCREEN_WIDTH - 34 - 10 * 6) / 2, 27); display.print("tap: again");
   }
+  display.display();
+}
+
+// Feed panda (menu): it munches the bamboo for a few seconds, then smiles. Already fed
+// today: it's full.
+void uiFeed(int result, int streak, unsigned long ms) {
+  display.clearDisplay();
+  bool munching = result != FEED_FULL && ms < 3000;
+  const uint8_t *pic = munching ? ((ms / 300) % 2 ? MOOD_EAT_B : MOOD_EAT_A) : MOOD_HAPPY;
+  display.drawBitmap(0, 0, pic, PANDA_ANIM_W, PANDA_ANIM_H, SSD1306_WHITE);
+  int x = PANDA_ANIM_W + 4;
+  char line[16];
+  if (result == FEED_FULL) {
+    display.setCursor(x, 6);  display.print("I'm full!");
+    display.setCursor(x, 18); display.print("Come back");
+    display.setCursor(x, 28); display.print("tomorrow");
+  } else if (munching) {
+    display.setCursor(x, 6);  display.print("nom nom");
+    display.setCursor(x, 18); display.print("nom...");
+  } else {
+    display.setCursor(x, 6);  display.print("Yum!");
+    display.setCursor(x, 18); display.print("Thank you!");
+    if (result == FEED_YUM) {
+      snprintf(line, sizeof(line), "%d day%s", streak, streak == 1 ? "" : "s");
+      display.setCursor(x, 32); display.print(line);
+      display.setCursor(x, 42); display.print("in a row");
+    }
+    display.drawBitmap(SCREEN_WIDTH - 9, 6, ICON_HEART, 7, 7, SSD1306_WHITE);
+  }
+  display.setCursor(x, 56);
+  display.print("hold:back");
   display.display();
 }
 

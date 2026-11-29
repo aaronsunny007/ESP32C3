@@ -10,7 +10,8 @@ ESP32-C3 "Now Playing" bag clip: 0.96" OLED shows the song playing on the phone;
 - **Birthday greeting at switch-on** (merged, PR #4): panda in its cap + "Hpy bday Kusuma." -> tap -> the paw takes the cap off -> "From your lovely panda" -> tap -> normal clip. Edit text/animation in `tools/make_oled_panda.py`; `GREETING_ENABLED` in `config.h`.
 - **Branch `claude/clip-menu` (NOT merged yet, builds green):**
   - Idle panda redrawn as the birthday panda (`tools/draw_panda.py` -> `gif_to_frames.py --rest 27`).
-  - **Menu**: hold 1.5 s opens it; tap = next item, hold = choose, hold inside an item = back; closes after 30 s. Items: Music player, Dino game, Motivation (random line, edit `motivation.h`), Show greeting, Brightness, Info, Power off (deep sleep), Exit. Code: `menu.cpp`, `dino.cpp`, `motivation.h`, drawing in `ui.cpp`.
+  - **Menu**: hold 1.5 s opens it; tap = next item, hold = choose, hold inside an item = back; closes after 30 s. Items: Music player, Panda run (was the dino game: panda 20x18 jumping bamboo, leaves +10, day/night every 300, sits and eats at game over, dances on NEW BEST; code still named dino*), Motivation (random line, edit `motivation.h`), Show greeting, Brightness, Info, Power off (deep sleep), Exit. Code: `menu.cpp`, `dino.cpp`, `motivation.h`, drawing in `ui.cpp`.
+  - **Panda's life** (`pet.cpp`, `mood_img.h` from `tools/make_panda_moods.py`): 1 tap on the idle panda pets it; morning/lunch/night moods from the phone's clock (app sends `time=` local seconds); Feed panda menu item with a daily streak, hungry face if not fed; Now Playing shows the headphone panda dancing in the cover's place every 15 s.
   - **Music player screen** (redesigned): title + artist on top, panda with headphones (`music_img.h` from `tools/make_music_panda.py`, eyes closed and nodding while playing), spinning record, big buttons, progress line, hint alternating with "hold: back to menu".
   - Next step: user says "merge" -> open PR into `claude/project-thread-q67a4a` and merge when CI is green.
 - **Screen previews without hardware:** compile `firmware/bag_clip/ui.cpp` (+ menu/dino) on Linux against Adafruit-GFX with stub Arduino/SSD1306 headers that dump the 128x64 buffer (rebuild the stubs if needed; min/max stubs must return by value).
@@ -25,7 +26,7 @@ App update stall after disconnect; PIN-only BLE pairing (unpaired links dropped 
 ## Parts
 **Ordered (₹868):** ESP32-C3 SuperMini HW-466AB (headers loose, must solder), blue 0.96" I2C OLED, red TTP223 (leave A/B pads open), TP4056 Type-C (check 6 pads), 450 mAh 602040 LiPo (40 mm long), SPDT slide switch, 4 mm heat-shrink, Walkers 10-in-1 soldering kit.
 
-**Still to buy:** 400-point breadboard; jumper wire set with M-M, M-F, F-F; 1N5819 diodes; 2 × 100 kΩ resistors; metal badge clip; double-sided foam tape; Kapton/electrical tape (if kit has none); flux (if kit has none); optional 100 nF cap and multimeter.
+**Still to buy:** 400-point breadboard; jumper wire set with M-M, M-F, F-F; 1N5819 diodes; 2 × 100 kΩ resistors; metal badge clip; double-sided foam tape; Kapton/electrical tape (if kit has none); flux (if kit has none); optional 100 nF cap and multimeter; **1.3" SH1106 I2C 4-pin OLED** (bigger screen, same 128x64: firmware ready: `OLED_TYPE OLED_SH1106` in config.h, CI builds `bag_clip-firmware-ble-sh1106`; case a few mm bigger).
 
 ## Guides
 - 3D build guide (private): https://claude.ai/artifact/6hmrLLUdS83oHmUgmjvU4m — A bench test, B final soldered wiring, C assembly; app install; soldering basics.

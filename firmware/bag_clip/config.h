@@ -42,6 +42,14 @@
 #define SCREEN_HEIGHT 64
 #define OLED_ADDR     0x3C
 
+// Which OLED is fitted. Both are 128 x 64, so every screen looks the same, the 1.3" one
+// just bigger. Wiring is identical (GND, VCC, SCL, SDA).
+#define OLED_SSD1306  0            // the 0.96" board (SSD1306 chip)
+#define OLED_SH1106   1            // the 1.3" board (SH1106 chip; needs the "Adafruit SH110X" library)
+#ifndef OLED_TYPE
+#define OLED_TYPE     OLED_SSD1306 // <- change to OLED_SH1106 for the 1.3" screen
+#endif
+
 // ---------- Battery (see PROJECT.md "Battery level") ----------
 // 0 until the two 100k resistors (Step B2) are soldered on. Without them GPIO4 floats and
 // can read as a flat battery, so the clip would say "Battery low" and sleep on the bench.
@@ -63,6 +71,23 @@
 #define LONG_PRESS_MS      1500UL  // hold to show the info screen
 #define INFO_SCREEN_MS     6000UL
 #define MENU_TIMEOUT_MS   30000UL  // the menu closes by itself after this long without a touch
+
+// ---------- the panda's day (pet.cpp, drawn in ui.cpp) ----------
+// Hours on the phone's clock (24 h; "to" is when it ends). Needs the Bag Clip app to have
+// connected once since the clip was switched on; until then the panda is just itself.
+#define MORNING_FROM_HOUR  6    // yawns now and then, "Good morning!"
+#define MORNING_TO_HOUR   10
+#define LUNCH_FROM_HOUR   12    // munches bamboo, "Lunch time!"
+#define LUNCH_TO_HOUR     14
+#define NIGHT_FROM_HOUR   22    // sleeps in its sleep cap, "Good night"
+#define NIGHT_TO_HOUR      6
+#define PET_HUNGER_ENABLED 1    // 0: the panda never gets hungry
+#define HUNGRY_FROM_HOUR   9    // not fed today (menu -> Feed panda): sad and hungry from this hour
+#define PAT_SHOW_MS     2500UL  // one tap on the idle panda: it giggles this long
+// Now Playing: every DANCE_EVERY_S seconds the album cover makes way for the panda in
+// headphones dancing for DANCE_FOR_S seconds (with no cover it dances all the time).
+#define DANCE_EVERY_S     15
+#define DANCE_FOR_S        5
 #define PAUSED_TO_PANDA_MS 10000UL // show the paused track this long, then the panda
 #define FRAME_MS             25UL  // ~40 fps cap; one full I2C frame takes ~23 ms at 400 kHz
 #define MAX_POLL_FAILURES      5   // then treat as "not playing" so the sleep timer runs

@@ -3,6 +3,7 @@
 #include "config.h"
 #include "settings.h"
 #include "battery.h"
+#include "pet.h"
 
 static NimBLECharacteristic *statusChar = nullptr;
 static NimBLECharacteristic *buttonsChar = nullptr;
@@ -130,6 +131,7 @@ class ControlCallbacks : public NimBLECharacteristicCallbacks {
 
 // Now playing from the app: newline-separated key=value pairs, any subset, e.g.
 //   title=Song\nartist=Band\nnext=Other song\ndur=215000\npos=42000\nplay=1\napp=Spotify\npbat=81
+//   time=1764331200   (the phone's local time in seconds, for the clock)
 // "clear=1" means nothing is playing on the phone.
 class NowPlayingCallbacks : public NimBLECharacteristicCallbacks {
   void onWrite(NimBLECharacteristic *c, NimBLEConnInfo &) override {
@@ -156,6 +158,7 @@ class NowPlayingCallbacks : public NimBLECharacteristicCallbacks {
       else if (k == "play")   s.playing = val.toInt() == 1;
       else if (k == "app")    toDisplayable(val.c_str(), s.sourceApp, sizeof(s.sourceApp));
       else if (k == "pbat")   s.phoneBattery = constrain((int)val.toInt(), -1, 100);
+      else if (k == "time")   clockSet((uint32_t)val.toInt());   // the phone's local time, for the panda's day
       else if (k == "clear")  { s.hasTrack = false; s.playing = false; s.title[0] = s.artist[0] = s.nextTitle[0] = 0; s.artValid = false; }
     }
     if (haveTitle) {

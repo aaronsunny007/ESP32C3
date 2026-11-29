@@ -15,7 +15,8 @@
  *
  * Touch pad (TTP223 on GPIO3):
  *   1 tap -> play / pause    2 taps -> next    3 taps -> previous
- *   hold 1.5 s -> the menu: Music player, Dino game, Motivation, Show greeting,
+ *   (on the idle panda, 1 tap pets it; a paused song starts again too)
+ *   hold 1.5 s -> the menu: Music player, Panda run, Feed panda, Motivation, Show greeting,
  *                 Brightness, Info, Power off, Exit (menu.cpp). In the menu a tap moves
  *                 to the next item, a hold chooses it; inside an item a hold goes back.
  *   tap while asleep -> wake
@@ -33,6 +34,7 @@
 #include "ble_link.h"
 #include "wifi_link.h"
 #include "menu.h"
+#include "pet.h"
 
 static unsigned long lastActivity = 0, idleScreenSince = 0, lastPlayingAt = 0, infoUntil = 0;
 static unsigned long pressStart = 0, lastTapTime = 0;
@@ -163,8 +165,17 @@ static void handleTouch() {
       markActivity();
       return;
     }
-    if (menuActive()) handleMenu(menuTaps(tapCount));
-    else sendCommand(tapCount == 1 ? CMD_TOGGLE : tapCount == 2 ? CMD_NEXT : CMD_PREV);
+    if (menuActive()) {
+      handleMenu(menuTaps(tapCount));
+    } else if (tapCount == 1 && lastScreen == SCR_PANDA) {
+      // One tap on the idle panda pets it (it giggles); a paused song also starts again.
+      // To start music when nothing is loaded: menu -> Music player -> tap.
+      petPat();
+      forceRedraw = true;
+      if (stateGet().hasTrack) sendCommand(CMD_TOGGLE);
+    } else {
+      sendCommand(tapCount == 1 ? CMD_TOGGLE : tapCount == 2 ? CMD_NEXT : CMD_PREV);
+    }
     tapCount = 0;
     markActivity();
   }
@@ -203,6 +214,7 @@ void setup() {
   ignoreUntilRelease = digitalRead(TOUCH_PIN) == HIGH;
 
   settingsBegin();
+  petBegin();
   stateBegin();
   uiBegin();
   if (!wokeFromTouch) greetStage = GREETING_ENABLED ? 0 : GREET_DONE;   // switched on: start from the top
