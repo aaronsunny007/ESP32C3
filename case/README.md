@@ -4,7 +4,8 @@ A panda-shaped case for the Bag Clip that you order from an online 3D printing s
 It's two parts that click together, with no screws:
 
 - **front** (print in white): the screen window and a paw pressed into the front. The paw
-  is the touch spot, because the TTP223 sits right behind it.
+  is the touch spot, because the TTP223 sits right behind it. A second, smaller paw is cut
+  right through the left side (seen from the front): the sound grille for the buzzer.
 - **back** (print in black): the ears and the slots for the badge clip's strap.
 
 ![panda case](../docs/images/panda_case_preview.png)
@@ -66,9 +67,12 @@ Do this after pre-flight stages 1–5 pass (`PROJECT.md`), so you only close a c
    there.
 3. **Slide switch.** Push its lever out through the slot on the right side (seen from
    the front). Glue the switch between the two ribs.
-4. **Battery.** Wrap it in Kapton or electrical tape and foam-tape it to the back of the
+4. **Buzzer** (12 mm piezo disc). Drop it between the three little nubs on the inside of
+   the left wall, over the paw-shaped holes, brass side against the wall. Glue it only
+   round the edge, so the middle can still vibrate.
+5. **Battery.** Wrap it in Kapton or electrical tape and foam-tape it to the back of the
    screen board.
-5. **Charger and ESP32.** Stick both, components facing the battery, onto the inside of
+6. **Charger and ESP32.** Stick both, components facing the battery, onto the inside of
    the black back with thin double-sided tape:
    - The charger goes on the right (seen from the front), the ESP32 on the left.
    - Their USB-C sockets face down, against the bottom edge, and their top edges sit
@@ -77,10 +81,10 @@ Do this after pre-flight stages 1–5 pass (`PROJECT.md`), so you only close a c
      sets.
    - The wires from the screen, touch sensor and switch to these boards need to be about
      6–8 cm long. Then the back can lie open next to the body while you work.
-6. **Close.** Fold the wires in and press the back on until it clicks.
+7. **Close.** Fold the wires in and press the back on until it clicks.
    - If it's loose, put a strip of thin double-sided tape on the lip.
    - To open it again, pry gently at the bottom edge next to the USB openings.
-7. **Badge clip.** Thread its strap in through one slot on the back, out of the other,
+8. **Badge clip.** Thread its strap in through one slot on the back, out of the other,
    and snap it.
    - This keeps the metal clip above the head, away from the ESP32's antenna.
    - If your clip has no strap, glue its plate to the flat back below the heart with

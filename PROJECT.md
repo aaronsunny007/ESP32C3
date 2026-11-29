@@ -163,7 +163,7 @@ Stages 1–2 of the pre-flight checklist only need the board, OLED, touch sensor
 | GPIO 9 | SCL | — | I2C clock |
 | GPIO 3 | — | I/O (SIG) | Touch input + deep-sleep wake (must be GPIO 0–5) |
 
-**Piezo buzzer (optional, for sound):** GPIO 10 → 100 Ω resistor → piezo (+, red) → piezo (−, black) → GND. It must be a **passive** piezo (a bare piezo disc, or a "passive buzzer"). An active buzzer only ever makes one tone. Without the 100 Ω it still works, just with no protection for the pin. In the case, glue a 12 mm disc flat against the inside of the left side wall (seen from the front), in the upper half above the ESP32, and poke 3–4 small holes there with a hot needle so the sound gets out.
+**Piezo buzzer (optional, for sound):** GPIO 10 → 100 Ω resistor → piezo (+, red) → piezo (−, black) → GND. It must be a **passive** piezo (a bare piezo disc, or a "passive buzzer"). An active buzzer only ever makes one tone. Without the 100 Ω it still works, just with no protection for the pin. In the case, a 12 mm disc sits between three nubs on the inside of the left wall (seen from the front), behind a paw-shaped sound grille; glue it round the edge only.
 
 For this bench test leave `BATT_FITTED 0` in `config.h` (the default): with no battery resistors fitted the clip hides the battery icon instead of reading the empty pin as a flat battery.
 

@@ -34,6 +34,9 @@ chg   = [17.3, 28.0];   // TP4056 Type-C charger board
 ttp   = [15.0, 11.0];   // TTP223 touch board
 batt  = [20.0, 42.0];   // 602040 LiPo seen from the front (6 mm thick), with its little circuit board
 sw_y  = 20;             // height of the slide switch (from the inside bottom)
+buzz_d = 12;            // piezo buzzer disc diameter (glued inside the left wall, seen from the front)
+buzz_y = 30.5;          // its centre: height from the inside bottom...
+buzz_z = 8.8;           // ...and distance from the front face (clear of the back's lip)
 
 // ---------------- the case ----------------
 in_w   = is13 ? 43 : 38.5;   // inside width
@@ -78,6 +81,8 @@ assert(in_case([batt[0] / 2, batt[1] + 1]) && batt[1] + 1 < in_h, "battery too l
 assert(in_case([chg_x - chg[0] / 2, board_y0]) && in_case([esp_x + esp[0] / 2, board_y0]), "boards hit the bottom corners");
 assert(chg_x + chg[0] / 2 < esp_x - esp[0] / 2 - 0.8, "boards overlap");
 assert(strap_y0 > lip_from - 1, "strap channel overlaps the boards");
+assert(buzz_y - buzz_d / 2 > board_y0 + esp[1] && buzz_y + buzz_d / 2 < in_h - (r_top - wall), "buzzer disc off the flat part of the wall");
+assert(buzz_z - buzz_d / 2 >= front - 0.2 && buzz_z + buzz_d / 2 < rim_z - 2, "buzzer disc hits the front or the back's lip");
 
 // ---------------- shapes ----------------
 module rrect4(w, h, rt, rb) {   // rounded rectangle, bottom edge on y = 0
@@ -130,11 +135,18 @@ module front_part() {
         for (x = [chg_x, esp_x]) translate([x - usb_w / 2, -1, usb_z0]) cube([usb_w, wall + 4, rim_z]);
         // a little lightning bolt next to the charging opening
         translate([chg_x - usb_w / 2 - 3, 0.4, usb_z0 + 3.5]) rotate([90, 0, 0]) linear_extrude(1) scale(0.8) bolt2d();
+        // sound grille: a paw print cut through the left wall (seen from the front), over
+        // the buzzer disc. Toes point up.
+        translate([out_w / 2 - wall - 1, wall + buzz_y, buzz_z]) rotate([0, 90, 0])
+            linear_extrude(wall + 2) scale(0.72) paw2d();
         // slide switch lever slot, right-hand side seen from the front
         translate([-out_w / 2 - 1, wall + sw_y - 2.6, 8.5 - 1.2]) cube([wall + 2, 5.2, 2.4]);
         // grooves the back's snap bumps click into
         for (s = [-1, 1]) translate([s * in_w / 2, wall + (lip_from + in_h) / 2 - 3.5, rim_z - 1.0]) rotate([-90, 0, 0]) cylinder(r = 0.7, h = 7, $fn = 24);
     }
+    // three nubs that hold the buzzer disc in place over the grille (glue round its edge)
+    for (p = [[buzz_d / 2 + 0.9, 0], [-(buzz_d / 2 + 0.9), 0], [0, -(buzz_d / 2 + 0.9)]])
+        translate([in_w / 2 - 1.0, wall + buzz_y + p[0], buzz_z + p[1]]) rotate([0, 90, 0]) cylinder(r = 0.8, h = 1.01, $fn = 16);
     // two ribs holding the slide switch (glue it between them)
     for (dy = [-5.1, 5.1 - 1.2]) translate([-in_w / 2 - 0.01, wall + sw_y + dy, 5.6]) cube([2.5, 1.2, 6.2]);
 }
