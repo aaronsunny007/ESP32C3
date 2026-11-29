@@ -26,7 +26,7 @@ App update stall after disconnect; PIN-only BLE pairing (unpaired links dropped 
 ## Parts
 **Ordered (₹868):** ESP32-C3 SuperMini HW-466AB (headers loose, must solder), blue 0.96" I2C OLED, red TTP223 (leave A/B pads open), TP4056 Type-C (check 6 pads), 450 mAh 602040 LiPo (40 mm long), SPDT slide switch, 4 mm heat-shrink, Walkers 10-in-1 soldering kit.
 
-**Still to buy:** 400-point breadboard; jumper wire set with M-M, M-F, F-F; 1N5819 diodes; 2 × 100 kΩ resistors; metal badge clip; double-sided foam tape; Kapton/electrical tape (if kit has none); flux (if kit has none); optional 100 nF cap and multimeter.
+**Still to buy:** 400-point breadboard; jumper wire set with M-M, M-F, F-F; 1N5819 diodes; 2 × 100 kΩ resistors; metal badge clip; double-sided foam tape; Kapton/electrical tape (if kit has none); flux (if kit has none); optional 100 nF cap and multimeter; **1.3" SH1106 I2C 4-pin OLED** (bigger screen, same 128x64: needs the firmware switched to the SH1106 driver, case a few mm bigger).
 
 ## Guides
 - 3D build guide (private): https://claude.ai/artifact/6hmrLLUdS83oHmUgmjvU4m — A bench test, B final soldered wiring, C assembly; app install; soldering basics.
