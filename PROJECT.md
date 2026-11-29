@@ -14,13 +14,13 @@ Source of truth for the hardware: *Spotify Bag Clip Complete Guide v6* (in `docs
 | Firmware v2 (Bluetooth setup, battery, panda, album art, queue, settings, OTA) | Written 25 Nov 2026, superseded by v3 |
 | Firmware v3: Bluetooth only + Android app (Wi-Fi optional, off) | Written 25 Nov 2026. Firmware and APK build on GitHub (see "Build check"), **not yet tested on hardware or a phone** |
 | Animated idle panda + GIF converter (`tools/gif_to_frames.py`) | Written 25 Nov 2026. Compile checked on GitHub, **not yet seen on a real OLED** |
-| Parts ordered | Main parts ordered 24–25 Nov 2026 (see "Parts"). **Still to buy:** breadboard, jumper wires (M-M + M-F), 1N5819 diode, 2 × 100 kΩ resistors, badge clip, foam tape, 1.3" OLED (bigger screen, optional upgrade) |
+| Parts ordered | Main parts ordered 24–25 Nov 2026 and **arrived 29 Nov 2026** (see "Parts"). **Still to buy:** the case print, breadboard, jumper wires, 1N5819 diode, 2 × 100 kΩ + 1 × 100 Ω resistors, passive piezo, badge clip with strap, tapes; 1.3" OLED only if the 1.3" case is chosen |
 | Pre-flight stage 1: USB & board | To do |
 | Pre-flight stage 2: OLED & touch | To do |
 | Pre-flight stage 3: install app, pair, song shows on the clip | To do |
 | Pre-flight stage 4: touch, dim & sleep | To do |
 | Pre-flight stage 5: battery smoke test + battery level | To do |
-| Enclosure + final assembly | Panda case designed 29 Nov 2026 (`case/`). **Ordered 29 Nov 2026** from iamRapid (quote QO-202611609, ₹366 incl. delivery): the **1.3" version**, FDM PETG, front white, back black. Needs the 1.3" SH1106 screen (still to buy). Assembly to do |
+| Enclosure + final assembly | Panda case designed 29 Nov 2026 (`case/`: arms, cheeks, inner ears, tail, bamboo, paw sound grille). **Not ordered yet.** A quote on iamRapid came to ₹366 incl. delivery (FDM PETG, front white, back black). Assembly to do |
 
 **Next step:** buy the missing parts (breadboard, jumper wires, diode, resistors, clip, foam tape, 1.3" OLED; see "Parts → Still to buy"). Meanwhile, install the Android app from the latest GitHub build on the Pixel and check it still shows the song after an hour with the phone locked. When the parts arrive, solder the SuperMini's headers and flash `firmware/bag_clip` for pre-flight stages 1–2.
 
@@ -110,7 +110,7 @@ The two v1 sketches (`spotify_bag_clip_wifi`, `spotify_bag_clip_ble`) and the Wi
 
 ## Parts
 
-### Ordered (24–25 Nov 2026, not yet delivered)
+### Ordered (24–25 Nov 2026, arrived 29 Nov 2026)
 
 | Part | What was ordered | ₹ | Check when it arrives |
 |---|---|---|---|
