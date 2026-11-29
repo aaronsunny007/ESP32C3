@@ -29,6 +29,7 @@ App update stall after disconnect; PIN-only BLE pairing (unpaired links dropped 
 **Still to buy:** 400-point breadboard; jumper wire set with M-M, M-F, F-F; 1N5819 diodes; 2 × 100 kΩ resistors; metal badge clip; double-sided foam tape; Kapton/electrical tape (if kit has none); flux (if kit has none); optional 100 nF cap and multimeter; **1.3" SH1106 I2C 4-pin OLED** (bigger screen, same 128x64: firmware ready: `OLED_TYPE OLED_SH1106` in config.h, CI builds `bag_clip-firmware-ble-sh1106`; case a few mm bigger).
 
 ## Guides
+- Panda case (`case/README.md`): two parts, white front + black back with ears, click together. STLs for 0.96" and 1.3" in `case/stl/`; source `case/panda_case.scad` (OpenSCAD, fit checks built in). User has no 3D printer → online print service. Measure screen glass offset, battery, TP4056 before ordering.
 - 3D build guide (private): https://claude.ai/artifact/6hmrLLUdS83oHmUgmjvU4m — A bench test, B final soldered wiring, C assembly; app install; soldering basics.
 - App install: Chrome on Pixel, sign in to GitHub → Actions → latest green "Build firmware and app" → artifact **bag-clip-app** → Files → Extract → install `app-debug.apk` → Settings → Apps → Bag Clip → ⋮ → Allow restricted settings → in app: Allow Bluetooth, Allow reading what's playing (skip Find my clip for now).
 

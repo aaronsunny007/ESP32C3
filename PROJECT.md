@@ -20,7 +20,7 @@ Source of truth for the hardware: *Spotify Bag Clip Complete Guide v6* (in `docs
 | Pre-flight stage 3: install app, pair, song shows on the clip | To do |
 | Pre-flight stage 4: touch, dim & sleep | To do |
 | Pre-flight stage 5: battery smoke test + battery level | To do |
-| Enclosure + final assembly | To do |
+| Enclosure + final assembly | Panda case designed 29 Nov 2026 (`case/`, STL files for online 3D printing; measure the parts before ordering). Assembly to do |
 
 **Next step:** buy the missing parts (breadboard, jumper wires, diode, resistors, clip, foam tape, 1.3" OLED; see "Parts → Still to buy"). Meanwhile, install the Android app from the latest GitHub build on the Pixel and check it still shows the song after an hour with the phone locked. When the parts arrive, solder the SuperMini's headers and flash `firmware/bag_clip` for pre-flight stages 1–2.
 
@@ -98,6 +98,7 @@ esp32c3/
 │       ├── MediaListener.kt  ← reads what's playing, handles taps from the clip
 │       ├── ClipLink.kt       ← Bluetooth connection to the clip
 │       └── ArtDither.kt      ← cover → 32×32 black-and-white thumbnail
+├── case/                     ← panda case to 3D print: panda_case.scad (OpenSCAD), stl/ (ready to upload), README.md
 ├── phone/index.html          ← optional settings page in the browser (Web Bluetooth)
 └── tools/
     ├── gif_to_frames.py      ← turn any GIF into panda_anim.h (the idle animation)
@@ -223,6 +224,8 @@ The SuperMini's red power LED is on whenever the board has power, **including de
 2. Middle: LiPo wrapped in Kapton/electrical tape, foam-taped to the OLED's back.
 3. Back: ESP32-C3 + TP4056 on short 3–4 cm wires, resistors heat-shrunk along the wires. Keep the ESP32 antenna tip away from metal.
 4. TTP223 glued flat against the inside wall of the case (senses through 2–3 mm plastic). Clip or N52 magnets epoxied to the rear.
+
+**With the panda case (`case/`):** the charger and ESP32 stick to the inside of the black back instead, USB-C sockets down in the two openings, so their wires need to be 6–8 cm long. Full steps and ordering in `case/README.md`.
 
 ## Software setup
 
