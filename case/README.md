@@ -6,13 +6,11 @@ It's two parts that click together, with no screws:
 - **front** (print in white): the screen window and a paw pressed into the front. The paw
   is the touch spot, because the TTP223 sits right behind it. A second, smaller paw is cut
   right through the left side (seen from the front): the sound grille for the buzzer.
-- **back** (print in black): the ears (with a round dimple inside each), two little arms
-  hugging the lower sides, a tiny tail poking out at the bottom, a bamboo sprig pressed
-  into the back, and the slots for the badge clip's strap.
-
-Two shallow ovals under the screen are the panda's blush cheeks: colour them in with a
-pink marker (or a dab of pink nail polish) if you like. The ear dimples can be pink or
-grey too.
+- **back** (print in black): the ears and the slots for the badge clip's strap. The same
+  file also holds the panda's face: two eye patches and a nose, small loose pieces laid
+  next to the back. They print in black with it and are glued onto the white front, so
+  the clip looks like a panda: the screen sits between the droopy black eye patches, and
+  the nose sits between the screen and the paw.
 
 ![panda case](../docs/images/panda_case_preview.png)
 
@@ -25,7 +23,7 @@ Order only the pair that matches the screen you'll fit.
 
 If the printing service takes only one file, upload `stl/panda_case_plate_096.stl` or
 `stl/panda_case_plate_13.stl` instead. It has both parts side by side, so it prints in
-one colour: choose white and colour the ears with a black paint marker, or ask the
+one colour: choose white and colour the ears, eye patches and nose with a black paint marker, or ask the
 service whether it can print the back in black.
 
 ## Before you order: measure 5 things
@@ -53,7 +51,9 @@ upload STL").
 
 - **Material:** PLA or PETG (FDM) is the cheapest and fine. Resin (SLA) gives a
   smoother, shinier finish if the price is OK.
-- **Colour:** front in **white**, back in **black**.
+- **Colour:** front in **white**, back in **black**. The eye patches and nose are in the
+  back's file, so they come out black too. If the service says the back file has
+  several parts (shells) in it, that's expected: it's the back plus the 3 face pieces.
 - **If the service asks for settings:**
   - 0.2 mm layers (0.12–0.16 mm looks nicer), 3 walls, 20 % infill.
   - No supports needed. The files are already laid flat in the right way: the front
@@ -68,17 +68,21 @@ Do this after pre-flight stages 1–5 pass (`PROJECT.md`), so you only close a c
 1. **Screen.** Solder its 4 wires from the back of the board, with no header pins, to
    save depth. Drop the glass into the pocket behind the window and hold it with a few
    dots of hot glue on the board's edges.
-2. **Touch sensor.** Glue the TTP223 into the shallow pocket behind the paw, with the
+2. **Panda face.** Each eye patch has two little pins on its back. Push them into the
+   two holes beside the screen (the droopy end of each patch points down and outwards)
+   and glue with a drop of superglue. Press the nose into its pocket under the screen
+   with a drop of superglue too. Keep glue off the screen window.
+3. **Touch sensor.** Glue the TTP223 into the shallow pocket behind the paw, with the
    flat touch-pad side against the plastic. It senses through the 1–1.4 mm of plastic left
    there.
-3. **Slide switch.** Push its lever out through the slot on the right side (seen from
+4. **Slide switch.** Push its lever out through the slot on the right side (seen from
    the front). Glue the switch between the two ribs.
-4. **Buzzer** (12 mm piezo disc). Drop it between the three little nubs on the inside of
+5. **Buzzer** (12 mm piezo disc). Drop it between the three little nubs on the inside of
    the left wall, over the paw-shaped holes, brass side against the wall. Glue it only
    round the edge, so the middle can still vibrate.
-5. **Battery.** Wrap it in Kapton or electrical tape and foam-tape it to the back of the
+6. **Battery.** Wrap it in Kapton or electrical tape and foam-tape it to the back of the
    screen board.
-6. **Charger and ESP32.** Stick both, components facing the battery, onto the inside of
+7. **Charger and ESP32.** Stick both, components facing the battery, onto the inside of
    the black back with thin double-sided tape:
    - The charger goes on the right (seen from the front), the ESP32 on the left.
    - Their USB-C sockets face down, against the bottom edge, and their top edges sit
@@ -87,13 +91,13 @@ Do this after pre-flight stages 1–5 pass (`PROJECT.md`), so you only close a c
      sets.
    - The wires from the screen, touch sensor and switch to these boards need to be about
      6–8 cm long. Then the back can lie open next to the body while you work.
-7. **Close.** Fold the wires in and press the back on until it clicks.
+8. **Close.** Fold the wires in and press the back on until it clicks.
    - If it's loose, put a strip of thin double-sided tape on the lip.
    - To open it again, pry gently at the bottom edge next to the USB openings.
-8. **Badge clip.** Thread its strap in through one slot on the back, out of the other,
+9. **Badge clip.** Thread its strap in through one slot on the back, out of the other,
    and snap it.
    - This keeps the metal clip above the head, away from the ESP32's antenna.
-   - If your clip has no strap, glue its plate to the flat back below the bamboo sprig with
+   - If your clip has no strap, glue its plate to the flat back below the heart with
      epoxy.
 
 **Charging:** use the opening on the right, marked with a little lightning bolt; that's
