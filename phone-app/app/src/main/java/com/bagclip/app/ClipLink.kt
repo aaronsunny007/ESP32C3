@@ -34,6 +34,7 @@ object ClipLink {
     private fun uuid(n: Int) = UUID.fromString("b4c1a00$n-6f1a-4a8e-9c3e-2f5d7a0e1c00")
     val SERVICE: UUID = uuid(0)
     private val SETTINGS = uuid(2)
+    private val CONTROL = uuid(3)
     private val NOW = uuid(5)
     private val ART = uuid(6)
     private val BUTTONS = uuid(7)
@@ -58,7 +59,7 @@ object ClipLink {
     var onChange: (() -> Unit)? = null
     var state = "Not set up"
         private set
-    var clipSettings: String? = null           // "brightness=200;dim=8;sleep=5;scroll=3;art=1"
+    var clipSettings: String? = null           // "brightness=200;dim=8;sleep=5;scroll=3;art=1;sound=2"
         private set
 
     fun init(context: Context) {
@@ -189,6 +190,13 @@ object ClipLink {
         val queued = artPending != null
         artPending = bytes
         if (!queued) enqueue { artPending?.let { artPending = null; write(ART, it) } ?: false }
+    }
+
+    /** Ring my clip: it beeps loudly (even with its sound off) until tapped, or [on] = false stops it. */
+    fun ring(on: Boolean): Boolean {
+        if (!ready) return false
+        enqueue { write(CONTROL, (if (on) "ring" else "ringstop").toByteArray()) }
+        return true
     }
 
     fun saveSettings(text: String) {

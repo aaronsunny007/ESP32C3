@@ -5,18 +5,20 @@
 #include "dino.h"
 #include "motivation.h"
 #include "pet.h"
+#include "sound.h"
 
 // The list, in the order it shows. Change a label here; the behaviour is in menuHold().
-enum Item : uint8_t { IT_MUSIC, IT_DINO, IT_FEED, IT_MOTIVATION, IT_GREETING, IT_BRIGHTNESS, IT_INFO, IT_POWER, IT_EXIT, IT_COUNT };
+enum Item : uint8_t { IT_MUSIC, IT_DINO, IT_FEED, IT_MOTIVATION, IT_GREETING, IT_BRIGHTNESS, IT_SOUND, IT_INFO, IT_POWER, IT_EXIT, IT_COUNT };
 static const char *const LABELS[IT_COUNT] = {
-  "Music player", "Panda run", "Feed panda", "Motivation", "Show greeting", "Brightness", "Info", "Power off", "Exit",
+  "Music player", "Panda run", "Feed panda", "Motivation", "Show greeting", "Brightness", "Sound", "Info", "Power off", "Exit",
 };
 
 // Brightness steps the Brightness screen cycles through (OLED contrast 1-255).
 static const uint8_t BRIGHT_LEVELS[] = {40, 120, 255};
 static const char *const BRIGHT_NAMES[] = {"Low", "Medium", "High"};
+static const char *const SOUND_NAMES[] = {"Off", "Low", "High"};   // settings.sound 0-2
 
-enum View : uint8_t { V_OFF, V_LIST, V_MUSIC, V_DINO, V_FEED, V_MOTIVATION, V_BRIGHTNESS };
+enum View : uint8_t { V_OFF, V_LIST, V_MUSIC, V_DINO, V_FEED, V_MOTIVATION, V_BRIGHTNESS, V_SOUND };
 static View view = V_OFF;
 static uint8_t sel = 0;            // highlighted item in the list
 static uint8_t quote = 0;          // motivation line on show
@@ -38,6 +40,7 @@ static uint8_t randomQuote() {
 }
 
 void menuOpen() {
+  soundPlay(SND_OPEN);
   view = V_LIST;
   sel = 0;
   dirty = true;
@@ -47,6 +50,7 @@ void menuOpen() {
 bool menuActive() { return view != V_OFF; }
 bool menuTakesPress() { return view == V_DINO; }
 Command menuCommand() { return pending; }
+void menuRedraw() { dirty = true; }
 
 void menuPress() {
   lastTouch = millis();
@@ -65,11 +69,16 @@ MenuAction menuTaps(int taps) {
   lastTouch = millis();
   dirty = true;
   switch (view) {
-    case V_LIST: sel = (sel + 1) % IT_COUNT; return MENU_NONE;
-    case V_MOTIVATION: quote = randomQuote(); return MENU_NONE;
+    case V_LIST: sel = (sel + 1) % IT_COUNT; soundPlay(SND_TAP); return MENU_NONE;
+    case V_MOTIVATION: quote = randomQuote(); soundPlay(SND_TAP); return MENU_NONE;
     case V_BRIGHTNESS:
       brightLevel = (brightLevel + 1) % sizeof(BRIGHT_LEVELS);
       settings.brightness = BRIGHT_LEVELS[brightLevel];   // the main loop applies it at once
+      soundPlay(SND_TAP);
+      return MENU_NONE;
+    case V_SOUND:
+      settings.sound = (settings.sound + 1) % 3;
+      soundPreview(settings.sound);   // hear the new level (silence for Off)
       return MENU_NONE;
     case V_MUSIC:   // the same taps as everywhere else: 1 play/pause, 2 next, 3 previous
       pending = taps == 1 ? CMD_TOGGLE : taps == 2 ? CMD_NEXT : CMD_PREV;
@@ -81,14 +90,19 @@ MenuAction menuTaps(int taps) {
 MenuAction menuHold() {
   lastTouch = millis();
   dirty = true;
-  if (view == V_BRIGHTNESS) settingsSave();   // keep the new brightness after sleep
-  if (view != V_LIST) { show(V_LIST); return MENU_NONE; }
+  if (view == V_BRIGHTNESS || view == V_SOUND) settingsSave();   // keep the new setting after sleep
+  if (view != V_LIST) { soundPlay(SND_BACK); show(V_LIST); return MENU_NONE; }
+  if (sel != IT_FEED && sel != IT_POWER) soundPlay(SND_OPEN);   // those two make their own sound
   switch (sel) {
     case IT_MUSIC:      show(V_MUSIC); return MENU_NONE;
     case IT_DINO:       dinoReset(game); show(V_DINO); return MENU_NONE;
-    case IT_FEED:       fed = petFeed(); fedAt = millis(); show(V_FEED); return MENU_NONE;
+    case IT_FEED:
+      fed = petFeed(); fedAt = millis();
+      soundPlay(fed == FEED_FULL ? SND_FULL : SND_FEED);
+      show(V_FEED); return MENU_NONE;
     case IT_MOTIVATION: quote = randomQuote(); show(V_MOTIVATION); return MENU_NONE;
     case IT_BRIGHTNESS: brightLevel = nearestBright(); show(V_BRIGHTNESS); return MENU_NONE;
+    case IT_SOUND:      show(V_SOUND); return MENU_NONE;
     case IT_GREETING:   view = V_OFF; return MENU_GREETING;
     case IT_INFO:       view = V_OFF; return MENU_INFO;
     case IT_POWER:      view = V_OFF; return MENU_POWER_OFF;
@@ -100,7 +114,7 @@ MenuAction menuLoop(const AppState &st) {
   unsigned long now = millis();
   bool playing = view == V_DINO && game.phase == DinoGame::RUNNING;
   if (!playing && now - lastTouch > MENU_TIMEOUT_MS) {
-    if (view == V_BRIGHTNESS) settingsSave();
+    if (view == V_BRIGHTNESS || view == V_SOUND) settingsSave();
     view = V_OFF;
     return MENU_CLOSED;
   }
@@ -122,7 +136,8 @@ MenuAction menuLoop(const AppState &st) {
     case V_DINO:       uiDino(game); break;
     case V_FEED:       uiFeed(fed, petStreak(), now - fedAt); break;
     case V_MOTIVATION: uiMotivation(MOTIVATION[quote], quote + 1, MOTIVATION_COUNT); break;
-    case V_BRIGHTNESS: uiBrightness(BRIGHT_NAMES, sizeof(BRIGHT_LEVELS), brightLevel); break;
+    case V_BRIGHTNESS: uiChoice("Brightness", BRIGHT_NAMES, sizeof(BRIGHT_LEVELS), brightLevel); break;
+    case V_SOUND:      uiChoice("Sound", SOUND_NAMES, 3, settings.sound); break;
     default: break;
   }
   return MENU_NONE;

@@ -14,13 +14,13 @@ Source of truth for the hardware: *Spotify Bag Clip Complete Guide v6* (in `docs
 | Firmware v2 (Bluetooth setup, battery, panda, album art, queue, settings, OTA) | Written 25 Nov 2026, superseded by v3 |
 | Firmware v3: Bluetooth only + Android app (Wi-Fi optional, off) | Written 25 Nov 2026. Firmware and APK build on GitHub (see "Build check"), **not yet tested on hardware or a phone** |
 | Animated idle panda + GIF converter (`tools/gif_to_frames.py`) | Written 25 Nov 2026. Compile checked on GitHub, **not yet seen on a real OLED** |
-| Parts ordered | Main parts ordered 24–25 Nov 2026 (see "Parts"). **Still to buy:** breadboard, jumper wires (M-M + M-F), 1N5819 diode, 2 × 100 kΩ resistors, badge clip, foam tape, 1.3" OLED (bigger screen, optional upgrade) |
+| Parts ordered | Main parts ordered 24–25 Nov 2026 and **arrived 29 Nov 2026** (see "Parts"). **Still to buy:** the case print, breadboard, jumper wires, 1N5819 diode, 2 × 100 kΩ + 1 × 100 Ω resistors, passive piezo, badge clip with strap, tapes; 1.3" OLED only if the 1.3" case is chosen |
 | Pre-flight stage 1: USB & board | To do |
 | Pre-flight stage 2: OLED & touch | To do |
 | Pre-flight stage 3: install app, pair, song shows on the clip | To do |
 | Pre-flight stage 4: touch, dim & sleep | To do |
 | Pre-flight stage 5: battery smoke test + battery level | To do |
-| Enclosure + final assembly | Panda case designed 29 Nov 2026 (`case/`). **Ordered 29 Nov 2026** from iamRapid (quote QO-202611609, ₹366 incl. delivery): the **1.3" version**, FDM PETG, front white, back black. Needs the 1.3" SH1106 screen (still to buy). Assembly to do |
+| Enclosure + final assembly | Panda case designed 29 Nov 2026 (`case/`: white front with black eye patches and nose glued on, black back with ears, paw sound grille). **Not ordered yet.** A quote on iamRapid came to ₹366 incl. delivery (FDM PETG, front white, back black). Assembly to do |
 
 **Next step:** buy the missing parts (breadboard, jumper wires, diode, resistors, clip, foam tape, 1.3" OLED; see "Parts → Still to buy"). Meanwhile, install the Android app from the latest GitHub build on the Pixel and check it still shows the song after an hour with the phone locked. When the parts arrive, solder the SuperMini's headers and flash `firmware/bag_clip` for pre-flight stages 1–2.
 
@@ -50,7 +50,7 @@ What you gain: no hotspot, no Spotify developer app or keys, no Premium needed f
 
 What you give up: the phone needs the Bag Clip app, and it has to be within Bluetooth range (a few metres; fine in a bag).
 
-**Battery on the clip.** With Wi-Fi off the CPU runs at 80 MHz, and after pairing the clip asks for a slow connection (an exchange every 100–150 ms; the clip may skip up to 4 of them when idle). The OLED is now one of the bigger loads. When nothing has played for the sleep time (default 5 min) the clip goes into deep sleep **even if the phone is connected**; tap it and the app reconnects by itself within a second or two. Real numbers still need measuring on the hardware.
+**Battery on the clip.** With Wi-Fi off the CPU runs at 80 MHz, and after pairing the clip asks for a slow connection (an exchange every 100–150 ms; the clip may skip up to 4 of them when idle). The OLED is now one of the bigger loads. Firmware 3.2.0 adds four more savings: (1) a minute after the panda dims, the **screen switches off** while staying connected, and a tap turns it straight back on (that tap does nothing else); (2) a picture is only sent to the screen when it changed; (3) after 15 s with nothing playing and no touch, the clip asks for an **even slower connection** (every 500 ms, may skip 2), and goes back to the fast one on a touch or when a song plays; (4) the radio sends at +3 dBm instead of +9, and the main loop dozes for 100 ms at a time while the screen is dim or off (a touch interrupt wakes it at once). The chip's automatic light sleep isn't available, because the Arduino ESP32 build has power management switched off. When nothing has played for the sleep time (default 5 min) the clip goes into deep sleep **even if the phone is connected**; tap it and the app reconnects by itself within a second or two. Real numbers still need measuring on the hardware.
 
 ### iPhone
 
@@ -110,7 +110,7 @@ The two v1 sketches (`spotify_bag_clip_wifi`, `spotify_bag_clip_ble`) and the Wi
 
 ## Parts
 
-### Ordered (24–25 Nov 2026, not yet delivered)
+### Ordered (24–25 Nov 2026, arrived 29 Nov 2026)
 
 | Part | What was ordered | ₹ | Check when it arrives |
 |---|---|---|---|
@@ -138,6 +138,7 @@ Ordered so far: **₹868**.
 | Kapton or electrical tape | "kapton tape" / "electrical insulation tape" | 1 | Wraps the LiPo (skip if the soldering kit has tape) | 20–60 |
 | Flux paste | "soldering flux paste" | 1 | Only if the soldering kit has none | 30–60 |
 | 100 nF capacitor (optional) | "104 ceramic capacitor" | 1 | Steadier battery reading | 2 |
+| Passive piezo buzzer (for sound) | "12mm piezo disc" or "passive piezo buzzer" (not "active buzzer") | 1 | Sounds, tunes and Ring my clip (GPIO 10). A thin disc fits the case; plus one 100 Ω resistor | 10–20 |
 | **1.3" OLED** (bigger screen, upgrade for the 0.96") | "1.3 inch OLED I2C SH1106 128x64 4 pin" (white or blue) | 1 | Same 128 × 64 pixels as the 0.96", just physically bigger, so every screen stays the same, only larger. Must be **I2C, 4 pins** (GND, VCC, SCL, SDA) and **SH1106** (most 1.3" boards are). Wires exactly like the 0.96". Firmware: set `#define OLED_TYPE OLED_SH1106` in `config.h` (and install the Adafruit SH110X library), or flash the `bag_clip-firmware-ble-sh1106` file from the GitHub build, which is made that way. The module is about 35 × 33 mm (the 0.96" is about 27 × 27 mm), so the case gets a few mm bigger; it uses a little more battery | 250–350 |
 | Multimeter (optional, recommended) | "digital multimeter DT830" | 1 | Battery calibration (`BATT_CAL`) and checking sleep current after removing the power LED (Step B3) | 150–250 |
 
@@ -161,6 +162,8 @@ Stages 1–2 of the pre-flight checklist only need the board, OLED, touch sensor
 | GPIO 8 | SDA | — | I2C data |
 | GPIO 9 | SCL | — | I2C clock |
 | GPIO 3 | — | I/O (SIG) | Touch input + deep-sleep wake (must be GPIO 0–5) |
+
+**Piezo buzzer (optional, for sound):** GPIO 10 → 100 Ω resistor → piezo (+, red) → piezo (−, black) → GND. It must be a **passive** piezo (a bare piezo disc, or a "passive buzzer"). An active buzzer only ever makes one tone. Without the 100 Ω it still works, just with no protection for the pin. In the case, a 12 mm disc sits between three nubs on the inside of the left wall (seen from the front), behind a paw-shaped sound grille; glue it round the edge only.
 
 For this bench test leave `BATT_FITTED 0` in `config.h` (the default): with no battery resistors fitted the clip hides the battery icon instead of reading the empty pin as a flat battery.
 
@@ -271,8 +274,8 @@ Service `b4c1a000-6f1a-4a8e-9c3e-2f5d7a0e1c00`. All characteristics need the PIN
 
 | Characteristic | Direction | Format |
 |---|---|---|
-| `b4c1a002…` Settings | read / write | `brightness=200;dim=8;sleep=5;scroll=3;art=1` (any subset) |
-| `b4c1a003…` Control | phone → clip | `toggle`, `play`, `pause`, `next`, `prev`, `refresh` (the clip passes them on to the app) |
+| `b4c1a002…` Settings | read / write | `brightness=200;dim=8;sleep=5;scroll=3;art=1;sound=2` (any subset; sound 0 off, 1 low, 2 high) |
+| `b4c1a003…` Control | phone → clip | `toggle`, `play`, `pause`, `next`, `prev`, `refresh` (the clip passes them on to the app); `ring` / `ringstop` (Ring my clip, handled on the clip) |
 | `b4c1a004…` Status | read / notify | `fw=`, `mode=`, `bat=`, `mv=`, `usb=`, `app=`, `playing=`, `title=` … lines |
 | `b4c1a005…` Now playing | phone → clip | newline-separated `key=value`, any subset: `title`, `artist`, `next`, `dur` (ms, 0 = unknown length), `pos` (ms), `play` (1/0), `app`, `pbat` (%), `time` (the phone's local time in seconds since 1970, shifted into its time zone: the clip's clock), or `clear=1` for nothing playing. Up to 512 bytes |
 | `b4c1a006…` Album art | phone → clip | exactly 128 bytes: 32×32, 1 bit per pixel, rows top to bottom, MSB = leftmost, 1 = lit. An empty write (0 bytes) clears the art; longer writes are rejected |
@@ -298,6 +301,7 @@ To read Spotify directly (no app connected), fill in `secrets.h`: create an app 
 | Sleep after | 5 min | 0–240 (0 = never) | Deep sleep when nothing is playing, even while the phone is connected. Tap to wake; the app reconnects by itself |
 | Scroll speed | 3 | 1–5 | Long titles scroll at 12 / 20 / 30 / 42 / 60 pixels per second |
 | Album art | on | on/off | 32×32 black-and-white thumbnail |
+| Sound | High | Off / Low / High | Piezo buzzer volume (`SOUND_DUTY_LOW`/`_HIGH` in `config.h`). Also menu → Sound |
 
 Defaults live in `config.h`; changes from the app, the phone page or the web page are saved in flash.
 
@@ -313,7 +317,7 @@ How it runs on the clip:
 
 - **Pictures in flash, not RAM.** `firmware/bag_clip/panda_anim.h` holds each different picture once (11 × 512 bytes = 5.6 KB of flash) plus a play list of (picture, milliseconds). Repeats like "blink, open, blink" reuse the same picture. RAM use is 2 variables.
 - **Non-blocking.** No `delay()`: each pass of `loop()` checks whether the current step's time is up. The screen is only redrawn when the picture actually changes (at most ~5 times a second, during the wave) or once a second for the battery/status text, so Bluetooth and the touch pad are as responsive as before and the I²C bus is idle most of the time.
-- **Dims and stops.** After the *Dim after* time (default 8 s) the screen dims and the animation freezes on the dozing "zzz" picture, redrawing only every 5 s. Any tap or new song wakes it up and the routine starts again. Deep sleep after the *Sleep after* time is unchanged.
+- **Dims and stops.** After the *Dim after* time (default 8 s) the screen dims and the animation freezes on the dozing "zzz" picture, redrawing only every 5 s. Any tap or new song wakes it up and the routine starts again. `SCREEN_OFF_SEC` (60 s, config.h) after dimming, the screen switches off; the first tap only turns it back on. Deep sleep after the *Sleep after* time is unchanged.
 
 ### Your own animation
 
@@ -385,6 +389,8 @@ Then look at `docs/images/greeting_1_preview.png`, `greeting_2_preview.png` and 
 | Dancing panda | Now Playing: the panda in headphones dances (sways and bobs) where the album cover goes; with a cover it takes over for 5 s every 15 s (`DANCE_EVERY_S`, `DANCE_FOR_S` in `config.h`) |
 | Motivation | Menu: one line at a time, tap for the next. Edit the lines in `firmware/bag_clip/motivation.h` |
 | Brightness | Menu: tap through Low / Medium / High, hold to save |
+| Sound | Menu: tap through Off / Low / High (each plays a sample), hold to save. Piezo buzzer on GPIO 10 (`sound.cpp`, the tunes are at the top). Sounds: a click per tap (one for play/pause, two rising for next, two falling for previous; `SOUND_TAP_CLICKS 0` turns them off), menu open/choose/back blips, Happy Birthday with the greeting, a pop when the cap comes off, Panda run (jump, leaf, a ding every 100 points, game over, NEW BEST fanfare), nom nom when fed or "uh-uh" when full, a giggle when petted, a sad chirp when hungry (at most hourly), a warning at 15 % battery and before "Battery low" sleep, a goodbye at Power off |
+| Ring my clip | App → "Ring my clip": the clip shows "Here I am!" and plays a loud ring for 20 s (even with Sound off) until the pad is tapped. Only while the clip is awake and connected: asleep, Bluetooth is off |
 | Info | Menu: version, phone link, which app is playing, phone battery, clip battery voltage |
 | Power off | Menu: deep sleep straight away (tap to turn on). The slide switch cuts the power completely |
 | Messages | Short pop-ups: "Next", "Previous", "Phone not connected", "Open the Bag Clip app" |
@@ -395,7 +401,7 @@ Then look at `docs/images/greeting_1_preview.png`, `greeting_2_preview.png` and 
 - [ ] **1. USB & board:** plug in, select ESP32C3 Dev Module + USB CDC On Boot Enabled + Minimal SPIFFS partition, upload a blink/serial test. COM port shows up, upload clean.
 - [ ] **2. OLED & touch:** jumper-wire OLED + TTP223, flash `bag_clip` (with `BATT_FITTED 0`, the default). OLED shows "Bag Clip v3.0.1" then "Set me up!"; TTP223 LED lights when touched; holding it 1.5 s opens the menu (tap to move, hold to choose).
 - [ ] **3. App + Bluetooth:** install the app, do its three steps (PIN on the OLED), play a song in Spotify. Title, artist, album art and times within ~1 s; long titles scroll smoothly. Turn the phone screen off: the clip keeps updating. Hotspot and Wi-Fi can stay off.
-- [ ] **4. Touch, dim & sleep:** 1 tap pauses/plays, 2 taps skip, 3 taps go back (on the phone, within ~0.5 s). Pause: animated panda after 10 s (blinks, waves, eats bamboo, smooth with no stutter), dims and freezes on the "zzz" picture after 8 s more, sleeps after 5 min. A tap while dimmed restarts the animation at full brightness. Tap → wakes, and the app reconnects within a few seconds.
+- [ ] **4. Touch, dim & sleep:** 1 tap pauses/plays, 2 taps skip, 3 taps go back (on the phone, within ~0.5 s). Pause: animated panda after 10 s (blinks, waves, eats bamboo, smooth with no stutter), dims and freezes on the "zzz" picture after 8 s more, screen goes off 60 s after dimming (the next tap only turns it on), sleeps after 5 min. A tap while dimmed restarts the animation at full brightness. Tap → wakes, and the app reconnects within a few seconds.
 - [ ] **5. Battery:** USB unplugged, solder LiPo + TP4056 + switch + diode (stripe towards the ESP32) + the two resistors, remove the power LED (Step B3), set `BATT_FITTED 1` and flash, switch ON. Nothing warm, boots on battery, battery % shows; calibrate `BATT_CAL` against a multimeter. TP4056 LED red while charging / blue when full. Then plug USB into the ESP32 with the switch ON: the clip keeps running and nothing gets warm (the diode is doing its job).
 
 ## Build check
@@ -413,7 +419,7 @@ A green check means it compiles; it doesn't test behaviour on real hardware or a
 - **Progress bar** is interpolated on the clip between updates; the app re-syncs the position on every play/pause/seek and every 30 s.
 - **Album art** is dithered on the phone (same Floyd–Steinberg + contrast stretch as v2's on-clip decoder), so the clip just copies 128 bytes.
 - **Text:** the app strips accents ("Beyoncé" → "Beyonce") and turns other non-ASCII characters into `?`, since the OLED font is ASCII only.
-- **Low power:** 80 MHz CPU, slow BLE connection parameters after pairing, slower advertising (every 250–500 ms) while waiting for the phone, deep sleep after the sleep time even while connected. The app doesn't request its own connection speed, so the clip's slow setting stays in force.
+- **Low power:** 80 MHz CPU, slow BLE connection parameters after pairing and slower still when idle (`BLE_IDLE_*`), +3 dBm transmit power (`BLE_TX_POWER_DBM`), screen off after dimming (`SCREEN_OFF_SEC`), unchanged frames not re-sent, a dozing main loop woken by a touch interrupt (`LOOP_IDLE_MS`), slower advertising (every 250–500 ms) while waiting for the phone, deep sleep after the sleep time even while connected. The app doesn't request its own connection speed, so the clip's slow setting stays in force.
 - **Pairing:** LE Secure Connections with a random 6-digit PIN on the OLED. Every characteristic needs a PIN-paired link; pairing without the PIN is refused, and a connection that hasn't paired within 45 s is dropped (the clip keeps advertising until your phone is paired, so a stray device can't lock it out). Nobody nearby can see what you play or skip your songs.
 - **Stuck pad:** if the pad is still pressed when the clip goes to sleep (squashed in the bag), it checks again every minute with the screen off instead of waking over and over.
 - Carried over from v2: smooth time-based scrolling, tap queue, battery gauge and calibration, panda idle screen (now animated), settings in flash, sleep/wake on the touch pad, low-battery shutdown.

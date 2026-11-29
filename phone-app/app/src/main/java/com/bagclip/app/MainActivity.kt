@@ -42,6 +42,8 @@ class MainActivity : Activity() {
     private lateinit var dim: EditText
     private lateinit var sleep: EditText
     private lateinit var art: CheckBox
+    private lateinit var sound: SeekBar
+    private lateinit var ringButton: Button
     private var scanning = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -74,6 +76,11 @@ class MainActivity : Activity() {
         small(col, "Optional. Some phones (Xiaomi, Oppo, Vivo, Samsung) stop background apps; set Bag Clip " +
             "to \"Unrestricted\" / \"No restrictions\" so the clip keeps updating with the screen off.")
 
+        heading(col, "Find it")
+        ringButton = button(col, "Ring my clip") { ring() }
+        small(col, "The clip plays a loud tune for 20 seconds; tap the clip to stop it. It only works while " +
+            "the clip is awake and connected (not asleep or switched off).")
+
         heading(col, "Clip settings")
         small(col, "Brightness")
         brightness = seek(col, 255)
@@ -82,6 +89,8 @@ class MainActivity : Activity() {
         dim = number(col, "Dim the idle screen after (seconds, 0 = never)")
         sleep = number(col, "Sleep when nothing plays for (minutes, 0 = never)")
         art = CheckBox(this).apply { text = "Show album art"; col.addView(this) }
+        small(col, "Sound: off · low · high")
+        sound = seek(col, 2)
         button(col, "Save to clip") { saveSettings() }
 
         heading(col, "Other")
@@ -185,6 +194,24 @@ class MainActivity : Activity() {
         } catch (_: Exception) {}
     }
 
+    // ---------- ring my clip ----------
+
+    private var ringing = false
+    private val ringOver = Runnable { ringing = false; ringButton.text = "Ring my clip" }
+
+    private fun ring() {
+        if (ClipLink.state != "Connected") { status.text = "The clip isn't connected. Is it asleep or switched off?"; return }
+        ringing = !ringing
+        ClipLink.ring(ringing)
+        handler.removeCallbacks(ringOver)
+        if (ringing) {
+            ringButton.text = "Stop ringing"
+            handler.postDelayed(ringOver, 20_000)
+        } else {
+            ringButton.text = "Ring my clip"
+        }
+    }
+
     // ---------- settings ----------
 
     private var shownSettings: String? = null
@@ -198,13 +225,16 @@ class MainActivity : Activity() {
         kv["dim"]?.let { dim.setText(it) }
         kv["sleep"]?.let { sleep.setText(it) }
         kv["art"]?.let { art.isChecked = it == "1" }
+        kv["sound"]?.toIntOrNull()?.let { sound.progress = it }
     }
 
     private fun saveSettings() {
         val d = dim.text.toString().toIntOrNull()?.coerceIn(0, 3600) ?: 8
         val s = sleep.text.toString().toIntOrNull()?.coerceIn(0, 240) ?: 5
-        val text = "brightness=${brightness.progress.coerceAtLeast(1)};dim=$d;sleep=$s;" +
+        var text = "brightness=${brightness.progress.coerceAtLeast(1)};dim=$d;sleep=$s;" +
             "scroll=${scroll.progress + 1};art=${if (art.isChecked) 1 else 0}"
+        // Older clip firmware has no sound and would refuse the whole line with it in.
+        if (shownSettings?.contains("sound=") == true) text += ";sound=${sound.progress}"
         if (ClipLink.state != "Connected") { status.text = "Connect to the clip first (tap it to wake it)."; return }
         shownSettings = null
         ClipLink.saveSettings(text)

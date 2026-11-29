@@ -32,6 +32,7 @@ void settingsBegin() {
   settings.sleepAfterMin = prefs.getUShort("sleep", DEFAULT_SLEEP_MIN);
   settings.scrollSpeed   = prefs.getUChar("scroll", DEFAULT_SCROLL);
   settings.showArt       = prefs.getBool("art", DEFAULT_SHOW_ART);
+  settings.sound         = min<uint8_t>(prefs.getUChar("snd", DEFAULT_SOUND), 2);
 
   netCount = min<int>(prefs.getUChar("wn", 0), MAX_WIFI_NETWORKS);
   for (int i = 0; i < netCount; i++) {
@@ -48,6 +49,7 @@ void settingsSave() {
   prefs.putUShort("sleep", settings.sleepAfterMin);
   prefs.putUChar("scroll", settings.scrollSpeed);
   prefs.putBool("art", settings.showArt);
+  prefs.putUChar("snd", settings.sound);
   xSemaphoreGive(lock);
 }
 
@@ -76,6 +78,7 @@ bool settingsApply(const String &kv) {
     else if (k == "sleep" && n >= 0 && n <= 240)      s.sleepAfterMin = n;
     else if (k == "scroll" && n >= 1 && n <= 5)       s.scrollSpeed = n;
     else if (k == "art" && (v == "0" || v == "1"))    s.showArt = (n == 1);
+    else if (k == "sound" && n >= 0 && n <= 2)        s.sound = n;
     else ok = false;
   }
   if (ok) {
@@ -86,10 +89,10 @@ bool settingsApply(const String &kv) {
 }
 
 String settingsToString() {
-  char buf[96];
-  snprintf(buf, sizeof(buf), "brightness=%u;dim=%u;sleep=%u;scroll=%u;art=%d",
+  char buf[112];
+  snprintf(buf, sizeof(buf), "brightness=%u;dim=%u;sleep=%u;scroll=%u;art=%d;sound=%u",
            settings.brightness, settings.dimAfterSec, settings.sleepAfterMin,
-           settings.scrollSpeed, settings.showArt ? 1 : 0);
+           settings.scrollSpeed, settings.showArt ? 1 : 0, settings.sound);
   return String(buf);
 }
 

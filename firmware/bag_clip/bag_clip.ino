@@ -20,6 +20,9 @@
  *                 Brightness, Info, Power off, Exit (menu.cpp). In the menu a tap moves
  *                 to the next item, a hold chooses it; inside an item a hold goes back.
  *   tap while asleep -> wake
+ *   Sounds (piezo buzzer on GPIO10, sound.cpp): taps, menu, Panda run, the panda's moods,
+ *   the birthday tune, low battery. Menu -> Sound: Off / Low / High. The app's
+ *   "Ring my clip" makes it ring until the pad is tapped.
  *   at switch-on: greeting screens ("Hpy bday Kusuma." with the cap on -> the paw takes
  *   the cap off -> "From your lovely panda"); GREETING_ENABLED in config.h
  *   one tap each, then the clip works as above
@@ -35,6 +38,8 @@
 #include "wifi_link.h"
 #include "menu.h"
 #include "pet.h"
+#include "sound.h"
+#include <time.h>
 
 static unsigned long lastActivity = 0, idleScreenSince = 0, lastPlayingAt = 0, infoUntil = 0;
 static unsigned long pressStart = 0, lastTapTime = 0;
@@ -50,6 +55,21 @@ static Screen lastScreen = SCR_PANDA;
 RTC_DATA_ATTR static uint8_t greetStage = GREETING_ENABLED ? 0 : GREET_DONE;
 static int8_t greetShown = -1;        // which greeting screen is on the OLED right now
 static bool forceRedraw = false;      // repaint the normal screen once the greeting ends
+static bool screenIsOff = false;      // idle long enough: the OLED is switched off (SCREEN_OFF_SEC)
+static TaskHandle_t loopTask = nullptr;
+
+// A touch wakes the main loop at once, so it can doze for LOOP_IDLE_MS while idle
+// without missing a quick tap.
+static void IRAM_ATTR touchIsr() {
+  BaseType_t woken = pdFALSE;
+  if (loopTask) vTaskNotifyGiveFromISR(loopTask, &woken);
+  portYIELD_FROM_ISR(woken);
+}
+static int8_t greetSounded = -1;      // which greeting screen has played its tune
+static unsigned long ringStart = 0;   // Ring my clip
+static bool ringShown = false;
+RTC_DATA_ATTR static uint32_t hungryChirpAt = 0;   // clock seconds of the last hungry chirp
+RTC_DATA_ATTR static bool battWarned = false;
 
 static void markActivity() {
   lastActivity = millis();
@@ -60,6 +80,7 @@ static void markActivity() {
 // squashing it), a "wake when pressed" would fire at once and loop, so instead the clip
 // checks again every STUCK_PAD_RECHECK_S seconds until the pad is free.
 static void sleepNow() {
+  detachInterrupt(TOUCH_PIN);
   esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
   if (digitalRead(TOUCH_PIN) == HIGH) {
     esp_sleep_enable_timer_wakeup(STUCK_PAD_RECHECK_S * 1000000ULL);
@@ -70,10 +91,14 @@ static void sleepNow() {
 }
 
 static void enterDeepSleep(const char *line1, const char *line2) {
+  bool battLow = strcmp(line1, "Battery low") == 0;
+  if (battLow) soundPlay(SND_BATT_LOW);
+  else if (strcmp(line1, "Power off") == 0) soundPlay(SND_POWER_OFF);
   uiSetContrast(settings.brightness);
   uiMessage(line1, line2);
-  delay(strcmp(line1, "Battery low") == 0 ? 4000 : 1200);
+  delay(battLow ? 4000 : 1200);
   uiOff();
+  soundStop();
 
   // Give a finger on the pad a moment to lift.
   unsigned long t0 = millis();
@@ -113,12 +138,15 @@ static void dispatchCommand(Command c) {
   }
 }
 
+// The click for a play control from the pad: one, two rising, or two falling.
+static void tapSound(Command c) { soundPlay(c == CMD_NEXT ? SND_NEXT : c == CMD_PREV ? SND_PREV : SND_TAP); }
+
 // Does what the menu asked for after a touch or a timeout.
 static void handleMenu(MenuAction a) {
   switch (a) {
     case MENU_CLOSED: forceRedraw = true; break;
-    case MENU_SEND: sendCommand(menuCommand()); break;
-    case MENU_GREETING: greetStage = 0; greetShown = -1; break;   // the loop draws it again
+    case MENU_SEND: tapSound(menuCommand()); sendCommand(menuCommand()); break;
+    case MENU_GREETING: greetStage = 0; greetShown = -1; greetSounded = -1; break;   // the loop draws it again
     case MENU_INFO: infoUntil = millis() + INFO_SCREEN_MS; forceRedraw = true; break;
     case MENU_POWER_OFF: enterDeepSleep("Power off", "Tap to turn on"); break;
     default: break;
@@ -131,6 +159,19 @@ static void handleTouch() {
   if (ignoreUntilRelease) {          // the touch that woke us up
     if (!down) ignoreUntilRelease = false;
     lastTouch = down;
+    return;
+  }
+  if (down && !lastTouch && soundRinging()) {   // Ring my clip: a touch stops it
+    soundRingStop();
+    ignoreUntilRelease = true;
+    lastTouch = down;
+    markActivity();
+    return;
+  }
+  if (down && !lastTouch && screenIsOff) {   // the screen is off: this touch only turns it on
+    ignoreUntilRelease = true;
+    lastTouch = down;
+    markActivity();
     return;
   }
   if (down && !lastTouch) {
@@ -159,6 +200,7 @@ static void handleTouch() {
 
   if (tapCount > 0 && !down && now - lastTapTime > TAP_WINDOW_MS) {
     if (greetStage < GREET_DONE) {   // during the greeting a tap only moves to the next screen
+      if (greetStage == 1) soundPlay(SND_TAP);   // (0 -> 1 has the cap-off sound)
       greetStage++;
       if (greetStage == GREET_DONE) forceRedraw = true;
       tapCount = 0;
@@ -171,10 +213,13 @@ static void handleTouch() {
       // One tap on the idle panda pets it (it giggles); a paused song also starts again.
       // To start music when nothing is loaded: menu -> Music player -> tap.
       petPat();
+      soundPlay(SND_GIGGLE);
       forceRedraw = true;
       if (stateGet().hasTrack) sendCommand(CMD_TOGGLE);
     } else {
-      sendCommand(tapCount == 1 ? CMD_TOGGLE : tapCount == 2 ? CMD_NEXT : CMD_PREV);
+      Command c = tapCount == 1 ? CMD_TOGGLE : tapCount == 2 ? CMD_NEXT : CMD_PREV;
+      tapSound(c);
+      sendCommand(c);
     }
     tapCount = 0;
     markActivity();
@@ -214,6 +259,7 @@ void setup() {
   ignoreUntilRelease = digitalRead(TOUCH_PIN) == HIGH;
 
   settingsBegin();
+  soundBegin();
   petBegin();
   stateBegin();
   uiBegin();
@@ -221,6 +267,8 @@ void setup() {
   if (greetStage < GREET_DONE) {
     uiGreeting(greetStage);
     greetShown = greetStage;
+    if (greetStage == 0) soundPlay(SND_BIRTHDAY);
+    greetSounded = greetStage;
   } else {
     uiMessage(wokeFromTouch ? "Waking up..." : "Bag Clip", "v" FW_VERSION);
   }
@@ -232,6 +280,8 @@ void setup() {
 
   bleBegin();
   wifiLinkBegin();
+  loopTask = xTaskGetCurrentTaskHandle();
+  attachInterrupt(TOUCH_PIN, touchIsr, RISING);
   markActivity();
 }
 
@@ -241,22 +291,51 @@ void loop() {
   bleUpdate();
   wifiLinkLoop();
 
-  Command c;
-  while (receiveCommand(c, 0)) dispatchCommand(c);
-
   AppState st = stateGet();
   unsigned long now = millis();
+  Command c;
+  while (receiveCommand(c, 0)) {
+    if (c == CMD_RING) { soundRing(RING_MS); ringStart = now; markActivity(); }
+    else if (c == CMD_RING_STOP) soundRingStop();
+    else dispatchCommand(c);
+  }
+
+  // Ring my clip: "Here I am!" over everything but a pairing PIN, until a tap stops it.
+  if (soundRinging() && !st.blePasskey) {
+    lastActivity = now;
+    uiSetContrast(settings.brightness);
+    static unsigned long lastRingDraw = 0;
+    if (!ringShown || now - lastRingDraw >= 80) { uiRing(now - ringStart); lastRingDraw = now; }
+    ringShown = true;
+    delay(5);
+    return;
+  }
+  if (ringShown) {   // put back whatever was under it
+    ringShown = false;
+    forceRedraw = true;
+    greetShown = -1;
+    menuRedraw();
+  }
   if (st.playing || st.otaActive || st.blePasskey) lastActivity = now;
   if (st.playing) lastPlayingAt = now;
+  // Nothing playing and no touch for a while: a slower Bluetooth connection (config.h).
+  bleSetIdle(now - lastActivity > BLE_IDLE_AFTER_MS);
 
   // Greeting screens stay until tapped. Bluetooth keeps running underneath; only a
   // pairing PIN is allowed to cover them (the phone needs to see it).
   if (greetStage < GREET_DONE && !st.blePasskey) {
     if (greetShown != greetStage) {
-      if (greetShown == 0 && greetStage == 1) uiGreetingHatOff();   // the paw takes the cap off
+      if (greetShown == 0 && greetStage == 1) {   // the paw takes the cap off
+        soundPlay(SND_HAT_POP);
+        uiGreetingHatOff();
+      }
       greetShown = greetStage;
       uiSetContrast(settings.brightness);
       uiGreeting(greetStage);
+      if (greetSounded != greetStage) {   // each screen's tune once (not on a redraw)
+        soundPlay(greetStage == 0 ? SND_BIRTHDAY : SND_FROM);
+        greetSounded = greetStage;
+      }
     }
     if (batteryCritical()) enterDeepSleep("Battery low", "Charge or switch off");
     unsigned long greetSleepMs = settings.sleepAfterMin * 60000UL;
@@ -286,11 +365,30 @@ void loop() {
     idleScreenSince = now;
   }
 
-  // Dim the idle panda after a few seconds; anything else is shown at full brightness.
+  // A hungry panda chirps now and then; a low battery beeps once.
+  if (screen == SCR_PANDA && petHungry()) {
+    uint32_t t = (uint32_t)time(nullptr);
+    if (t - hungryChirpAt >= SOUND_HUNGRY_EVERY_MIN * 60UL) { soundPlay(SND_HUNGRY); hungryChirpAt = t; }
+  }
+  int pct = batteryPercent();
+  if (pct >= 0 && !batteryOnUsb()) {
+    if (pct <= BATT_WARN_PERCENT && !battWarned) { soundPlay(SND_BATT_WARN); stateToast("Battery low"); battWarned = true; }
+    else if (pct > BATT_WARN_PERCENT + 5) battWarned = false;
+  }
+
+  // Dim the idle panda after a few seconds, and switch the screen off SCREEN_OFF_SEC
+  // later; anything else is shown at full brightness.
   bool dim = screen == SCR_PANDA && settings.dimAfterSec > 0 && now - idleScreenSince > settings.dimAfterSec * 1000UL;
-  uiSetContrast(dim ? DIM_BRIGHTNESS : settings.brightness);
-  uiPandaRest(dim);   // dimmed: stop animating (no redraws) until something happens
-  uiRender(screen, st, changed);
+  bool off = dim && SCREEN_OFF_SEC > 0 &&
+             now - idleScreenSince > (settings.dimAfterSec + SCREEN_OFF_SEC) * 1000UL;
+  if (off) {
+    uiOff();
+  } else {
+    uiSetContrast(dim ? DIM_BRIGHTNESS : settings.brightness);
+    uiPandaRest(dim);   // dimmed: stop animating (no redraws) until something happens
+    uiRender(screen, st, changed || screenIsOff);   // coming back on: draw it now
+  }
+  screenIsOff = off;
 
   // Even asleep the board draws a little, so a flat clip left on keeps draining the
   // LiPo: the message asks for the switch to be turned off.
@@ -302,5 +400,8 @@ void loop() {
   if (sleepMs > 0 && !st.playing && !st.otaActive && !st.blePasskey && now - lastActivity > sleepMs) {
     enterDeepSleep("Sleeping...", "Tap to wake");
   }
-  delay(5);   // leaves the CPU to the Bluetooth (and network) tasks
+  // Leave the CPU to the Bluetooth (and network) tasks. Dimmed or off, nothing on the
+  // screen moves, so the loop dozes longer: a touch (interrupt) or LOOP_IDLE_MS wakes it.
+  if (dim && !st.playing && !soundRinging()) ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(LOOP_IDLE_MS));
+  else delay(5);
 }

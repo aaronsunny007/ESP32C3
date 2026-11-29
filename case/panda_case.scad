@@ -12,8 +12,9 @@
 // face (z = 0) towards the back. Seen from the front, +x is on the LEFT.
 
 DISPLAY = "0.96";   // "0.96" (SSD1306 board) or "1.3" (SH1106 board)
-PART    = "both";   // "front", "back" (each laid flat for printing), "plate" (both side by side in one file,
-                    // for services that take one file), "both" (assembled), "open" (exploded view)
+PART    = "both";   // "front", "back" (each laid flat for printing; "back" also holds the black face
+                    // pieces), "plate" (everything side by side in one file, for services that take one
+                    // file), "both" (assembled), "open" (exploded view)
 
 $fn = 64;
 fit = 0.25;         // clearance between the two parts (0.2-0.3 suits most print services)
@@ -34,6 +35,9 @@ chg   = [17.3, 28.0];   // TP4056 Type-C charger board
 ttp   = [15.0, 11.0];   // TTP223 touch board
 batt  = [20.0, 42.0];   // 602040 LiPo seen from the front (6 mm thick), with its little circuit board
 sw_y  = 20;             // height of the slide switch (from the inside bottom)
+buzz_d = 12;            // piezo buzzer disc diameter (glued inside the left wall, seen from the front)
+buzz_y = 30.5;          // its centre: height from the inside bottom...
+buzz_z = 8.8;           // ...and distance from the front face (clear of the back's lip)
 
 // ---------------- the case ----------------
 in_w   = is13 ? 43 : 38.5;   // inside width
@@ -78,6 +82,8 @@ assert(in_case([batt[0] / 2, batt[1] + 1]) && batt[1] + 1 < in_h, "battery too l
 assert(in_case([chg_x - chg[0] / 2, board_y0]) && in_case([esp_x + esp[0] / 2, board_y0]), "boards hit the bottom corners");
 assert(chg_x + chg[0] / 2 < esp_x - esp[0] / 2 - 0.8, "boards overlap");
 assert(strap_y0 > lip_from - 1, "strap channel overlaps the boards");
+assert(buzz_y - buzz_d / 2 > board_y0 + esp[1] && buzz_y + buzz_d / 2 < in_h - (r_top - wall), "buzzer disc off the flat part of the wall");
+assert(buzz_z - buzz_d / 2 >= front - 0.2 && buzz_z + buzz_d / 2 < rim_z - 2, "buzzer disc hits the front or the back's lip");
 
 // ---------------- shapes ----------------
 module rrect4(w, h, rt, rb) {   // rounded rectangle, bottom edge on y = 0
@@ -110,6 +116,59 @@ module heart2d() { for (s = [-1, 1]) translate([s * 1.3, 0.6]) circle(r = 1.5); 
 // ---------------- front: the white body ----------------
 aa_cy  = wall + in_h - oled_gap - glass_top - aa_top - aa[1] / 2;
 gl_top = wall + in_h - oled_gap - glass_top;
+gl_bot = gl_top - glass[1] - 0.2;
+
+// ---------------- the panda face: black pieces on the white front ----------------
+// Two black eye patches, one at each end of the screen, droop outwards like a real
+// panda's, and a small black nose goes between the screen and the paw. They print in
+// black, in the same file as the back, and are glued on: each patch has two pins that go
+// into holes in the front, the nose sits in a shallow pocket.
+win      = aa + [2.4, 2.4];                 // the patches stop 1.2 mm short of the lit area
+mask_t   = 1.2;                             // the patches stand this far proud of the front
+patch_r  = is13 ? [7.5, 10.0] : [6.5, 9.0]; // each eye patch: half-width, half-height
+patch_x  = win[0] / 2 - (is13 ? 1.5 : 0.5);   // about centred on the end of the screen
+patch_y  = aa_cy - (is13 ? 3.5 : 2.5);      // a little low, so they droop below the screen
+patch_tilt = 25;                            // degrees the patches lean out at the bottom
+pin_d    = 1.5;
+pin_x    = glass[0] / 2 + 0.2 + 0.8 + pin_d / 2 + 0.2;   // pins clear of the glass pocket behind
+pin_dy   = 3.5;                             // pins this far above and below the patch centre
+nose_y   = (gl_bot + wall + ttp_cy + ttp[1] / 2 + 0.3) / 2;
+nose_pocket = 0.8;                          // the nose sits in this, standing 0.4 mm proud
+
+module patch_oval2d(s) intersection() {
+    translate([s * patch_x, patch_y]) rotate(s * patch_tilt) scale(patch_r) circle(r = 1);
+    outline2d(-1.5);   // keep 1.5 mm of white face all round
+}
+module patch2d(s) difference() {   // the oval with the screen's corner cut out of it
+    patch_oval2d(s);
+    translate([0, aa_cy]) offset(r = 0.6) square(win - [1.2, 1.2], center = true);
+}
+function pin_p(s, k) = [s * pin_x, patch_y + k * pin_dy];
+module nose2d() hull() { for (s = [-1, 1]) translate([s * 1.6, 0.6]) circle(r = 1.0); translate([0, -1.0]) circle(r = 0.8); }
+
+// the pieces where they sit on the case (the front face is z = 0, so they reach into -z)
+module patch_piece(s) {
+    // rounded_solid() hulls its shape, so round the whole oval and then cut the screen out
+    translate([0, 0, -mask_t]) intersection() {
+        rounded_solid(0, mask_t, 0.5, 0) patch_oval2d(s);
+        translate([0, 0, -0.1]) linear_extrude(mask_t + 0.2) patch2d(s);
+    }
+    for (k = [-1, 1]) translate([pin_p(s, k)[0], pin_p(s, k)[1], -0.01]) cylinder(d = pin_d, h = 0.81, $fn = 24);
+}
+module mask_piece() for (s = [-1, 1]) patch_piece(s);
+module nose_piece() translate([0, nose_y, -0.4]) rounded_solid(0, 1.2, 0.4, 0) offset(r = -0.1) nose2d();
+
+// laid face down for printing, below the part they go with
+module face_pieces_flat() {
+    for (s = [-1, 1]) translate([s * (2 * patch_r[0] - patch_x + 2), -patch_y - patch_r[1] - 4, mask_t]) patch_piece(s);
+    translate([0, -nose_y - patch_r[1] - 6, 0.4]) nose_piece();
+}
+
+function in_patch(p, s) = let(q = p - [s * patch_x, patch_y], c = cos(-s * patch_tilt), n = sin(-s * patch_tilt),
+                              r = [q[0] * c - q[1] * n, q[0] * n + q[1] * c]) pow(r[0] / patch_r[0], 2) + pow(r[1] / patch_r[1], 2) < 0.75;
+for (k = [-1, 1]) assert(in_patch(pin_p(1, k), 1), "a pin sticks out of its eye patch");
+assert(pin_x + pin_d / 2 + 0.3 < in_w / 2, "the patch pins are outside the front");
+assert(nose_y + 2 < gl_bot - 0.5, "the nose overlaps the screen glass pocket");
 
 module front_part() {
     difference() {
@@ -126,15 +185,25 @@ module front_part() {
         // pocket behind it (1.3 mm of plastic left, plenty for the TTP223)
         translate([0, wall + ttp_cy, -0.01]) linear_extrude(0.51) paw2d();
         translate([-ttp[0] / 2 - 0.3, wall + ttp_cy - ttp[1] / 2 - 0.3, front - 0.4]) cube([ttp[0] + 0.6, ttp[1] + 0.6, 1]);
+        // the panda face: two holes for the eye patches' pins, a pocket for the nose
+        for (s = [-1, 1], k = [-1, 1]) translate([pin_p(s, k)[0], pin_p(s, k)[1], -0.01]) cylinder(d = pin_d + 0.4, h = 1.0, $fn = 24);
+        translate([0, nose_y, -0.01]) linear_extrude(nose_pocket + 0.01) offset(r = 0.1) nose2d();
         // USB-C openings in the bottom (charger and ESP32), open to the back
         for (x = [chg_x, esp_x]) translate([x - usb_w / 2, -1, usb_z0]) cube([usb_w, wall + 4, rim_z]);
         // a little lightning bolt next to the charging opening
         translate([chg_x - usb_w / 2 - 3, 0.4, usb_z0 + 3.5]) rotate([90, 0, 0]) linear_extrude(1) scale(0.8) bolt2d();
+        // sound grille: a paw print cut through the left wall (seen from the front), over
+        // the buzzer disc. Toes point up.
+        translate([out_w / 2 - wall - 1, wall + buzz_y, buzz_z]) rotate([0, 90, 0])
+            linear_extrude(wall + 2) scale(0.72) paw2d();
         // slide switch lever slot, right-hand side seen from the front
         translate([-out_w / 2 - 1, wall + sw_y - 2.6, 8.5 - 1.2]) cube([wall + 2, 5.2, 2.4]);
         // grooves the back's snap bumps click into
         for (s = [-1, 1]) translate([s * in_w / 2, wall + (lip_from + in_h) / 2 - 3.5, rim_z - 1.0]) rotate([-90, 0, 0]) cylinder(r = 0.7, h = 7, $fn = 24);
     }
+    // three nubs that hold the buzzer disc in place over the grille (glue round its edge)
+    for (p = [[buzz_d / 2 + 0.9, 0], [-(buzz_d / 2 + 0.9), 0], [0, -(buzz_d / 2 + 0.9)]])
+        translate([in_w / 2 - 1.0, wall + buzz_y + p[0], buzz_z + p[1]]) rotate([0, 90, 0]) cylinder(r = 0.8, h = 1.01, $fn = 16);
     // two ribs holding the slide switch (glue it between them)
     for (dy = [-5.1, 5.1 - 1.2]) translate([-in_w / 2 - 0.01, wall + sw_y + dy, 5.6]) cube([2.5, 1.2, 6.2]);
 }
@@ -174,8 +243,12 @@ module back_part() {
 }
 
 // ---------------- output ----------------
+module back_flat() translate([0, 0, depth]) rotate([0, 180, 0]) back_part();   // back face down
+module face_assembled() { mask_piece(); nose_piece(); }
 if (PART == "front") front_part();
-else if (PART == "back") translate([0, 0, depth]) rotate([0, 180, 0]) back_part();   // back face down
-else if (PART == "plate") { front_part(); translate([out_w + 10, 0, depth]) rotate([0, 180, 0]) back_part(); }
-else if (PART == "open") { color("white") front_part(); color("#222") translate([0, 0, 25]) back_part(); }
-else { color("white") front_part(); color("#222") back_part(); }
+else if (PART == "back") { back_flat(); face_pieces_flat(); }   // everything that prints in black
+else if (PART == "back_only") back_flat();
+else if (PART == "face") face_assembled();
+else if (PART == "plate") { front_part(); translate([out_w + 10, 0, 0]) { back_flat(); face_pieces_flat(); } }
+else if (PART == "open") { color("white") front_part(); color("#222") { translate([0, 0, -8]) face_assembled(); translate([0, 0, 25]) back_part(); } }
+else { color("white") front_part(); color("#222") { face_assembled(); back_part(); } }
