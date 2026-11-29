@@ -6,7 +6,13 @@ It's two parts that click together, with no screws:
 - **front** (print in white): the screen window and a paw pressed into the front. The paw
   is the touch spot, because the TTP223 sits right behind it. A second, smaller paw is cut
   right through the left side (seen from the front): the sound grille for the buzzer.
-- **back** (print in black): the ears and the slots for the badge clip's strap.
+- **back** (print in black): the ears (with a round dimple inside each), two little arms
+  hugging the lower sides, a tiny tail poking out at the bottom, a bamboo sprig pressed
+  into the back, and the slots for the badge clip's strap.
+
+Two shallow ovals under the screen are the panda's blush cheeks: colour them in with a
+pink marker (or a dab of pink nail polish) if you like. The ear dimples can be pink or
+grey too.
 
 ![panda case](../docs/images/panda_case_preview.png)
 
@@ -87,7 +93,7 @@ Do this after pre-flight stages 1–5 pass (`PROJECT.md`), so you only close a c
 8. **Badge clip.** Thread its strap in through one slot on the back, out of the other,
    and snap it.
    - This keeps the metal clip above the head, away from the ESP32's antenna.
-   - If your clip has no strap, glue its plate to the flat back below the heart with
+   - If your clip has no strap, glue its plate to the flat back below the bamboo sprig with
      epoxy.
 
 **Charging:** use the opening on the right, marked with a little lightning bolt; that's

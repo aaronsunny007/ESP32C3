@@ -55,6 +55,14 @@ ear_r  = 8;
 ear_x  = out_w / 2 - 6.5;
 ear_y  = out_h - 1.5;
 ear_z0 = 4;                  // ears start this far behind the front face
+inner_ear_r = 4.4;           // the dimple in each ear (paint it pink or grey, or leave it)
+
+// hugging arms: black lobes on the lower sides, part of the back like the ears
+arm_r  = [4.2, 6.5];         // half-width and half-height of each arm
+arm_y  = 12;                 // centre height (from the outside bottom)
+arm_tilt = 25;               // degrees the tops lean in towards the body
+arm_z0 = 3;                  // arms start this far behind the front face
+tail_r = is13 ? 3.2 : 2.6;  // a round tail poking out of the bottom of the back
 
 usb_z0 = 9.3;                // USB-C openings run from here to the back
 usb_w  = 13;                 // wide enough for the plug's plastic body, not just the socket
@@ -82,6 +90,9 @@ assert(in_case([chg_x - chg[0] / 2, board_y0]) && in_case([esp_x + esp[0] / 2, b
 assert(chg_x + chg[0] / 2 < esp_x - esp[0] / 2 - 0.8, "boards overlap");
 assert(strap_y0 > lip_from - 1, "strap channel overlaps the boards");
 assert(buzz_y - buzz_d / 2 > board_y0 + esp[1] && buzz_y + buzz_d / 2 < in_h - (r_top - wall), "buzzer disc off the flat part of the wall");
+assert(arm_y + arm_r[1] < wall + sw_y - 3, "the arm covers the slide switch");
+assert(arm_y + arm_r[1] < wall + buzz_y - buzz_d / 2, "the arm covers the sound grille");
+assert(esp_x - usb_w / 2 > tail_r + 0.3 && -(chg_x + usb_w / 2) > tail_r + 0.3, "the tail is in the way of a USB plug");
 assert(buzz_z - buzz_d / 2 >= front - 0.2 && buzz_z + buzz_d / 2 < rim_z - 2, "buzzer disc hits the front or the back's lip");
 
 // ---------------- shapes ----------------
@@ -111,6 +122,13 @@ module paw2d() {               // a paw print, about 12 x 10 mm
 }
 module bolt2d() polygon([[0.9, 3], [-1.2, -0.2], [0.1, -0.2], [-0.9, -3], [1.2, 0.4], [-0.1, 0.4]]);
 module heart2d() { for (s = [-1, 1]) translate([s * 1.3, 0.6]) circle(r = 1.5); polygon([[-2.65, 0.1], [2.65, 0.1], [0, -2.9]]); }
+module arm2d(s) translate([s * (out_w / 2 + 0.3), arm_y]) rotate(s * arm_tilt) scale(arm_r) circle(r = 1);
+module leaf2d(len, wid) hull() { circle(r = wid / 2); translate([len, 0]) circle(r = 0.15); }
+module bamboo2d() {            // a bamboo stalk with three nodes and two leaves, about 12 x 13 mm
+    for (y = [-6, -1.6, 2.8]) translate([-1.1, y]) square([2.2, 4]);   // stalk sections, gaps = nodes
+    translate([1.0, 4.2]) rotate(35) leaf2d(7, 2.4);
+    translate([-1.0, 1.0]) rotate(160) leaf2d(6, 2.1);
+}
 
 // ---------------- front: the white body ----------------
 aa_cy  = wall + in_h - oled_gap - glass_top - aa_top - aa[1] / 2;
@@ -133,6 +151,9 @@ module front_part() {
         translate([-ttp[0] / 2 - 0.3, wall + ttp_cy - ttp[1] / 2 - 0.3, front - 0.4]) cube([ttp[0] + 0.6, ttp[1] + 0.6, 1]);
         // USB-C openings in the bottom (charger and ESP32), open to the back
         for (x = [chg_x, esp_x]) translate([x - usb_w / 2, -1, usb_z0]) cube([usb_w, wall + 4, rim_z]);
+        // blush cheeks: two shallow ovals below the screen's corners (colour them pink)
+        for (s = [-1, 1]) translate([s * (aa[0] / 2 - 1.5), gl_top - glass[1] - 0.2 - 3.4, -0.01])
+            linear_extrude(0.41) scale([3.4, 2.1]) circle(r = 1);
         // a little lightning bolt next to the charging opening
         translate([chg_x - usb_w / 2 - 3, 0.4, usb_z0 + 3.5]) rotate([90, 0, 0]) linear_extrude(1) scale(0.8) bolt2d();
         // sound grille: a paw print cut through the left wall (seen from the front), over
@@ -158,9 +179,15 @@ module back_part() {
             // back plate (head outline plus the ears)
             rounded_solid(rim_z, depth, 0, 1.0) outline2d();
             for (s = [-1, 1]) translate([s * ear_x, ear_y, 0]) rounded_solid(rim_z, depth, 0, 1.0) circle(r = ear_r);
-            // the ears reach forward over the top of the head
+            for (s = [-1, 1]) rounded_solid(rim_z, depth, 0, 1.0) arm2d(s);
+            translate([0, 0, 0]) rounded_solid(rim_z, depth, 0, 1.0) translate([0, 0.2]) circle(r = tail_r);
+            // the ears and arms reach forward round the head; the tail sticks out at the bottom
             difference() {
-                for (s = [-1, 1]) translate([s * ear_x, ear_y, 0]) rounded_solid(ear_z0, rim_z + 0.01, 1.5, 0) circle(r = ear_r);
+                union() {
+                    for (s = [-1, 1]) translate([s * ear_x, ear_y, 0]) rounded_solid(ear_z0, rim_z + 0.01, 1.5, 0) circle(r = ear_r);
+                    for (s = [-1, 1]) rounded_solid(arm_z0, rim_z + 0.01, 1.5, 0) arm2d(s);
+                    rounded_solid(rim_z - 4, rim_z + 0.01, 1.5, 0) translate([0, 0.2]) circle(r = tail_r);
+                }
                 translate([0, 0, -1]) linear_extrude(rim_z + 1) offset(r = fit) outline2d();
             }
             // lip that slips inside the body: along the top and down the sides above the boards
@@ -180,8 +207,10 @@ module back_part() {
         for (y = [strap_y0 + 1 + 1.3, strap_y1 - 1 - 1.3]) translate([-7.2, wall + y - 1.2, rim_z - 1]) cube([14.4, 2.4, lid_t + 2]);
         // USB-C openings carried through the back
         for (x = [chg_x, esp_x]) translate([x - usb_w / 2, -1, rim_z - 1]) cube([usb_w, wall + 1 + fit, lid_t + 2]);
-        // a small heart on the back
-        translate([0, wall + strap_y0 - 6, depth - 0.5]) linear_extrude(1) heart2d();
+        // a bamboo sprig pressed into the back
+        translate([0, wall + strap_y0 - 8, depth - 0.5]) linear_extrude(1) bamboo2d();
+        // inner ears: a round dimple in the front of each ear
+        for (s = [-1, 1]) translate([s * ear_x, ear_y + 1.6, ear_z0 - 1]) cylinder(r = inner_ear_r, h = 1.6);
     }
 }
 
