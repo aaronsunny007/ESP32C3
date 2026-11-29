@@ -850,9 +850,9 @@ void uiMotivation(const char *text, int number, int count) {
   display.display();
 }
 
-void uiBrightness(const char *const *names, int count, int selected) {
+void uiChoice(const char *title, const char *const *names, int count, int selected) {
   display.clearDisplay();
-  menuHeader("Brightness", nullptr);
+  menuHeader(title, nullptr);
   int w = 38, gap = 4, x0 = (SCREEN_WIDTH - count * w - (count - 1) * gap) / 2;
   for (int i = 0; i < count; i++) {
     int x = x0 + i * (w + gap);
@@ -868,5 +868,20 @@ void uiBrightness(const char *const *names, int count, int selected) {
   }
   display.setCursor(1, 52);
   display.print("tap change  hold save");
+  display.display();
+}
+
+// Ring my clip (the app's button): the giggling panda waves "Here I am!" with notes
+// floating up, until the pad is tapped or it rings out. ms = how long it has rung.
+void uiRing(unsigned long ms) {
+  display.clearDisplay();
+  display.drawBitmap(0, (ms / 250) % 2 ? 2 : 0, MOOD_HAPPY, PANDA_ANIM_W, PANDA_ANIM_H, SSD1306_WHITE);   // bouncing
+  int x = PANDA_ANIM_W + 4;
+  display.setCursor(x, 6);  display.print("Here I am!");
+  for (int i = 0; i < 3; i++) {   // three notes drifting up
+    int y = 46 - (int)((ms / 40 + i * 10) % 28);   // between the text lines
+    display.drawBitmap(x + 4 + i * 18, y, ICON_NOTE, 7, 7, SSD1306_WHITE);
+  }
+  display.setCursor(x, 56); display.print("tap: stop");
   display.display();
 }

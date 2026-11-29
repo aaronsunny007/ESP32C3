@@ -72,7 +72,8 @@ void toDisplayable(const char *in, char *out, size_t outLen);
 
 // Play controls from the touch pad, the phone page or the web page. The main loop
 // sends them to the phone app over Bluetooth (or to Spotify in Wi-Fi mode).
-enum Command : uint8_t { CMD_TOGGLE, CMD_PLAY, CMD_PAUSE, CMD_NEXT, CMD_PREV, CMD_REFRESH, CMD_WIFI_CHANGED };
+enum Command : uint8_t { CMD_TOGGLE, CMD_PLAY, CMD_PAUSE, CMD_NEXT, CMD_PREV, CMD_REFRESH, CMD_WIFI_CHANGED,
+                         CMD_RING, CMD_RING_STOP };   // "Ring my clip" from the app (handled on the clip)
 void sendCommand(Command c);
 bool receiveCommand(Command &c, uint32_t waitMs);
 // Wi-Fi mode: jobs for the network task (Spotify controls, "Wi-Fi list changed").

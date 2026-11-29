@@ -9,8 +9,8 @@
 
 #define BLE_SVC_UUID      "b4c1a000-6f1a-4a8e-9c3e-2f5d7a0e1c00"
 #define BLE_WIFI_UUID     "b4c1a001-6f1a-4a8e-9c3e-2f5d7a0e1c00"  // Wi-Fi mode only: write "add\nSSID\nPASS" / "del\nSSID"; read = saved SSIDs
-#define BLE_SETTINGS_UUID "b4c1a002-6f1a-4a8e-9c3e-2f5d7a0e1c00"  // read/write "brightness=200;dim=8;sleep=5;scroll=3;art=1"
-#define BLE_CONTROL_UUID  "b4c1a003-6f1a-4a8e-9c3e-2f5d7a0e1c00"  // write toggle | play | pause | next | prev | refresh
+#define BLE_SETTINGS_UUID "b4c1a002-6f1a-4a8e-9c3e-2f5d7a0e1c00"  // read/write "brightness=200;dim=8;sleep=5;scroll=3;art=1;sound=2"
+#define BLE_CONTROL_UUID  "b4c1a003-6f1a-4a8e-9c3e-2f5d7a0e1c00"  // write toggle | play | pause | next | prev | refresh | ring | ringstop
 #define BLE_STATUS_UUID   "b4c1a004-6f1a-4a8e-9c3e-2f5d7a0e1c00"  // read/notify key=value lines
 #define BLE_NOW_UUID      "b4c1a005-6f1a-4a8e-9c3e-2f5d7a0e1c00"  // app writes now-playing key=value lines
 #define BLE_ART_UUID      "b4c1a006-6f1a-4a8e-9c3e-2f5d7a0e1c00"  // app writes 128-byte 32x32 1-bit album art

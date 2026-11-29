@@ -22,6 +22,7 @@ void menuPress();             // finger down (only called when menuTakesPress())
 MenuAction menuTaps(int taps);
 MenuAction menuHold();
 Command menuCommand();        // the command for MENU_SEND
+void menuRedraw();            // draw the current menu screen again (something covered it)
 // Runs the game and the timeout and draws the current menu screen when one is due.
 // Returns MENU_CLOSED when the menu timed out.
 MenuAction menuLoop(const AppState &st);

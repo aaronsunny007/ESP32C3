@@ -32,6 +32,9 @@ void uiDino(const DinoGame &g);
 void uiMotivation(const char *text, int number, int count);
 // Feed panda: result is a FeedResult (pet.h), ms = how long since it was fed.
 void uiFeed(int result, int streak, unsigned long ms);
-void uiBrightness(const char *const *names, int count, int selected);
+// Brightness and Sound: a row of choices, the selected one filled in.
+void uiChoice(const char *title, const char *const *names, int count, int selected);
+// Ring my clip: "Here I am!" until the pad is tapped.
+void uiRing(unsigned long ms);
 // Draws the screen if a new frame is due (frame rate is capped inside).
 void uiRender(Screen screen, const AppState &st, bool force = false);

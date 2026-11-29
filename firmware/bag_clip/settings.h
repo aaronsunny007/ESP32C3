@@ -11,6 +11,7 @@ struct Settings {
   uint16_t sleepAfterMin;  // deep sleep after N min with nothing playing (0 = never)
   uint8_t  scrollSpeed;    // 1-5
   bool     showArt;        // album art thumbnail
+  uint8_t  sound;          // buzzer: 0 off, 1 low, 2 high
 };
 
 struct WifiNet {
@@ -22,7 +23,7 @@ extern Settings settings;
 
 void   settingsBegin();
 void   settingsSave();
-// Apply "key=value;key=value" (keys: brightness, dim, sleep, scroll, art).
+// Apply "key=value;key=value" (keys: brightness, dim, sleep, scroll, art, sound).
 // Returns false if any key or value was not accepted. Saves on success.
 bool   settingsApply(const String &kv);
 String settingsToString();

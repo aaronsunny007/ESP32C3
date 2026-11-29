@@ -1,4 +1,5 @@
 #include "dino.h"
+#include "sound.h"
 
 // Distances are pixels on the 128x64 screen; times in seconds.
 static const float JUMP_SPEED   = 255.0f;   // px/s up: a jump about 36 px high, 0.6 s long
@@ -27,14 +28,16 @@ void dinoJump(DinoGame &g) {
     if (millis() - g.overAt < RESTART_MS) return;
     dinoReset(g);
     g.phase = DinoGame::RUNNING;
+    soundPlay(SND_OPEN);
     return;
   }
-  if (g.y <= 0.01f) g.vy = JUMP_SPEED;     // only from the ground
+  if (g.y <= 0.01f) { g.vy = JUMP_SPEED; soundPlay(SND_JUMP); }   // only from the ground
 }
 
 void dinoUpdate(DinoGame &g, uint32_t dtMs) {
   if (g.phase != DinoGame::RUNNING) return;
   float dt = (dtMs > 50 ? 50 : dtMs) / 1000.0f;   // a long frame never teleports a cactus
+  uint32_t scoreBefore = g.score();
   g.speed = g.speed + SPEED_UP * dt;
   if (g.speed > MAX_SPEED) g.speed = MAX_SPEED;
   float step = g.speed * dt;
@@ -94,8 +97,10 @@ void dinoUpdate(DinoGame &g, uint32_t dtMs) {
       s.used = false;
       g.bonus += SNACK_POINTS;
       g.munchAt = millis();
+      soundPlay(SND_SNACK);
     }
   }
+  if (g.score() / 100 > scoreBefore / 100) soundPlay(SND_MILESTONE);   // every 100 points
   for (auto &c : g.cacti) {
     if (!c.used) continue;
     bool overlapX = c.x < DINO_X + DINO_W - 3 && c.x + c.w > DINO_X + 3;
@@ -105,6 +110,7 @@ void dinoUpdate(DinoGame &g, uint32_t dtMs) {
       g.overAt = millis();
       g.newBest = g.score() > dinoHighScore && dinoHighScore > 0;   // not on the very first game
       if (g.score() > dinoHighScore) dinoHighScore = g.score();
+      soundPlay(g.newBest ? SND_NEW_BEST : SND_GAME_OVER);
       return;
     }
   }

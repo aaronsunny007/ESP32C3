@@ -126,6 +126,8 @@ class ControlCallbacks : public NimBLECharacteristicCallbacks {
     else if (v == "next")    sendCommand(CMD_NEXT);
     else if (v == "prev")    sendCommand(CMD_PREV);
     else if (v == "refresh") sendCommand(CMD_REFRESH);
+    else if (v == "ring")    sendCommand(CMD_RING);
+    else if (v == "ringstop") sendCommand(CMD_RING_STOP);
   }
 };
 

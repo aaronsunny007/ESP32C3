@@ -138,6 +138,7 @@ Ordered so far: **₹868**.
 | Kapton or electrical tape | "kapton tape" / "electrical insulation tape" | 1 | Wraps the LiPo (skip if the soldering kit has tape) | 20–60 |
 | Flux paste | "soldering flux paste" | 1 | Only if the soldering kit has none | 30–60 |
 | 100 nF capacitor (optional) | "104 ceramic capacitor" | 1 | Steadier battery reading | 2 |
+| Passive piezo buzzer (for sound) | "12mm piezo disc" or "passive piezo buzzer" (not "active buzzer") | 1 | Sounds, tunes and Ring my clip (GPIO 10). A thin disc fits the case; plus one 100 Ω resistor | 10–20 |
 | **1.3" OLED** (bigger screen, upgrade for the 0.96") | "1.3 inch OLED I2C SH1106 128x64 4 pin" (white or blue) | 1 | Same 128 × 64 pixels as the 0.96", just physically bigger, so every screen stays the same, only larger. Must be **I2C, 4 pins** (GND, VCC, SCL, SDA) and **SH1106** (most 1.3" boards are). Wires exactly like the 0.96". Firmware: set `#define OLED_TYPE OLED_SH1106` in `config.h` (and install the Adafruit SH110X library), or flash the `bag_clip-firmware-ble-sh1106` file from the GitHub build, which is made that way. The module is about 35 × 33 mm (the 0.96" is about 27 × 27 mm), so the case gets a few mm bigger; it uses a little more battery | 250–350 |
 | Multimeter (optional, recommended) | "digital multimeter DT830" | 1 | Battery calibration (`BATT_CAL`) and checking sleep current after removing the power LED (Step B3) | 150–250 |
 
@@ -161,6 +162,8 @@ Stages 1–2 of the pre-flight checklist only need the board, OLED, touch sensor
 | GPIO 8 | SDA | — | I2C data |
 | GPIO 9 | SCL | — | I2C clock |
 | GPIO 3 | — | I/O (SIG) | Touch input + deep-sleep wake (must be GPIO 0–5) |
+
+**Piezo buzzer (optional, for sound):** GPIO 10 → 100 Ω resistor → piezo (+, red) → piezo (−, black) → GND. It must be a **passive** piezo (a bare piezo disc, or a "passive buzzer"). An active buzzer only ever makes one tone. Without the 100 Ω it still works, just with no protection for the pin. In the case, glue a 12 mm disc flat against the inside of the left side wall (seen from the front), in the upper half above the ESP32, and poke 3–4 small holes there with a hot needle so the sound gets out.
 
 For this bench test leave `BATT_FITTED 0` in `config.h` (the default): with no battery resistors fitted the clip hides the battery icon instead of reading the empty pin as a flat battery.
 
@@ -271,8 +274,8 @@ Service `b4c1a000-6f1a-4a8e-9c3e-2f5d7a0e1c00`. All characteristics need the PIN
 
 | Characteristic | Direction | Format |
 |---|---|---|
-| `b4c1a002…` Settings | read / write | `brightness=200;dim=8;sleep=5;scroll=3;art=1` (any subset) |
-| `b4c1a003…` Control | phone → clip | `toggle`, `play`, `pause`, `next`, `prev`, `refresh` (the clip passes them on to the app) |
+| `b4c1a002…` Settings | read / write | `brightness=200;dim=8;sleep=5;scroll=3;art=1;sound=2` (any subset; sound 0 off, 1 low, 2 high) |
+| `b4c1a003…` Control | phone → clip | `toggle`, `play`, `pause`, `next`, `prev`, `refresh` (the clip passes them on to the app); `ring` / `ringstop` (Ring my clip, handled on the clip) |
 | `b4c1a004…` Status | read / notify | `fw=`, `mode=`, `bat=`, `mv=`, `usb=`, `app=`, `playing=`, `title=` … lines |
 | `b4c1a005…` Now playing | phone → clip | newline-separated `key=value`, any subset: `title`, `artist`, `next`, `dur` (ms, 0 = unknown length), `pos` (ms), `play` (1/0), `app`, `pbat` (%), `time` (the phone's local time in seconds since 1970, shifted into its time zone: the clip's clock), or `clear=1` for nothing playing. Up to 512 bytes |
 | `b4c1a006…` Album art | phone → clip | exactly 128 bytes: 32×32, 1 bit per pixel, rows top to bottom, MSB = leftmost, 1 = lit. An empty write (0 bytes) clears the art; longer writes are rejected |
@@ -298,6 +301,7 @@ To read Spotify directly (no app connected), fill in `secrets.h`: create an app 
 | Sleep after | 5 min | 0–240 (0 = never) | Deep sleep when nothing is playing, even while the phone is connected. Tap to wake; the app reconnects by itself |
 | Scroll speed | 3 | 1–5 | Long titles scroll at 12 / 20 / 30 / 42 / 60 pixels per second |
 | Album art | on | on/off | 32×32 black-and-white thumbnail |
+| Sound | High | Off / Low / High | Piezo buzzer volume (`SOUND_DUTY_LOW`/`_HIGH` in `config.h`). Also menu → Sound |
 
 Defaults live in `config.h`; changes from the app, the phone page or the web page are saved in flash.
 
@@ -385,6 +389,8 @@ Then look at `docs/images/greeting_1_preview.png`, `greeting_2_preview.png` and 
 | Dancing panda | Now Playing: the panda in headphones dances (sways and bobs) where the album cover goes; with a cover it takes over for 5 s every 15 s (`DANCE_EVERY_S`, `DANCE_FOR_S` in `config.h`) |
 | Motivation | Menu: one line at a time, tap for the next. Edit the lines in `firmware/bag_clip/motivation.h` |
 | Brightness | Menu: tap through Low / Medium / High, hold to save |
+| Sound | Menu: tap through Off / Low / High (each plays a sample), hold to save. Piezo buzzer on GPIO 10 (`sound.cpp`, the tunes are at the top). Sounds: a click per tap (one for play/pause, two rising for next, two falling for previous; `SOUND_TAP_CLICKS 0` turns them off), menu open/choose/back blips, Happy Birthday with the greeting, a pop when the cap comes off, Panda run (jump, leaf, a ding every 100 points, game over, NEW BEST fanfare), nom nom when fed or "uh-uh" when full, a giggle when petted, a sad chirp when hungry (at most hourly), a warning at 15 % battery and before "Battery low" sleep, a goodbye at Power off |
+| Ring my clip | App → "Ring my clip": the clip shows "Here I am!" and plays a loud ring for 20 s (even with Sound off) until the pad is tapped. Only while the clip is awake and connected: asleep, Bluetooth is off |
 | Info | Menu: version, phone link, which app is playing, phone battery, clip battery voltage |
 | Power off | Menu: deep sleep straight away (tap to turn on). The slide switch cuts the power completely |
 | Messages | Short pop-ups: "Next", "Previous", "Phone not connected", "Open the Bag Clip app" |
