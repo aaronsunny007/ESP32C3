@@ -12,7 +12,8 @@
 // face (z = 0) towards the back. Seen from the front, +x is on the LEFT.
 
 DISPLAY = "0.96";   // "0.96" (SSD1306 board) or "1.3" (SH1106 board)
-PART    = "both";   // "front", "back" (each laid flat for printing), "both" (assembled), "open" (exploded view)
+PART    = "both";   // "front", "back" (each laid flat for printing), "plate" (both side by side in one file,
+                    // for services that take one file), "both" (assembled), "open" (exploded view)
 
 $fn = 64;
 fit = 0.25;         // clearance between the two parts (0.2-0.3 suits most print services)
@@ -175,5 +176,6 @@ module back_part() {
 // ---------------- output ----------------
 if (PART == "front") front_part();
 else if (PART == "back") translate([0, 0, depth]) rotate([0, 180, 0]) back_part();   // back face down
+else if (PART == "plate") { front_part(); translate([out_w + 10, 0, depth]) rotate([0, 180, 0]) back_part(); }
 else if (PART == "open") { color("white") front_part(); color("#222") translate([0, 0, 25]) back_part(); }
 else { color("white") front_part(); color("#222") back_part(); }

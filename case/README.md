@@ -16,6 +16,11 @@ It's two parts that click together, with no screws:
 
 Order only the pair that matches the screen you'll fit.
 
+If the printing service takes only one file, upload `stl/panda_case_plate_096.stl` or
+`stl/panda_case_plate_13.stl` instead. It has both parts side by side, so it prints in
+one colour: choose white and colour the ears with a black paint marker, or ask the
+service whether it can print the back in black.
+
 ## Before you order: measure 5 things
 
 The case is built around typical sizes for these parts. Most cheap boards match, but some
