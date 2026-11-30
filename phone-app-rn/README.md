@@ -56,7 +56,9 @@ python3 scripts/make-icons.py
 ## Build the APK
 
 GitHub Actions builds it on every push: job `android-app-rn`, artifact
-**my-petpanda-app** (`app-release.apk`). To build it locally you need the Android SDK and
+**my-petpanda-app** (`app-release.apk`). It is also published as a plain .apk, so on the
+phone (signed in to GitHub) just tap
+https://github.com/aaronsunny007/ESP32C3/releases/download/app-latest/my-petpanda.apk To build it locally you need the Android SDK and
 NDK:
 
 ```bash

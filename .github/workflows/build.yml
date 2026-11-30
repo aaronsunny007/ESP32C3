@@ -81,6 +81,8 @@ jobs:
   # bundled into the APK, no dev server needed.
   android-app-rn:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # publishes the APK on the "app-latest" pre-release
     defaults:
       run:
         working-directory: phone-app-rn
@@ -117,3 +119,17 @@ jobs:
         with:
           name: my-petpanda-app
           path: phone-app-rn/android/app/build/outputs/apk/release/app-release.apk
+
+      # A plain .apk link for the phone (artifacts always come zipped):
+      # https://github.com/aaronsunny007/ESP32C3/releases/download/app-latest/my-petpanda.apk
+      # Replaced by every push, so the link always gives the newest build.
+      - name: Publish the APK on the app-latest pre-release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk my-petpanda.apk
+          gh release delete app-latest --yes --cleanup-tag || true
+          gh release create app-latest my-petpanda.apk --target "$GITHUB_SHA" --prerelease \
+            --title "My petPanda (latest build)" \
+            --notes "Built from ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}. Tap my-petpanda.apk on the phone to install it over the old Bag Clip app."

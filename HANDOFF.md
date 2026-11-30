@@ -20,7 +20,7 @@ ESP32-C3 "Now Playing" bag clip: 0.96" OLED shows the song playing on the phone;
 - **Design** ("Panda ink" became "hand block-printed cotton bag"): indigo app bar with a resist-printed bamboo border, kora cotton (light) or indigo cloth (dark), and Baloo 2 headings. The firmware's panda is printed as a pixel block stamp that "presses" on state changes.
   - Product facts: `PRODUCT.md`. Direction: `.impeccable/surfaces/phone-app-rn.md`. Developer notes: `phone-app-rn/README.md`.
   - Launcher name: **My petPanda**. The clip's Bluetooth name stays BagClip.
-- **CI:** the new job `android-app-rn` builds artifact **my-petpanda-app** (`app-release.apk`). The old `android-app` job and its `bag-clip-app` artifact stay until the old app is replaced.
+- **CI:** the new job `android-app-rn` builds artifact **my-petpanda-app** (`app-release.apk`). Every push also publishes it as a plain .apk on the `app-latest` pre-release: https://github.com/aaronsunny007/ESP32C3/releases/download/app-latest/my-petpanda.apk (sign in to GitHub in Chrome first). The old `android-app` job and its `bag-clip-app` artifact stay until the old app is replaced.
 - **Design preview without a phone:** `cd phone-app-rn && npx expo start --web` runs a demo engine. Pick a state with `?demo=connected|nothing|asleep|pairing|setup|setup-music|setup-find`.
 
 ## Earlier work (27 Nov)
