@@ -58,19 +58,23 @@ ear_y  = out_h - 1.5;
 ear_z0 = 4;                  // ears start this far behind the front face
 
 // ---------------- the hanging hook ----------------
-// A small closed ring above the head, between the ears, so the clip can hang from a bag
-// strap, a zip pull or a key ring. It lies in the same plane as the back plate, so it
-// prints flat with no supports. Set HOOK = false if you only want the badge-clip strap,
-// or HOOK_OPEN = true for an open crook you can slip on without threading.
+// A closed ring above the head, between the ears, so the clip can hang from a bag strap,
+// a zip pull or a key ring. It lies in the same plane as the back plate, so it prints
+// flat with no supports and the print layers run across the pull rather than along it.
+// Set HOOK = false if you only want the badge-clip strap, or HOOK_OPEN = true for a
+// thinner open crook you can slip on without threading (weaker: it can spread open).
 HOOK      = true;
-HOOK_OPEN = false;           // false: a closed ring (thread the strap through, it cannot fall off)
-                             // true:  a crook with a gap, so it slips on and off without threading
-hook_in  = 3.2;              // inside radius of the ring (a 6 mm strap or a key ring passes)
-hook_t   = 2.4;              // how thick the ring is
-hook_cy  = out_h + 3.0;      // centre of the ring, just above the head
-hook_x   = HOOK_OPEN ? -(hook_in + hook_t / 2) : 0;   // closed: the stem sits straight below
-hook_y0  = out_h - 7;        // the stem reaches this far down into the back plate
-hook_z0  = rim_z - 1.8;      // thicker than the back plate alone, so it will not bend
+HOOK_OPEN = false;           // false: a closed ring on a solid gusset -- the strong one
+                             // true:  a thin crook with a gap, slips on without threading
+hook_in   = 3.2;             // inside radius of the ring (a 6 mm strap or a key ring passes)
+hook_t    = 3.2;             // how thick the ring wall is
+hook_cy   = out_h + 5.0;     // centre of the ring: clear of the ears, so it can be this fat
+hook_foot = 5.5;             // half-width where the gusset meets the head
+hook_y0   = wall + strap_y1 + 0.4;   // the root sits just ABOVE the strap slots, so no slot
+                                     // is ever cut through it, and lands on the strap-channel
+                                     // box, which is the thickest part of the back plate
+hook_z0   = rim_z - 3.0;     // 4.6 mm thick: the ring is deeper than the plate it grows from
+hook_x    = HOOK_OPEN ? -(hook_in + hook_t / 2) : 0;
 
 usb_z0 = 9.3;                // USB-C openings run from here to the back
 usb_w  = 13;                 // wide enough for the plug's plastic body, not just the socket
@@ -97,7 +101,13 @@ assert(in_case([batt[0] / 2, batt[1] + 1]) && batt[1] + 1 < in_h, "battery too l
 assert(in_case([chg_x - chg[0] / 2, board_y0]) && in_case([esp_x + esp[0] / 2, board_y0]), "boards hit the bottom corners");
 assert(chg_x + chg[0] / 2 < esp_x - esp[0] / 2 - 0.8, "boards overlap");
 assert(strap_y0 > lip_from - 1, "strap channel overlaps the boards");
-assert(!HOOK || hook_in + hook_t + 0.4 < ear_x - ear_r, "the hook touches the ears");
+// the hook: the ring must clear the ears, the gusset must clear them at its root, and the
+// root must sit above the strap slots so no slot is ever cut through it
+function ear_edge_at(y) = abs(y - ear_y) >= ear_r ? ear_x : ear_x - sqrt(ear_r * ear_r - pow(y - ear_y, 2));
+assert(!HOOK || sqrt(pow(ear_x, 2) + pow(hook_cy - ear_y, 2)) > ear_r + hook_in + hook_t + 0.5, "the hook ring crowds the ears");
+assert(!HOOK || HOOK_OPEN || hook_foot + 0.5 < ear_edge_at(hook_y0), "the hook gusset runs into the ears");
+assert(!HOOK || hook_y0 > wall + strap_y1, "a strap slot cuts through the hook root");
+assert(!HOOK || hook_z0 < rim_z - 1.5, "the hook is no thicker than the back plate");
 assert(buzz_y - buzz_d / 2 > board_y0 + esp[1] && buzz_y + buzz_d / 2 < in_h - (r_top - wall), "buzzer disc off the flat part of the wall");
 assert(buzz_z - buzz_d / 2 >= front - 0.2 && buzz_z + buzz_d / 2 < rim_z - 2, "buzzer disc hits the front or the back's lip");
 
@@ -129,19 +139,22 @@ module paw2d() {               // a paw print, about 12 x 10 mm
 module bolt2d() polygon([[0.9, 3], [-1.2, -0.2], [0.1, -0.2], [-0.9, -3], [1.2, 0.4], [-0.1, 0.4]]);
 module heart2d() { for (s = [-1, 1]) translate([s * 1.3, 0.6]) circle(r = 1.5); polygon([[-2.65, 0.1], [2.65, 0.1], [0, -2.9]]); }
 
-// the hook: a closed ring on a stem down into the head (or a crook, if HOOK_OPEN)
+// the hook: a closed ring carried on a solid gusset that widens all the way down to the
+// head, so there is no thin neck to snap and no sharp corner for a crack to start in.
 module hook2d() {
-    difference() {
+    if (HOOK_OPEN) difference() {      // the old open crook, kept for anyone who wants it
         union() {
             translate([0, hook_cy]) circle(r = hook_in + hook_t);
             translate([hook_x - hook_t / 2, hook_y0]) square([hook_t, hook_cy - hook_y0]);
-            hull() {   // a wider foot where it meets the head, so it isn't a stress point
-                translate([hook_x - hook_t / 2 - 3, hook_y0]) square([hook_t + 6, 0.01]);
-                translate([hook_x - hook_t / 2, hook_y0 + 4.5]) square([hook_t, 0.01]);
-            }
         }
         translate([0, hook_cy]) circle(r = hook_in);
-        if (HOOK_OPEN) translate([0, hook_cy]) rotate(-85) polygon([[0, 0], [20, 0], [20 * cos(80), 20 * sin(80)]]);
+        translate([0, hook_cy]) rotate(-85) polygon([[0, 0], [20, 0], [20 * cos(80), 20 * sin(80)]]);
+    } else difference() {
+        hull() {
+            translate([0, hook_cy]) circle(r = hook_in + hook_t);
+            translate([-hook_foot, hook_y0]) square([2 * hook_foot, 0.01]);
+        }
+        translate([0, hook_cy]) circle(r = hook_in);
     }
 }
 
