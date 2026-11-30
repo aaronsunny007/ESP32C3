@@ -7,7 +7,7 @@ const runNumber = parseInt(process.env.GITHUB_RUN_NUMBER || '', 10);
 
 module.exports = {
   expo: {
-    name: 'Bag Clip',
+    name: 'My petPanda',
     slug: 'bag-clip',
     version: '2.0.0',
     orientation: 'portrait',
@@ -27,6 +27,12 @@ module.exports = {
       },
       predictiveBackGestureEnabled: false,
       allowBackup: false,
+      // Added by template libraries, not needed by this app.
+      blockedPermissions: [
+        'android.permission.SYSTEM_ALERT_WINDOW',
+        'android.permission.READ_EXTERNAL_STORAGE',
+        'android.permission.WRITE_EXTERNAL_STORAGE',
+      ],
     },
     web: { favicon: './assets/favicon.png', output: 'single' },
     plugins: ['expo-router', './plugins/withBagClip'],

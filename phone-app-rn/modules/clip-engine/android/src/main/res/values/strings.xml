@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Name shown in Android's "Notification access" list -->
-    <string name="clip_listener_label">Bag Clip</string>
+    <string name="clip_listener_label">My petPanda</string>
 </resources>
