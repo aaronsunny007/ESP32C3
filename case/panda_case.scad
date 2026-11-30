@@ -1,6 +1,11 @@
 // Panda case for the Bag Clip: a white body with the screen in front and a black back
 // with the ears. Two printed parts, no screws: the back clicks in.
 //
+// The 1.3" body is round-headed (12 mm corners) and wears ONE black mask piece instead
+// of two eye patches: the screen hides inside the mask, and the eyes are drawn by the
+// firmware on the OLED. The 0.96" body keeps the original shape, because a 12 mm corner
+// leaves no flat wall for the buzzer on the shorter case.
+//
 // HOW TO USE
 //   1. Set DISPLAY below to the screen you'll fit ("0.96" or "1.3").
 //   2. When your parts arrive, measure them with a ruler and check the numbers marked
@@ -27,7 +32,8 @@ glass      = is13 ? [34.5, 23.0] : [26.7, 19.3];   // the glass panel on the fro
 glass_top  = is13 ? 4.6 : 4.3;    // board top edge (pin side) down to the top edge of the glass
 aa         = is13 ? [29.4, 14.7] : [21.7, 10.9];   // the lit area (128 x 64 pixels)
 aa_top     = is13 ? 2.2 : 1.9;    // top edge of the glass down to the first row of pixels
-oled_gap   = is13 ? 1.0 : 0.6;    // board top edge to the inside of the case top
+oled_gap   = is13 ? 6.0 : 0.6;    // board top edge to the inside of the case top
+                                  // (the 1.3" screen sits low so it clears the round corners)
 
 // ---------------- other parts (MEASURE) ----------------
 esp   = [18.0, 22.5];   // ESP32-C3 SuperMini, USB-C on a short edge
@@ -40,21 +46,21 @@ buzz_y = 30.5;          // its centre: height from the inside bottom...
 buzz_z = 8.8;           // ...and distance from the front face (clear of the back's lip)
 
 // ---------------- the case ----------------
-in_w   = is13 ? 43 : 38.5;   // inside width
-in_h   = is13 ? 50 : 44;     // inside height
+in_w   = is13 ? 39.4 : 38.5; // inside width
+in_h   = is13 ? 54.5 : 44;   // inside height
 wall   = 1.6;                // side walls
 front  = 1.8;                // front wall (the touch pad senses through it)
 lid_t  = 1.6;                // back plate
 rim_z  = 17;                 // front face to the back plate: screen 5 + battery 6.3 + boards 5 + 0.7 spare
-r_top  = 9;                  // outside corner radius at the top (round panda head)...
+r_top  = is13 ? 12 : 9;      // outside corner radius at the top (round panda head)...
 r_bot  = 4;                  // ...and the bottom (flatter, so the boards fit in the corners)
 out_w  = in_w + 2 * wall;
 out_h  = in_h + 2 * wall;
 depth  = rim_z + lid_t;
 
-ear_r  = 8;
-ear_x  = out_w / 2 - 6.5;
-ear_y  = out_h - 1.5;
+ear_r  = is13 ? 10.5 : 8;
+ear_x  = out_w / 2 - ear_r * 0.8125;
+ear_y  = out_h - ear_r * 0.1875;
 ear_z0 = 4;                  // ears start this far behind the front face
 
 usb_z0 = 9.3;                // USB-C openings run from here to the back
@@ -119,56 +125,59 @@ gl_top = wall + in_h - oled_gap - glass_top;
 gl_bot = gl_top - glass[1] - 0.2;
 
 // ---------------- the panda face: black pieces on the white front ----------------
-// Two black eye patches, one at each end of the screen, droop outwards like a real
-// panda's, and a small black nose goes between the screen and the paw. They print in
-// black, in the same file as the back, and are glued on: each patch has two pins that go
-// into holes in the front, the nose sits in a shallow pocket.
-win      = aa + [2.4, 2.4];                 // the patches stop 1.2 mm short of the lit area
-mask_t   = 1.2;                             // the patches stand this far proud of the front
-patch_r  = is13 ? [7.5, 10.0] : [6.5, 9.0]; // each eye patch: half-width, half-height
-patch_x  = win[0] / 2 - (is13 ? 1.5 : 0.5);   // about centred on the end of the screen
-patch_y  = aa_cy - (is13 ? 3.5 : 2.5);      // a little low, so they droop below the screen
-patch_tilt = 25;                            // degrees the patches lean out at the bottom
+// ONE black mask covers the top of the face and hides the screen inside it, with a droop
+// at each outer corner like a real panda's eye patches. A small black nose goes between
+// the mask and the paw. Both print in black, in the same file as the back, and are glued
+// on: the mask has two pins that go into holes in the front, the nose sits in a pocket.
+// The panda's eyes are drawn by the firmware on the OLED, inside the mask opening.
+win      = aa + [2.4, 2.4];                 // the mask stops 1.2 mm short of the lit area
+mask_t   = 1.2;                             // the mask stands this far proud of the front
+mask_gap = 1.6;                             // mask bottom edge, below the screen window
+droop_r  = is13 ? 5.8 : 4.6;                // the rounded droop at each outer corner
+droop_x  = is13 ? 12.0 : 9.0;
 pin_d    = 1.5;
-pin_x    = glass[0] / 2 + 0.2 + 0.8 + pin_d / 2 + 0.2;   // pins clear of the glass pocket behind
-pin_dy   = 3.5;                             // pins this far above and below the patch centre
+pin_dx   = is13 ? 12.0 : 9.0;               // the two locating pins sit in the droops
 nose_y   = (gl_bot + wall + ttp_cy + ttp[1] / 2 + 0.3) / 2;
 nose_pocket = 0.8;                          // the nose sits in this, standing 0.4 mm proud
+mask_y0  = aa_cy - win[1] / 2 - mask_gap;   // bottom edge of the mask, between the droops
+blush_r  = [3.0, 1.9];                      // engraved cheeks
+blush_x  = in_w / 2 - 5.0;
+blush_y  = nose_y + 1.0;
 
-module patch_oval2d(s) intersection() {
-    translate([s * patch_x, patch_y]) rotate(s * patch_tilt) scale(patch_r) circle(r = 1);
-    outline2d(-1.5);   // keep 1.5 mm of white face all round
+module mask2d() intersection() {   // full-width band over the top, droops at the corners
+    union() {
+        translate([-out_w, mask_y0]) square([2 * out_w, out_h]);
+        for (s = [-1, 1]) translate([s * droop_x, mask_y0 + 1.2]) circle(r = droop_r);
+    }
+    outline2d(-1.5);               // keep 1.5 mm of white face all round
 }
-module patch2d(s) difference() {   // the oval with the screen's corner cut out of it
-    patch_oval2d(s);
-    translate([0, aa_cy]) offset(r = 0.6) square(win - [1.2, 1.2], center = true);
-}
-function pin_p(s, k) = [s * pin_x, patch_y + k * pin_dy];
+module mask_hole2d() translate([0, aa_cy]) offset(r = 0.6) square(win - [1.2, 1.2], center = true);
+function pin_p(k) = [k * pin_dx, mask_y0 + 1.2];
 module nose2d() hull() { for (s = [-1, 1]) translate([s * 1.6, 0.6]) circle(r = 1.0); translate([0, -1.0]) circle(r = 0.8); }
+module blush2d(s) translate([s * blush_x, blush_y]) scale(blush_r) circle(r = 1);
 
 // the pieces where they sit on the case (the front face is z = 0, so they reach into -z)
-module patch_piece(s) {
-    // rounded_solid() hulls its shape, so round the whole oval and then cut the screen out
-    translate([0, 0, -mask_t]) intersection() {
-        rounded_solid(0, mask_t, 0.5, 0) patch_oval2d(s);
-        translate([0, 0, -0.1]) linear_extrude(mask_t + 0.2) patch2d(s);
+module mask_piece() {
+    translate([0, 0, -mask_t]) difference() {
+        rounded_solid(0, mask_t, 0.5, 0) mask2d();
+        translate([0, 0, -0.1]) linear_extrude(mask_t + 0.2) mask_hole2d();
     }
-    for (k = [-1, 1]) translate([pin_p(s, k)[0], pin_p(s, k)[1], -0.01]) cylinder(d = pin_d, h = 0.81, $fn = 24);
+    for (k = [-1, 1]) translate([pin_p(k)[0], pin_p(k)[1], -0.01]) cylinder(d = pin_d, h = 0.81, $fn = 24);
 }
-module mask_piece() for (s = [-1, 1]) patch_piece(s);
 module nose_piece() translate([0, nose_y, -0.4]) rounded_solid(0, 1.2, 0.4, 0) offset(r = -0.1) nose2d();
 
 // laid face down for printing, below the part they go with
+mask_h = out_h - 1.5 - mask_y0;        // how tall the mask piece is, laid flat
 module face_pieces_flat() {
-    for (s = [-1, 1]) translate([s * (2 * patch_r[0] - patch_x + 2), -patch_y - patch_r[1] - 4, mask_t]) patch_piece(s);
-    translate([0, -nose_y - patch_r[1] - 6, 0.4]) nose_piece();
+    translate([0, -(out_h - 1.5) - 3, mask_t]) mask_piece();
+    translate([0, -nose_y - mask_h - 9, 0.4]) nose_piece();
 }
 
-function in_patch(p, s) = let(q = p - [s * patch_x, patch_y], c = cos(-s * patch_tilt), n = sin(-s * patch_tilt),
-                              r = [q[0] * c - q[1] * n, q[0] * n + q[1] * c]) pow(r[0] / patch_r[0], 2) + pow(r[1] / patch_r[1], 2) < 0.75;
-for (k = [-1, 1]) assert(in_patch(pin_p(1, k), 1), "a pin sticks out of its eye patch");
-assert(pin_x + pin_d / 2 + 0.3 < in_w / 2, "the patch pins are outside the front");
+assert(droop_x + droop_r + 0.3 < out_w / 2 - 1.5, "the mask droops run off the front");
+assert(pin_dx + pin_d / 2 + 0.3 < in_w / 2, "the mask pins are outside the front");
+assert(mask_y0 - droop_r + 1.2 > nose_y + 2.2, "the mask droops overlap the nose");
 assert(nose_y + 2 < gl_bot - 0.5, "the nose overlaps the screen glass pocket");
+assert(blush_x + blush_r[0] + 0.3 < in_w / 2, "the blush runs off the front");
 
 module front_part() {
     difference() {
@@ -185,8 +194,10 @@ module front_part() {
         // pocket behind it (1.3 mm of plastic left, plenty for the TTP223)
         translate([0, wall + ttp_cy, -0.01]) linear_extrude(0.51) paw2d();
         translate([-ttp[0] / 2 - 0.3, wall + ttp_cy - ttp[1] / 2 - 0.3, front - 0.4]) cube([ttp[0] + 0.6, ttp[1] + 0.6, 1]);
-        // the panda face: two holes for the eye patches' pins, a pocket for the nose
-        for (s = [-1, 1], k = [-1, 1]) translate([pin_p(s, k)[0], pin_p(s, k)[1], -0.01]) cylinder(d = pin_d + 0.4, h = 1.0, $fn = 24);
+        // the panda face: two holes for the mask's pins, a pocket for the nose
+        for (k = [-1, 1]) translate([pin_p(k)[0], pin_p(k)[1], -0.01]) cylinder(d = pin_d + 0.4, h = 1.0, $fn = 24);
+        // engraved blush on each cheek
+        for (s = [-1, 1]) translate([0, 0, -0.01]) linear_extrude(0.41) blush2d(s);
         translate([0, nose_y, -0.01]) linear_extrude(nose_pocket + 0.01) offset(r = 0.1) nose2d();
         // USB-C openings in the bottom (charger and ESP32), open to the back
         for (x = [chg_x, esp_x]) translate([x - usb_w / 2, -1, usb_z0]) cube([usb_w, wall + 4, rim_z]);
