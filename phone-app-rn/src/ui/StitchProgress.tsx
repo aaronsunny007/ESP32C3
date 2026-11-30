@@ -1,20 +1,22 @@
 // Setup progress as a running stitch through the cloth: a knot for each step, the done
 // ones tied off in ink, the current one ringed, the rest still to sew.
 import { memo } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
-import { useTheme } from '../theme';
+import { type, useTheme } from '../theme';
 
 export const StitchProgress = memo(function StitchProgress({
-  steps,
+  labels,
   current,
   width,
 }: {
-  steps: number;
+  /** Step names; the stations either side of the current one are named under the stitch. */
+  labels: readonly string[];
   current: number;
   width: number;
 }) {
   const t = useTheme();
+  const steps = labels.length;
   const pad = 10;
   const gap = (width - pad * 2) / Math.max(1, steps - 1);
   const xs = Array.from({ length: steps }, (_, i) => pad + i * gap);
@@ -22,7 +24,7 @@ export const StitchProgress = memo(function StitchProgress({
     <View
       accessible
       accessibilityRole="progressbar"
-      accessibilityLabel={`Step ${current + 1} of ${steps}`}
+      accessibilityLabel={`Step ${current + 1} of ${steps}: ${labels[current]}`}
       accessibilityValue={{ min: 1, max: steps, now: current + 1 }}
     >
       <Svg width={width} height={24}>
@@ -49,6 +51,24 @@ export const StitchProgress = memo(function StitchProgress({
           ),
         )}
       </Svg>
+      <View style={[styles.labels, { width }]}>
+        <Text style={[type.labelMedium, styles.side, { color: t.c.onSurfaceVariant }]} numberOfLines={1}>
+          {current > 0 ? `‹ ${labels[current - 1]}` : ''}
+        </Text>
+        <Text style={[type.labelLarge, styles.mid, { color: t.c.primary }]} numberOfLines={1}>
+          {labels[current]}
+        </Text>
+        <Text style={[type.labelMedium, styles.side, styles.right, { color: t.c.onSurfaceVariant }]} numberOfLines={1}>
+          {current < steps - 1 ? `${labels[current + 1]} ›` : ''}
+        </Text>
+      </View>
     </View>
   );
+});
+
+const styles = StyleSheet.create({
+  labels: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
+  side: { flex: 1 },
+  mid: { flex: 1.2, textAlign: 'center' },
+  right: { textAlign: 'right' },
 });

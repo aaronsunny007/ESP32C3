@@ -11,9 +11,9 @@ import { useTheme } from '../theme';
 import { bufferPath } from './pixels';
 
 const VIEW_W = 300;
-const VIEW_H = 214;
+const VIEW_H = 224;
 const SCREEN_X = 38;
-const SCREEN_Y = 46;
+const SCREEN_Y = 56;
 const SCALE = 1.75; // 128x64 → 224x112
 
 function useFrame(state: PreviewState | null, live: boolean): string {
@@ -66,15 +66,15 @@ export const ClipPreview = memo(function ClipPreview({ state, width, accessibili
   const face = useMemo(
     () => (
       <>
-        {/* ears and the black back peeking round the front */}
-        <Circle cx={46} cy={34} r={30} fill={c.caseBack} />
-        <Circle cx={254} cy={34} r={30} fill={c.caseBack} />
-        <Rect x={6} y={14} width={288} height={198} rx={44} fill={c.caseBack} />
-        <Rect x={14} y={20} width={272} height={184} rx={38} fill={c.caseFront} stroke={c.caseFrontEdge} strokeWidth={1} />
+        {/* ears on the black back, which peeks round the white front */}
+        <Circle cx={52} cy={34} r={31} fill={c.caseBack} stroke={c.caseRim} strokeWidth={1.5} />
+        <Circle cx={248} cy={34} r={31} fill={c.caseBack} stroke={c.caseRim} strokeWidth={1.5} />
+        <Rect x={6} y={24} width={288} height={198} rx={44} fill={c.caseBack} stroke={c.caseRim} strokeWidth={1.5} />
+        <Rect x={14} y={30} width={272} height={184} rx={38} fill={c.caseFront} stroke={c.caseFrontEdge} strokeWidth={1} />
         {/* droopy eye patches either side of the screen, and the nose under it */}
-        <Path d="M22 74 C24 54 40 46 46 64 C50 80 40 112 30 116 C22 118 20 92 22 74 Z" fill={c.caseBack} />
-        <Path d="M278 74 C276 54 260 46 254 64 C250 80 260 112 270 116 C278 118 280 92 278 74 Z" fill={c.caseBack} />
-        <Path d="M140 174 Q150 168 160 174 Q160 184 150 188 Q140 184 140 174 Z" fill={c.caseBack} />
+        <Path d="M22 84 C24 64 40 56 46 74 C50 90 40 122 30 126 C22 128 20 102 22 84 Z" fill={c.caseBack} />
+        <Path d="M278 84 C276 64 260 56 254 74 C250 90 260 122 270 126 C278 128 280 102 278 84 Z" fill={c.caseBack} />
+        <Path d="M140 184 Q150 178 160 184 Q160 194 150 198 Q140 194 140 184 Z" fill={c.caseBack} />
         <Rect x={SCREEN_X - 6} y={SCREEN_Y - 6} width={224 + 12} height={112 + 12} rx={10} fill={c.caseBack} />
         <Rect x={SCREEN_X} y={SCREEN_Y} width={224} height={112} rx={3} fill={c.oledGlass} />
       </>

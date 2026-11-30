@@ -13,7 +13,7 @@ import { ClipPreview } from '../../ui/ClipPreview';
 import { PandaStamp, type PandaPose } from '../../ui/PandaStamp';
 import { Button, Fab, Icon, StatusChip, type IconName } from '../../ui/controls';
 import { Snackbar, useSnackbar } from '../../ui/feedback';
-import { radius, space, type, useTheme } from '../../theme';
+import { space, type, useTheme } from '../../theme';
 
 type Caption = { pose: PandaPose; title: string; body: string; action?: { label: string; run: () => void } };
 
@@ -75,7 +75,7 @@ export default function ClipScreen() {
   const chip = PHASE_LABEL[snap.phase];
   const cap = caption(snap);
   const battery = batteryLine(status);
-  const previewWidth = Math.min(width - space.lg * 2, 440);
+  const previewWidth = Math.min((width - space.lg * 2) * 0.86, 400);
 
   const ring = useCallback(() => {
     if (ringing !== null) {
@@ -125,7 +125,7 @@ export default function ClipScreen() {
           {cap.action ? <Button kind="tonal" label={cap.action.label} onPress={cap.action.run} style={styles.action} /> : null}
 
           {connected && (battery || status?.firmware) ? (
-            <View style={[styles.facts, { backgroundColor: t.c.surface, borderColor: t.c.outlineVariant }]}>
+            <View style={styles.facts}>
               {battery ? (
                 <View style={styles.fact} accessible accessibilityLabel={battery.text}>
                   <Icon name={battery.icon} size={22} color={t.c.onSurfaceVariant} />
@@ -148,6 +148,7 @@ export default function ClipScreen() {
           label={ringing !== null ? 'Stop ringing' : 'Ring my clip'}
           icon={ringing !== null ? 'bell-off' : 'bell-ring'}
           tone={ringing !== null ? 'madder' : 'primary'}
+          struck={!connected && ringing === null}
           onPress={ring}
           accessibilityHint="The clip plays a loud tune for 20 seconds. A tap on the clip stops it too."
         />
@@ -165,13 +166,7 @@ const styles = StyleSheet.create({
   caption: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
   captionText: { flex: 1, gap: 2 },
   action: { alignSelf: 'flex-start' },
-  facts: {
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
-    gap: space.sm,
-  },
-  fact: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 32 },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.xl, rowGap: space.sm, paddingLeft: 80 },
+  fact: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 32 },
   fab: { position: 'absolute', right: space.lg, bottom: space.lg },
 });

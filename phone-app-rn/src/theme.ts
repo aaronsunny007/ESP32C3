@@ -40,6 +40,8 @@ export type Theme = {
     caseFront: string;
     caseFrontEdge: string;
     caseBack: string;
+    /** Edge of the black back and ears, so the panda's outline reads on dark cloth. */
+    caseRim: string;
     oledGlass: string;
     oledPixel: string;
   };
@@ -48,14 +50,14 @@ export type Theme = {
 const light: Theme = {
   dark: false,
   c: {
-    background: '#ECEBE6',
-    surface: '#F7F6F2',
-    surfaceContainer: '#E3E1DA',
-    surfaceHigh: '#D9D7CF',
+    background: '#E8E3D8',
+    surface: '#F3F0E8',
+    surfaceContainer: '#DDD7CA',
+    surfaceHigh: '#D1CABB',
     onSurface: '#1E1B22',
     onSurfaceVariant: '#4A4650',
     outline: '#77737D',
-    outlineVariant: '#C7C4CB',
+    outlineVariant: '#C4BEB1',
     primary: '#233C7A',
     onPrimary: '#F4F2EC',
     primaryContainer: '#D9DFF2',
@@ -78,6 +80,7 @@ const light: Theme = {
     caseFront: '#FBFBF8',
     caseFrontEdge: '#D6D4CC',
     caseBack: '#17151B',
+    caseRim: '#17151B',
     oledGlass: '#07080B',
     oledPixel: '#EAF1FF',
   },
@@ -86,21 +89,21 @@ const light: Theme = {
 const dark: Theme = {
   dark: true,
   c: {
-    background: '#0F1628',
-    surface: '#162038',
-    surfaceContainer: '#1C2742',
-    surfaceHigh: '#24304F',
-    onSurface: '#ECE9E1',
-    onSurfaceVariant: '#B9B6C4',
-    outline: '#8C8A9A',
-    outlineVariant: '#39405A',
-    primary: '#B6C6F5',
+    background: '#16234D',
+    surface: '#1C2B5C',
+    surfaceContainer: '#233468',
+    surfaceHigh: '#2C3F7A',
+    onSurface: '#EEEAE0',
+    onSurfaceVariant: '#C5C8DC',
+    outline: '#8E95B8',
+    outlineVariant: '#3E5090',
+    primary: '#BCCBF7',
     onPrimary: '#14244D',
-    primaryContainer: '#2B4386',
-    onPrimaryContainer: '#DCE3FA',
-    bar: '#0A1020',
-    onBar: '#ECE9E1',
-    barPrint: '#2B4386',
+    primaryContainer: '#3654A6',
+    onPrimaryContainer: '#E3E9FC',
+    bar: '#233C7A',
+    onBar: '#F4F2EC',
+    barPrint: '#D8DCE8',
     connected: '#8FD19E',
     connectedContainer: '#1F4A2C',
     onConnectedContainer: '#CFEFD5',
@@ -112,10 +115,11 @@ const dark: Theme = {
     onTurmericContainer: '#FFE5B0',
     stampInk: '#ECE9E1',
     stampOffset: '#6F8BDB',
-    scrim: 'rgba(3, 6, 14, 0.7)',
+    scrim: 'rgba(5, 9, 24, 0.7)',
     caseFront: '#F3F2EE',
     caseFrontEdge: '#BDBBB4',
     caseBack: '#05070D',
+    caseRim: '#8E95B8',
     oledGlass: '#030406',
     oledPixel: '#EAF1FF',
   },

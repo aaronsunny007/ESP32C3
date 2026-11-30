@@ -12,6 +12,11 @@ export function Icon({ name, size = 24, color }: { name: IconName; size?: number
   return <MaterialCommunityIcons name={name} size={size} color={color} />;
 }
 
+/** A disabled control is struck through, like a cancelled mark on the cloth. */
+function Strike({ color }: { color: string }) {
+  return <View pointerEvents="none" style={[styles.strike, { backgroundColor: color }]} />;
+}
+
 type ButtonKind = 'filled' | 'tonal' | 'outlined' | 'text' | 'danger';
 
 export function Button({
@@ -46,14 +51,17 @@ export function Button({
       android_ripple={{ color: t.dark ? 'rgba(255,255,255,0.16)' : 'rgba(30,27,34,0.12)', borderless: false }}
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor: bg, borderColor: border, opacity: disabled ? 0.38 : 1 },
+        disabled
+          ? { backgroundColor: 'transparent', borderColor: t.c.outlineVariant }
+          : { backgroundColor: bg, borderColor: border },
         kind === 'text' && styles.textButton,
         pressed && styles.pressed,
         style,
       ]}
     >
-      {busy ? <ActivityIndicator size="small" color={fg} /> : icon ? <Icon name={icon} size={18} color={fg} /> : null}
-      <Text style={[type.labelLarge, { color: fg }]}>{label}</Text>
+      {busy ? <ActivityIndicator size="small" color={fg} /> : icon ? <Icon name={icon} size={18} color={disabled ? t.c.onSurfaceVariant : fg} /> : null}
+      <Text style={[type.labelLarge, { color: disabled ? t.c.onSurfaceVariant : fg }]}>{label}</Text>
+      {disabled && !busy ? <Strike color={t.c.onSurfaceVariant} /> : null}
     </Pressable>
   );
 }
@@ -81,6 +89,7 @@ export function Fab({
   onPress,
   tone = 'primary',
   disabled,
+  struck,
   accessibilityHint,
 }: {
   label: string;
@@ -88,11 +97,14 @@ export function Fab({
   onPress: () => void;
   tone?: 'primary' | 'madder';
   disabled?: boolean;
+  /** Looks unavailable but still answers a tap (with an explanation). */
+  struck?: boolean;
   accessibilityHint?: string;
 }) {
   const t = useTheme();
-  const bg = tone === 'madder' ? t.c.madderContainer : t.c.primaryContainer;
-  const fg = tone === 'madder' ? t.c.onMadderContainer : t.c.onPrimaryContainer;
+  const off = disabled || struck;
+  const bg = off ? t.c.surfaceContainer : tone === 'madder' ? t.c.madderContainer : t.c.primaryContainer;
+  const fg = off ? t.c.onSurfaceVariant : tone === 'madder' ? t.c.onMadderContainer : t.c.onPrimaryContainer;
   return (
     <Pressable
       onPress={onPress}
@@ -104,12 +116,14 @@ export function Fab({
       android_ripple={{ color: 'rgba(0,0,0,0.12)' }}
       style={({ pressed }) => [
         styles.fab,
-        { backgroundColor: bg, opacity: disabled ? 0.5 : 1, shadowColor: t.c.onSurface },
+        { backgroundColor: bg, shadowColor: t.c.onSurface },
+        off && styles.fabOff,
         pressed && styles.pressed,
       ]}
     >
       <Icon name={icon} size={24} color={fg} />
       <Text style={[type.labelLarge, { color: fg }]}>{label}</Text>
+      {off ? <Strike color={fg} /> : null}
     </Pressable>
   );
 }
@@ -160,7 +174,7 @@ export function Segmented<T extends string | number>({
   const t = useTheme();
   return (
     <View
-      style={[styles.segmented, { borderColor: t.c.outline, opacity: disabled ? 0.38 : 1 }]}
+      style={[styles.segmented, { borderColor: disabled ? t.c.outlineVariant : t.c.outline }]}
       accessibilityRole="radiogroup"
       accessibilityLabel={label}
     >
@@ -182,9 +196,10 @@ export function Segmented<T extends string | number>({
             ]}
           >
             {on ? <Icon name="check" size={16} color={t.c.onPrimaryContainer} /> : null}
-            <Text style={[type.labelLarge, { color: on ? t.c.onPrimaryContainer : t.c.onSurface }]} numberOfLines={1}>
+            <Text style={[type.labelLarge, { color: on ? t.c.onPrimaryContainer : disabled ? t.c.onSurfaceVariant : t.c.onSurface }]} numberOfLines={1}>
               {o.label}
             </Text>
+            {disabled ? <Strike color={t.c.onSurfaceVariant} /> : null}
           </Pressable>
         );
       })}
@@ -208,7 +223,7 @@ export function ChoiceChips<T extends number>({
 }) {
   const t = useTheme();
   return (
-    <View style={[styles.chips, { opacity: disabled ? 0.38 : 1 }]} accessibilityRole="radiogroup" accessibilityLabel={label}>
+    <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={label}>
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -229,6 +244,7 @@ export function ChoiceChips<T extends number>({
           >
             {on ? <Icon name="check" size={16} color={t.c.onPrimaryContainer} /> : null}
             <Text style={[type.labelLarge, { color: on ? t.c.onPrimaryContainer : t.c.onSurfaceVariant }]}>{o.label}</Text>
+            {disabled ? <Strike color={t.c.onSurfaceVariant} /> : null}
           </Pressable>
         );
       })}
@@ -300,6 +316,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   textButton: { paddingHorizontal: 12 },
+  strike: { position: 'absolute', left: 10, right: 10, top: '50%', height: 1.5, marginTop: -0.75 },
+  fabOff: { elevation: 0, shadowOpacity: 0 },
   pressed: { opacity: 0.88 },
   fab: {
     minHeight: 56,

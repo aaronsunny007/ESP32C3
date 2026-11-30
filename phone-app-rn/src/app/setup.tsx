@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BackHandler, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { engine } from '../engine';
 import type { ScanResult, Snapshot } from '../engine/types';
 import { useSnapshot } from '../clip/useClip';
@@ -15,6 +16,7 @@ import { radius, space, type, useTheme } from '../theme';
 
 const STEPS = ['welcome', 'bluetooth', 'music', 'find', 'background', 'done'] as const;
 type Step = (typeof STEPS)[number];
+const STEP_LABELS = ['Hello', 'Bluetooth', 'Music', 'Find clip', 'Background', 'Done'] as const;
 
 function firstOpenStep(s: Snapshot): Step {
   if (!s.bluetoothGranted && !s.mediaGranted && !s.address) return 'welcome';
@@ -172,8 +174,10 @@ export default function Setup() {
 
   return (
     <View style={[styles.fill, { backgroundColor: t.c.background, paddingTop: insets.top + space.lg, paddingBottom: insets.bottom + space.lg }]}>
+      {/* Setup has no indigo bar: status bar icons follow the cloth colour. */}
+      <StatusBar style={t.dark ? 'light' : 'dark'} />
       <View style={styles.progress}>
-        <StitchProgress steps={STEPS.length} current={index} width={Math.min(width - space.xl * 2, 360)} />
+        <StitchProgress labels={STEP_LABELS} current={index} width={Math.min(width - space.xl * 2, 360)} />
       </View>
       <ScrollView contentContainerStyle={styles.body}>
         <PandaStamp pose={pose} size={stampSize} pressKey={`${step}:${pose}`} />
