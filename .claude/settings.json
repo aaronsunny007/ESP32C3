@@ -44,7 +44,25 @@
     "claude-api@anthropic-agent-skills": true,
     "academy-guide@anthropic-agent-skills": true,
     "discernment-nudge@anthropic-agent-skills": true,
-    "ui-ux-pro-max@ui-ux-pro-max-skill": true
+    "ui-ux-pro-max@ui-ux-pro-max-skill": true,
+    "bencium-controlled-ux-designer@bencium-marketplace": true,
+    "bencium-innovative-ux-designer@bencium-marketplace": true,
+    "bencium-impact-designer@bencium-marketplace": true,
+    "design-audit@bencium-marketplace": true,
+    "typography@bencium-marketplace": true,
+    "relationship-design@bencium-marketplace": true,
+    "adaptive-communication@bencium-marketplace": true,
+    "negentropy-lens@bencium-marketplace": true,
+    "bencium-aeo@bencium-marketplace": true,
+    "bencium-code-conventions@bencium-marketplace": true,
+    "renaissance-architecture@bencium-marketplace": true,
+    "human-architect-mindset@bencium-marketplace": true,
+    "vanity-engineering-review@bencium-marketplace": true,
+    "insurgent-campaign@bencium-marketplace": true,
+    "bencium-loop@bencium-marketplace": true,
+    "hungarian-humanizer@bencium-marketplace": true,
+    "eu-ai-act-reviewer@bencium-marketplace": true,
+    "design-qe@bencium-marketplace": true
   },
   "extraKnownMarketplaces": {
     "anthropic-agent-skills": {
@@ -57,6 +75,12 @@
       "source": {
         "source": "github",
         "repo": "nextlevelbuilder/ui-ux-pro-max-skill"
+      }
+    },
+    "bencium-marketplace": {
+      "source": {
+        "source": "github",
+        "repo": "bencium/bencium-marketplace"
       }
     }
   },
