@@ -2,6 +2,7 @@
 
 Paste this into a new chat (or say "read HANDOFF.md and PROJECT.md in aaronsunny007/esp32c3") to continue.
 **Scope: the clip and its 0.96" 128x64 one-colour OLED only.** No web pages unless the user asks for one.
+**Never remove or delete anything (skills, files, features, branches, artifacts) without asking the user first.**
 
 ## Project
 ESP32-C3 "Now Playing" bag clip: 0.96" OLED shows the song playing on the phone; tap pad = play/pause/skip. **v3 = Bluetooth only** + a small Android app (`phone-app/`). Wi-Fi is an optional build flag (off). Source of truth: `PROJECT.md`. Repo: `aaronsunny007/esp32c3`, default branch `claude/project-thread-q67a4a`. PRs #1-#4 merged (#4 = birthday greeting).
