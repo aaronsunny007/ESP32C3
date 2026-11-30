@@ -161,7 +161,7 @@ record as already in hand, so nothing is bought twice.
 
 | Part | Search for | Qty | Why | ₹ | Got it? |
 |---|---|---|---|---|---|
-| Breadboard | "400 point half size breadboard" | 1 | The ESP32 has one `3.3` and one `G` pin but the OLED and touch sensor both need them: the breadboard's + / − strips let them share (Step A). **Stage 2 of the pre-flight is waiting on this** | 50–80 | **No** |
+| Breadboard | "400 point half size breadboard" | 1 | Lets the OLED and the touch sensor share the board's single `3.3` and `G` pins (Step A). **Not needed any more:** set `TOUCH_VCC_PIN 5` / `TOUCH_GND_PIN 1` in `config.h` and the pad runs off two spare pins — see "No breadboard?" in Step A | 50–80 | **No, and not needed** |
 | Jumper wires **male-to-female** | "jumper wires male to female 40 pin" | 1 set | M-F goes from the breadboard to the OLED and sensor pins. The M-M and F-F sets from 29 Nov can't do that on their own | 80–150 | M-M and F-F yes, **M-F no** |
 | Soldering iron | in the 24 Nov order (Walkers 10-in-1, ₹251) | 1 | The ESP32's header pins and the OLED wires are still unsoldered. **Check the order** — the 29 Nov notes say there is still no iron in the house | (251) | **Check** |
 | **Passive** piezo buzzer | "12mm piezo disc" or "passive piezo buzzer" — *not* "active buzzer" | 1 | Sounds, tunes, reminders, Ring my clip (GPIO 10). The buzzer bought on 29 Nov is **active**, so it can only make one tone | 10–20 | **No** |
@@ -205,6 +205,25 @@ owner unless shared). The diode and resistors aren't needed until stage 5.
 | GPIO 8 | SDA | — | I2C data |
 | GPIO 9 | SCL | — | I2C clock |
 | GPIO 3 | — | I/O (SIG) | Touch input + deep-sleep wake (must be GPIO 0–5) |
+
+**No breadboard? Power the pad from two spare pins instead.** The board has one `3.3` pin
+and one `G` pin and the screen needs both, which is the only reason the bench test wanted a
+breadboard. The touch pad draws a couple of milliamps, which a GPIO supplies easily, so it
+can have two pins of its own and nothing has to share:
+
+| TTP223 | ESP32-C3 |
+|---|---|
+| VCC | GPIO 5 |
+| GND | GPIO 1 |
+| I/O (SIG) | GPIO 3 |
+
+Set `TOUCH_VCC_PIN 5` and `TOUCH_GND_PIN 1` in `config.h` (they are `-1`, off, by default)
+and flash. The firmware drives one pin high and the other low, and keeps them that way
+through deep sleep, so a tap still wakes the clip. Use pins 0–5 only for this — the others
+let go of their level while the chip sleeps. **Don't touch the pad for the first half second
+after switching on:** the TTP223 calibrates itself then, and a finger on it at that moment
+makes it ignore your taps until the next power-up. Once everything is soldered, put VCC and
+GND back on `3.3`/`G` and set both to `-1`.
 
 **Piezo buzzer (optional, for sound):** GPIO 10 → 100 Ω resistor → piezo (+, red) → piezo (−, black) → GND. It must be a **passive** piezo (a bare piezo disc, or a "passive buzzer"). An active buzzer only ever makes one tone. Without the 100 Ω it still works, just with no protection for the pin. In the case, a 12 mm disc sits between three nubs on the inside of the left wall (seen from the front), behind a paw-shaped sound grille; glue it round the edge only.
 

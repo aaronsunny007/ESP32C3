@@ -46,6 +46,24 @@
 #define BLE_TX_POWER_DBM         3
 
 // ---------- Pins (ESP32-C3 SuperMini) ----------
+// ---------- Bench test without a breadboard ----------
+// The board has only one 3.3 V pin and one G pin, and the screen needs both, so the touch
+// pad normally has to share them through a breadboard. If you haven't got one, the pad can
+// be powered from two spare pins instead: it draws a couple of milliamps, which a GPIO
+// supplies easily. Wire TTP223 VCC to TOUCH_VCC_PIN, its GND to TOUCH_GND_PIN and its I/O
+// to TOUCH_PIN, and nothing has to share anything.
+//   -1 = off (the normal wiring: VCC to 3.3 V, GND to G)
+// Use pins 0-5 only: those keep their level through deep sleep, so a tap can still wake
+// the clip. Don't touch the pad for the first half second after switching on - the TTP223
+// calibrates itself then, and a finger on it at that moment makes it ignore your taps.
+#ifndef TOUCH_VCC_PIN              // (or pass -DTOUCH_VCC_PIN=5 to the compiler)
+#define TOUCH_VCC_PIN   -1         // e.g. 5
+#endif
+#ifndef TOUCH_GND_PIN
+#define TOUCH_GND_PIN   -1         // e.g. 1
+#endif
+#define TOUCH_WARMUP_MS 500        // the TTP223's own calibration time after power-up
+
 #define OLED_SDA      8
 #define OLED_SCL      9
 #define TOUCH_PIN     3            // must be GPIO0-5 to wake the C3 from deep sleep

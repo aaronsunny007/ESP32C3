@@ -36,6 +36,7 @@
  */
 
 #include "esp_sleep.h"
+#include "driver/gpio.h"
 #include "config.h"
 #include "settings.h"
 #include "state.h"
@@ -102,6 +103,39 @@ static int pendingReminder = -1;      // a reminder found while waking up
 static bool wokeForReminder = false;  // the timer woke us for it: go back to sleep after
 static bool touchedSinceWake = false;
 
+// Bench test without a breadboard (config.h TOUCH_VCC_PIN / TOUCH_GND_PIN): the touch pad
+// is powered from two spare pins instead of the board's single 3.3 V and G pins.
+static void touchPadPowerOn() {
+#if TOUCH_VCC_PIN >= 0
+  gpio_hold_dis((gpio_num_t)TOUCH_VCC_PIN);   // let go of the level held through sleep
+  pinMode(TOUCH_VCC_PIN, OUTPUT);
+  digitalWrite(TOUCH_VCC_PIN, HIGH);
+#endif
+#if TOUCH_GND_PIN >= 0
+  gpio_hold_dis((gpio_num_t)TOUCH_GND_PIN);
+  pinMode(TOUCH_GND_PIN, OUTPUT);
+  digitalWrite(TOUCH_GND_PIN, LOW);
+#endif
+#if TOUCH_VCC_PIN >= 0 || TOUCH_GND_PIN >= 0
+  gpio_deep_sleep_hold_dis();
+  delay(TOUCH_WARMUP_MS);                     // the pad calibrates itself when it powers up
+#endif
+}
+
+// Keep those pins driving while the chip sleeps, or the pad would lose power and a tap
+// could never wake the clip.
+static void touchPadHoldForSleep() {
+#if TOUCH_VCC_PIN >= 0
+  gpio_hold_en((gpio_num_t)TOUCH_VCC_PIN);
+#endif
+#if TOUCH_GND_PIN >= 0
+  gpio_hold_en((gpio_num_t)TOUCH_GND_PIN);
+#endif
+#if TOUCH_VCC_PIN >= 0 || TOUCH_GND_PIN >= 0
+  gpio_deep_sleep_hold_en();
+#endif
+}
+
 static void markActivity() {
   lastActivity = millis();
   idleScreenSince = millis();   // also undims the screen
@@ -131,6 +165,7 @@ static void endAlert() {
 // the pad is free.
 static void sleepNow() {
   detachInterrupt(TOUCH_PIN);
+  touchPadHoldForSleep();
   esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
   if (digitalRead(TOUCH_PIN) == HIGH) {
     esp_sleep_enable_timer_wakeup(STUCK_PAD_RECHECK_S * 1000000ULL);
@@ -517,6 +552,7 @@ void setup() {
 #endif
   Serial.begin(115200);
   pinMode(TOUCH_PIN, INPUT_PULLDOWN);   // reads "not touched" if the TTP223 isn't wired yet
+  touchPadPowerOn();                    // only does anything with TOUCH_VCC_PIN set
   esp_sleep_wakeup_cause_t cause = esp_sleep_get_wakeup_cause();
   bool wokeFromTouch = cause == ESP_SLEEP_WAKEUP_GPIO;
   bool wokeFromTimer = cause == ESP_SLEEP_WAKEUP_TIMER;
