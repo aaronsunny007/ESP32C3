@@ -58,16 +58,19 @@ ear_y  = out_h - 1.5;
 ear_z0 = 4;                  // ears start this far behind the front face
 
 // ---------------- the hanging hook ----------------
-// A small crook above the head, between the ears, so the clip can hang from a bag strap,
-// a zip pull or a key ring. It lies in the same plane as the back plate, so it prints
-// flat with no supports. Set HOOK = false if you only want the badge-clip strap.
-HOOK     = true;
-hook_in  = 3.2;              // inside radius of the curl (a 6 mm strap or a key ring passes)
-hook_t   = 2.4;              // how thick the curl is
-hook_cy  = out_h + 3.0;      // centre of the curl, just above the head
-hook_x   = -(hook_in + hook_t / 2);   // the stem rises on this side and curls over the top
+// A small closed ring above the head, between the ears, so the clip can hang from a bag
+// strap, a zip pull or a key ring. It lies in the same plane as the back plate, so it
+// prints flat with no supports. Set HOOK = false if you only want the badge-clip strap,
+// or HOOK_OPEN = true for an open crook you can slip on without threading.
+HOOK      = true;
+HOOK_OPEN = false;           // false: a closed ring (thread the strap through, it cannot fall off)
+                             // true:  a crook with a gap, so it slips on and off without threading
+hook_in  = 3.2;              // inside radius of the ring (a 6 mm strap or a key ring passes)
+hook_t   = 2.4;              // how thick the ring is
+hook_cy  = out_h + 3.0;      // centre of the ring, just above the head
+hook_x   = HOOK_OPEN ? -(hook_in + hook_t / 2) : 0;   // closed: the stem sits straight below
 hook_y0  = out_h - 7;        // the stem reaches this far down into the back plate
-hook_z0  = rim_z - 1.8;      // thicker than the back plate alone, so it doesn't bend open
+hook_z0  = rim_z - 1.8;      // thicker than the back plate alone, so it will not bend
 
 usb_z0 = 9.3;                // USB-C openings run from here to the back
 usb_w  = 13;                 // wide enough for the plug's plastic body, not just the socket
@@ -126,7 +129,7 @@ module paw2d() {               // a paw print, about 12 x 10 mm
 module bolt2d() polygon([[0.9, 3], [-1.2, -0.2], [0.1, -0.2], [-0.9, -3], [1.2, 0.4], [-0.1, 0.4]]);
 module heart2d() { for (s = [-1, 1]) translate([s * 1.3, 0.6]) circle(r = 1.5); polygon([[-2.65, 0.1], [2.65, 0.1], [0, -2.9]]); }
 
-// the hook: a ring with a stem down into the head and a gap facing down to the right
+// the hook: a closed ring on a stem down into the head (or a crook, if HOOK_OPEN)
 module hook2d() {
     difference() {
         union() {
@@ -138,7 +141,7 @@ module hook2d() {
             }
         }
         translate([0, hook_cy]) circle(r = hook_in);
-        translate([0, hook_cy]) rotate(-85) polygon([[0, 0], [20, 0], [20 * cos(80), 20 * sin(80)]]);
+        if (HOOK_OPEN) translate([0, hook_cy]) rotate(-85) polygon([[0, 0], [20, 0], [20 * cos(80), 20 * sin(80)]]);
     }
 }
 
