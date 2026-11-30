@@ -69,6 +69,13 @@
 #define TOUCH_PIN     3            // must be GPIO0-5 to wake the C3 from deep sleep
 #define BATT_PIN      4            // ADC1 channel 4. Battery voltage divider midpoint
 #define BUZZER_PIN   10            // passive piezo buzzer: GPIO10 -> 100 ohm -> piezo -> GND
+// 1 = the buzzer you have is an ACTIVE one (a sealed module that makes its own tone, so it
+// only knows on and off). The tunes still play, but as their rhythm on that one note, and
+// Low and High sound the same. 0 = a passive piezo disc or "passive buzzer", which plays
+// the tunes properly. Either way the wiring is the same.
+#ifndef BUZZER_ACTIVE
+#define BUZZER_ACTIVE 0
+#endif
 #define SCREEN_WIDTH  128
 #define SCREEN_HEIGHT 64
 #define OLED_ADDR     0x3C

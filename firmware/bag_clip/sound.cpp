@@ -77,9 +77,15 @@ static volatile unsigned long ringUntil = 0;
 static const uint8_t RES_BITS = 10;
 
 static void out(uint16_t hz, uint16_t duty) {
+#if BUZZER_ACTIVE
+  // An active buzzer has its own oscillator inside, so the pitch is whatever it is and all
+  // we can do is switch it on and off. The tunes come out as their rhythm (config.h).
+  digitalWrite(BUZZER_PIN, (hz && duty) ? HIGH : LOW);
+#else
   if (hz == 0 || duty == 0) { ledcWrite(BUZZER_PIN, 0); return; }
   ledcChangeFrequency(BUZZER_PIN, hz, RES_BITS);
   ledcWrite(BUZZER_PIN, duty);
+#endif
 }
 
 // Waits ms, unless a new request arrives first (then it's in next and true is returned).
@@ -117,8 +123,13 @@ static void request(Sound s, uint16_t duty) {
 static uint16_t dutyFor(uint8_t level) { return level >= 2 ? SOUND_DUTY_HIGH : level == 1 ? SOUND_DUTY_LOW : 0; }
 
 void soundBegin() {
+#if BUZZER_ACTIVE
+  pinMode(BUZZER_PIN, OUTPUT);
+  digitalWrite(BUZZER_PIN, LOW);
+#else
   ledcAttach(BUZZER_PIN, 2000, RES_BITS);
   ledcWrite(BUZZER_PIN, 0);
+#endif
   queue = xQueueCreate(1, sizeof(Request));
   xTaskCreate(player, "sound", 2048, nullptr, 2, nullptr);
 }
