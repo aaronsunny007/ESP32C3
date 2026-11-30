@@ -53,9 +53,10 @@ upload STL").
 
 - **Material:** PLA or PETG (FDM) is the cheapest and fine. Resin (SLA) gives a
   smoother, shinier finish if the price is OK.
-- **Colour:** front in **white**, back in **black**. The eye patches and nose are in the
-  back's file, so they come out black too. If the service says the back file has
-  several parts (shells) in it, that's expected: it's the back plus the mask and the nose.
+- **Colour:** front in **white**, back in **black**. The ears belong to the back, and the
+  mask and nose are in the back's file too, so all of those come out black. If the service
+  says the back file has several parts (shells) in it, that's expected: it's the back plus
+  the mask and the nose.
 - **If the service asks for settings:**
   - 0.2 mm layers (0.12–0.16 mm looks nicer), 3 walls, 20 % infill.
   - No supports needed. The files are already laid flat in the right way: the front
