@@ -1,5 +1,5 @@
 // Material 3 controls themed in the block-print inks. States read as printed marks: a
-// selected segment is a filled stamp, an unselected one an outline, a disabled one faded.
+// selected segment is a filled stamp, an unselected one an outline, a disabled one struck through.
 import { memo, ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';

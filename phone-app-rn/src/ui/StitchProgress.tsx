@@ -53,13 +53,13 @@ export const StitchProgress = memo(function StitchProgress({
       </Svg>
       <View style={[styles.labels, { width }]}>
         <Text style={[type.labelMedium, styles.side, { color: t.c.onSurfaceVariant }]} numberOfLines={1}>
-          {current > 0 ? `‹ ${labels[current - 1]}` : ''}
+          {current > 0 ? labels[current - 1] : ''}
         </Text>
         <Text style={[type.labelLarge, styles.mid, { color: t.c.primary }]} numberOfLines={1}>
           {labels[current]}
         </Text>
         <Text style={[type.labelMedium, styles.side, styles.right, { color: t.c.onSurfaceVariant }]} numberOfLines={1}>
-          {current < steps - 1 ? `${labels[current + 1]} ›` : ''}
+          {current < steps - 1 ? labels[current + 1] : ''}
         </Text>
       </View>
     </View>
