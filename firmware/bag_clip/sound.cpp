@@ -1,6 +1,7 @@
 #include "sound.h"
 #include "config.h"
 #include "settings.h"
+#include "pet.h"   // the clock, for the silent hours
 
 // A tune is a list of notes: pitch in Hz (0 = a rest) and length in ms, ending with {0, 0}.
 // Notes of 60 ms or more get a short gap at the end so repeated notes sound separate.
@@ -43,6 +44,21 @@ static const Note T_BATT_WARN[]= {{N_E6, 100}, {0, 80}, {N_C6, 220}, END};
 static const Note T_BATT_LOW[] = {{N_E6, 200}, {0, 100}, {N_E6, 200}, {0, 100}, {N_A5, 420}, END};
 static const Note T_POWER_OFF[]= {{N_C7, 100}, {N_G6, 100}, {N_C6, 260}, END};
 static const Note T_PREVIEW[]  = {{N_C7, 80}, {N_E7, 140}, END};
+// Reminders and the rest of the new alerts.
+static const Note T_REMINDER[] = {{N_C7, 90}, {0, 50}, {N_E7, 90}, {0, 50}, {N_C7, 140}, END};
+static const Note T_BEDTIME[]  = {{N_G6, 200}, {N_E6, 200}, {N_C6, 420}, END};
+static const Note T_DONE[]     = {{N_E7, 60}, {N_A7, 120}, END};
+static const Note T_NOTE_IN[]  = {{N_C7, 70}, {N_E7, 70}, {N_G7, 70}, {N_E7, 70}, {N_A7, 200}, END};
+static const Note T_HELLO[]    = {{N_E6, 90}, {N_G6, 90}, {N_C7, 90}, {N_G6, 90}, {N_C7, 220}, END};
+static const Note T_GOAL[]     = {{N_C6, 90}, {N_E6, 90}, {N_G6, 90}, {N_C7, 90}, {N_E7, 90},
+                                  {N_G7, 200}, {0, 60}, {N_C7, 100}, {N_G7, 300}, END};
+static const Note T_LEAVE[]    = {{N_A7, 120}, {0, 60}, {N_A7, 120}, {0, 60}, {N_A7, 120}, {0, 400}, END};
+static const Note T_SOS[]      = {{N_A7, 90}, {0, 60}, {N_A7, 90}, {0, 60}, {N_A7, 90}, {0, 150},
+                                  {N_A7, 240}, {0, 60}, {N_A7, 240}, {0, 60}, {N_A7, 240}, {0, 300}, END};
+static const Note T_FIND[]     = {{N_C7, 80}, {N_G7, 80}, {N_C7, 80}, {N_G7, 80}, {0, 250}, END};
+static const Note T_BR_IN[]    = {{N_C6, 70}, {N_E6, 70}, {N_G6, 90}, END};
+static const Note T_BR_OUT[]   = {{N_G6, 70}, {N_E6, 70}, {N_C6, 90}, END};
+
 static const Note T_RING[]     = {{N_E7, 60}, {N_A7, 60}, {N_E7, 60}, {N_A7, 60}, {N_E7, 60}, {N_A7, 60},
                                   {N_E7, 60}, {N_A7, 60}, {0, 450}, END};
 
@@ -50,6 +66,8 @@ static const Note *const TUNES[SND_COUNT] = {
   T_SILENCE, T_TAP, T_NEXT, T_PREV, T_OPEN, T_BACK, T_BIRTHDAY, T_HAT_POP, T_FROM,
   T_JUMP, T_SNACK, T_MILESTONE, T_GAME_OVER, T_NEW_BEST, T_FEED, T_FULL, T_HUNGRY,
   T_GIGGLE, T_BATT_WARN, T_BATT_LOW, T_POWER_OFF, T_PREVIEW, T_RING,
+  T_REMINDER, T_BEDTIME, T_DONE, T_NOTE_IN, T_HELLO, T_GOAL, T_LEAVE, T_SOS, T_FIND,
+  T_BR_IN, T_BR_OUT,
 };
 
 struct Request { uint8_t sound; uint16_t duty; };
@@ -105,10 +123,34 @@ void soundBegin() {
   xTaskCreate(player, "sound", 2048, nullptr, 2, nullptr);
 }
 
+// Silent hours (menu -> Settings -> Silent hours, or the app): between those two hours
+// alerts flash the screen instead of beeping. Needs the phone's clock; without it the
+// clip behaves as if it were daytime.
+bool soundQuietNow() {
+  if (!settings.quietHours) return false;
+  int h = clockHour();
+  if (h < 0) return false;
+  uint8_t from = settings.quietFrom, to = settings.quietTo;
+  if (from == to) return false;
+  return from < to ? (h >= from && h < to) : (h >= from || h < to);
+}
+
 void soundPlay(Sound s) {
   if (settings.sound == 0 || ringing) return;   // a ringing clip keeps ringing
   if (!SOUND_TAP_CLICKS && (s == SND_TAP || s == SND_NEXT || s == SND_PREV)) return;
+  // Silent hours quieten the day-to-day sounds, but not the ones you need to hear.
+  if (soundQuietNow() && s != SND_SOS && s != SND_BATT_LOW && s != SND_BATT_WARN &&
+      s != SND_POWER_OFF) return;
   request(s, dutyFor(settings.sound));
+}
+
+bool soundAlert(Sound s) {
+  bool mustHear = s == SND_SOS || s == SND_BATT_LOW;
+  if ((settings.sound == 0 || soundQuietNow()) && !mustHear)
+    return false;                               // the caller flashes the screen instead
+  if (ringing) return true;
+  request(s, dutyFor(mustHear && settings.sound == 0 ? 2 : settings.sound));
+  return true;
 }
 
 void soundPreview(uint8_t level) { request(level ? SND_PREVIEW : SND_SILENCE, dutyFor(level)); }

@@ -44,10 +44,13 @@ class MediaListener : NotificationListenerService() {
     }
 
     // While playing, re-send the position every 30 s so the clip's progress bar stays exact
-    // (it counts along by itself in between).
+    // (it counts along by itself in between). The same tick keeps the weather and the step
+    // count up to date on the clip.
     private val tick = object : Runnable {
         override fun run() {
             if (isPlaying()) push(force = true)
+            Weather.refreshIfDue()
+            Steps.sendIfDue()
             handler.postDelayed(this, 30_000)
         }
     }
@@ -55,8 +58,12 @@ class MediaListener : NotificationListenerService() {
     override fun onListenerConnected() {
         connected = true
         running = true
+        ClipData.init(applicationContext)
+        Alerts.init(applicationContext)
         ClipLink.init(applicationContext)
         ClipLink.onButton = ::onButton
+        ClipLink.onEvent = Alerts::onClipEvent     // find my phone, SOS, "you forgot your bag"
+        Steps.start(applicationContext)
         sessions = getSystemService(MediaSessionManager::class.java)
         try {
             sessions.addOnActiveSessionsChangedListener(sessionsChanged, me(), handler)
@@ -76,6 +83,8 @@ class MediaListener : NotificationListenerService() {
         controller?.unregisterCallback(controllerCallback)
         controller = null
         ClipLink.onButton = null
+        ClipLink.onEvent = null
+        Steps.stop()
         // Android (or a phone maker's battery saver) unbound us. Ask to be brought back,
         // otherwise songs stop reaching the clip until notification access is toggled.
         NotificationListenerService.requestRebind(me())
@@ -192,7 +201,13 @@ class MediaListener : NotificationListenerService() {
             "pause" -> tc?.pause() ?: mediaKey(KeyEvent.KEYCODE_MEDIA_PAUSE)
             "next" -> tc?.skipToNext() ?: mediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
             "prev" -> tc?.skipToPrevious() ?: mediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
-            "refresh" -> push(force = true)
+            // The clip asks for this when it (re)connects: a good moment to send everything
+            // it shows that isn't the song.
+            "refresh" -> {
+                push(force = true)
+                Steps.sendIfDue(force = true)
+                Weather.refreshIfDue()
+            }
         }
     }
 

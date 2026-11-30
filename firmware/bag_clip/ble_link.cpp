@@ -4,9 +4,41 @@
 #include "settings.h"
 #include "battery.h"
 #include "pet.h"
+#include "reminders.h"
+#include "habits.h"
+#include "cards.h"
+#include "notes.h"
+#include "steps.h"
+#include "sound.h"
+#include <time.h>
 
 static NimBLECharacteristic *statusChar = nullptr;
 static NimBLECharacteristic *buttonsChar = nullptr;
+static NimBLECharacteristic *eventChar = nullptr;
+static volatile bool eventListening = false;
+
+// Lists (reminders, habits, cards, notes) arrive on the Bluetooth task, but the screen
+// reads them on the main loop's task. Rather than lock every list, a write is parked here
+// and applied by bleProcessData() from loop(), so a list is never half-rewritten while a
+// screen is drawing it. Six slots is more than the app ever sends at once.
+struct PendingData { String kind, body; };
+static PendingData pendingData[6];
+static int pendHead = 0, pendTail = 0;
+static SemaphoreHandle_t pendLock = nullptr;
+
+static void parkData(const String &kind, const String &body) {
+  if (!pendLock) return;
+  xSemaphoreTake(pendLock, portMAX_DELAY);
+  int next = (pendTail + 1) % 6;
+  if (next != pendHead) {                 // full: drop it rather than block the radio
+    pendingData[pendTail].kind = kind;
+    pendingData[pendTail].body = body;
+    pendTail = next;
+  } else {
+    Serial.println("[ble] list queue full, dropped a write");
+  }
+  xSemaphoreGive(pendLock);
+}
 static unsigned long lastStatus = 0;
 static String lastStatusText;
 static int connections = 0;
@@ -80,7 +112,9 @@ class ServerCallbacks : public NimBLEServerCallbacks {
       return;
     }
     stateLock(); pendingRemove(info.getConnHandle()); stateUnlock();
-    NimBLEDevice::stopAdvertising();   // the phone is in; saves power
+    // The phone is in, so stop advertising and save power -- unless clip-to-clip hello is
+    // on, when other clips still need to be able to see us.
+    if (!settings.peerHello) NimBLEDevice::stopAdvertising();
     // Paired with the PIN: switch to a slow, low-power connection.
     phoneConn = info.getConnHandle();
     slowParams = false;
@@ -134,6 +168,9 @@ class ControlCallbacks : public NimBLECharacteristicCallbacks {
     else if (v == "refresh") sendCommand(CMD_REFRESH);
     else if (v == "ring")    sendCommand(CMD_RING);
     else if (v == "ringstop") sendCommand(CMD_RING_STOP);
+    else if (v == "nightlight") sendCommand(CMD_NIGHT_LIGHT);
+    else if (v == "sosok")   sendCommand(CMD_SOS_SENT);     // the app sent the SOS
+    else if (v == "sosfail") sendCommand(CMD_SOS_FAILED);
   }
 };
 
@@ -167,6 +204,7 @@ class NowPlayingCallbacks : public NimBLECharacteristicCallbacks {
       else if (k == "app")    toDisplayable(val.c_str(), s.sourceApp, sizeof(s.sourceApp));
       else if (k == "pbat")   s.phoneBattery = constrain((int)val.toInt(), -1, 100);
       else if (k == "time")   clockSet((uint32_t)val.toInt());   // the phone's local time, for the panda's day
+      else if (k == "steps")  { long n = val.toInt(); if (n >= 0) stepsFromPhone((uint32_t)n); }
       else if (k == "clear")  { s.hasTrack = false; s.playing = false; s.title[0] = s.artist[0] = s.nextTitle[0] = 0; s.artValid = false; }
     }
     if (haveTitle) {
@@ -203,6 +241,85 @@ class ArtCallbacks : public NimBLECharacteristicCallbacks {
   }
 };
 
+// Lists and messages from the app. The first line says what the rest is:
+//   kind=reminders / habits / cards  -> replaces that list (see reminders.h, habits.h, cards.h)
+//   kind=cards+ -> adds more cards (one write holds about 500 characters)
+//   kind=note   -> from=, text=, heart=  (a note from the family: the clip shows it)
+//   kind=weather-> cond=rain;temp=23;max=28;tip=Take an umbrella
+//   kind=steps  -> n=4213
+//   kind=get    -> what=reminders|habits|cards|notes|settings: the clip puts that list in
+//                  this characteristic's value, for the app to read back
+class DataCallbacks : public NimBLECharacteristicCallbacks {
+  void onWrite(NimBLECharacteristic *c, NimBLEConnInfo &) override {
+    String v = charText(c);
+    int nl = v.indexOf('\n');
+    String head = (nl < 0 ? v : v.substring(0, nl));
+    String body = nl < 0 ? String() : v.substring(nl + 1);
+    head.trim();
+    if (!head.startsWith("kind=")) return;
+    String kind = head.substring(5);
+    kind.trim();
+    if (kind == "reminders" || kind == "habits" || kind == "cards" || kind == "cards+" ||
+        kind == "note") {
+      parkData(kind, body);                            // applied by the loop (bleProcessData)
+    } else if (kind == "weather") {
+      stateLock();
+      AppState &s = stateRef();
+      int start = 0;
+      while (start < (int)body.length()) {
+        int end = body.indexOf('\n', start);
+        if (end < 0) end = body.length();
+        String line = body.substring(start, end);
+        start = end + 1;
+        int eq = line.indexOf('=');
+        if (eq <= 0) continue;
+        String k = line.substring(0, eq), val = line.substring(eq + 1);
+        if (k == "cond")      strlcpy(s.wxCond, val.c_str(), sizeof(s.wxCond));
+        else if (k == "temp") s.wxTemp = constrain((int)val.toInt(), -99, 99);
+        else if (k == "max")  s.wxMax = constrain((int)val.toInt(), -99, 99);
+        else if (k == "tip")  toDisplayable(val.c_str(), s.wxTip, sizeof(s.wxTip));
+      }
+      s.wxAt = (uint32_t)time(nullptr);
+      stateUnlock();
+    } else if (kind == "steps") {
+      int eq = body.indexOf("n=");
+      if (eq >= 0) {
+        long n = body.substring(eq + 2).toInt();
+        if (n >= 0) stepsFromPhone((uint32_t)n);
+      }
+    } else if (kind == "get") {
+      String what = body;
+      what.replace("what=", "");
+      what.trim();
+      String out;
+      if (what == "reminders")     out = remindersToString();
+      else if (what == "habits")   out = habitsToString();
+      else if (what == "settings") out = settingsToString();
+      else if (what == "notes") {
+        for (int i = 0; i < noteCount(); i++) {
+          Note n;
+          if (!noteGet(i, n)) continue;
+          if (out.length()) out += '\n';
+          out += String(i) + "=" + n.from + "|" + n.text;
+        }
+      } else if (what == "cards") {
+        for (int i = 0; i < cardCount(); i++) {
+          if (out.length()) out += '\n';
+          out += String(cardQuestion(i)) + "|" + cardAnswer(i);
+        }
+      }
+      setText(c, out);
+    }
+  }
+};
+
+class EventCallbacks : public NimBLECharacteristicCallbacks {
+  void onSubscribe(NimBLECharacteristic *, NimBLEConnInfo &info, uint16_t subValue) override {
+    if (subValue && !info.isAuthenticated()) return;
+    eventListening = subValue != 0;
+  }
+};
+
 class ButtonsCallbacks : public NimBLECharacteristicCallbacks {
   void onSubscribe(NimBLECharacteristic *, NimBLEConnInfo &info, uint16_t subValue) override {
     if (subValue && !info.isAuthenticated()) return;   // only a PIN-paired phone counts
@@ -214,7 +331,7 @@ class ButtonsCallbacks : public NimBLECharacteristicCallbacks {
 static String statusText() {
   AppState st = stateGet();
   String s;
-  s.reserve(320);
+  s.reserve(512);
   s += "fw=" FW_VERSION "\n";
   s += "mode=" + String(WIFI_MODE ? "wifi" : "ble") + "\n";
   s += "bat=" + String(batteryPercent()) + "\n";
@@ -228,16 +345,26 @@ static String statusText() {
   s += "ip=" + String(st.ip) + "\n";
   s += "spotify=" + String(spotNames[st.spotify]) + "\n";
 #endif
+  s += "name=" + String(settings.clipName) + "\n";
+  s += "steps=" + String(stepsToday()) + "\n";
+  s += "goal=" + String(settings.stepGoal) + "\n";
+  s += "streak=" + String(outfitStreak()) + "\n";
+  s += "outfit=" + String(outfitName(outfitNow())) + "\n";
+  s += "notes=" + String(notesUnread()) + "\n";
+  s += "quiet=" + String(soundQuietNow() ? 1 : 0) + "\n";
+  s += "busy=" + String(settings.busy ? 1 : 0) + "\n";
   s += "app=" + String(st.appLinked ? 1 : 0) + "\n";
   s += "playing=" + String(st.playing ? 1 : 0) + "\n";
   s += "title=" + String(st.title) + "\n";
   s += "artist=" + String(st.artist) + "\n";
   s += "next=" + String(st.nextTitle);
+  if (s.length() > 500) s = s.substring(0, 500);   // a characteristic holds at most 512 bytes
   return s;
 }
 
 void bleBegin() {
-  NimBLEDevice::init(DEVICE_NAME);
+  pendLock = xSemaphoreCreateMutex();
+  NimBLEDevice::init(settings.clipName[0] ? settings.clipName : DEVICE_NAME);
   NimBLEDevice::setMTU(247);
   NimBLEDevice::setPower(BLE_TX_POWER_DBM);   // the phone is close: no need for full power   // a whole now-playing update fits in one or two packets
   // Bonding + PIN (shown on the OLED) + LE Secure Connections, so nobody nearby can
@@ -255,7 +382,7 @@ void bleBegin() {
   // always go at the END (the Wi-Fi one last), or switching builds would shift the others.
   const uint32_t secureRN = NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::READ_ENC | NIMBLE_PROPERTY::READ_AUTHEN |
                             NIMBLE_PROPERTY::NOTIFY;
-  svc->createCharacteristic(BLE_SETTINGS_UUID, secureRW, 128)->setCallbacks(new SettingsCallbacks());
+  svc->createCharacteristic(BLE_SETTINGS_UUID, secureRW, 256)->setCallbacks(new SettingsCallbacks());
   svc->createCharacteristic(BLE_CONTROL_UUID, secureW, 16)->setCallbacks(new ControlCallbacks());
   statusChar = svc->createCharacteristic(BLE_STATUS_UUID, secureRN, 512);
   setText(statusChar, statusText());
@@ -263,19 +390,22 @@ void bleBegin() {
   svc->createCharacteristic(BLE_ART_UUID, secureW, ART_SIZE * ART_SIZE / 8)->setCallbacks(new ArtCallbacks());
   buttonsChar = svc->createCharacteristic(BLE_BUTTONS_UUID, secureRN, 16);
   buttonsChar->setCallbacks(new ButtonsCallbacks());
+  svc->createCharacteristic(BLE_DATA_UUID, secureRW, 512)->setCallbacks(new DataCallbacks());
+  eventChar = svc->createCharacteristic(BLE_EVENT_UUID, secureRN, 32);
+  eventChar->setCallbacks(new EventCallbacks());
 #if WIFI_MODE
   svc->createCharacteristic(BLE_WIFI_UUID, secureRW, 256)->setCallbacks(new WifiCallbacks());
 #endif
   svc->start();
 
   NimBLEAdvertising *adv = NimBLEDevice::getAdvertising();
-  adv->setName(DEVICE_NAME);
+  adv->setName(settings.clipName[0] ? settings.clipName : DEVICE_NAME);
   adv->addServiceUUID(BLE_SVC_UUID);
   adv->enableScanResponse(true);
   adv->setMinInterval(BLE_ADV_MIN_INTERVAL);
   adv->setMaxInterval(BLE_ADV_MAX_INTERVAL);
   adv->start();
-  Serial.println("[ble] advertising as " DEVICE_NAME);
+  Serial.printf("[ble] advertising as %s\n", settings.clipName);
 }
 
 bool bleHasBonds() { return NimBLEDevice::getNumBonds() > 0; }
@@ -287,6 +417,12 @@ void bleSetIdle(bool idle) {
   if (idle) NimBLEDevice::getServer()->updateConnParams(h, BLE_IDLE_MIN_INTERVAL, BLE_IDLE_MAX_INTERVAL, BLE_IDLE_LATENCY, BLE_CONN_TIMEOUT);
   else      NimBLEDevice::getServer()->updateConnParams(h, BLE_CONN_MIN_INTERVAL, BLE_CONN_MAX_INTERVAL, BLE_CONN_LATENCY, BLE_CONN_TIMEOUT);
   Serial.printf("[ble] %s connection\n", idle ? "idle (slow)" : "fast");
+}
+
+bool bleSendEvent(const char *event) {
+  if (!eventChar || !eventListening) return false;
+  setText(eventChar, String(event));
+  return eventChar->notify();
 }
 
 bool bleSendToPhone(Command c) {
@@ -313,8 +449,34 @@ static void kickUnpaired() {
   }
 }
 
+// Applies the lists the phone sent, on the main loop's task.
+void bleProcessData() {
+  if (!pendLock) return;
+  for (;;) {
+    String kind, body;
+    xSemaphoreTake(pendLock, portMAX_DELAY);
+    bool have = pendHead != pendTail;
+    if (have) {
+      kind = pendingData[pendHead].kind;
+      body = pendingData[pendHead].body;
+      pendingData[pendHead].body = String();           // let the memory go
+      pendHead = (pendHead + 1) % 6;
+    }
+    xSemaphoreGive(pendLock);
+    if (!have) return;
+    if (kind == "reminders")   remindersApply(body);
+    else if (kind == "habits") habitsApply(body);
+    else if (kind == "cards")  cardsApply(body);
+    else if (kind == "cards+") cardsAppend(body);
+    else if (kind == "note")   noteAdd(body);          // the loop then shows it
+  }
+}
+
 void bleUpdate() {
   kickUnpaired();
+  // Clip-to-clip hello needs the clip to keep advertising, even with the phone connected.
+  if (settings.peerHello && !NimBLEDevice::getAdvertising()->isAdvertising())
+    NimBLEDevice::startAdvertising();
   if (!statusChar || millis() - lastStatus < 2000) return;
   lastStatus = millis();
   String s = statusText();

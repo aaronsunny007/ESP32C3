@@ -21,6 +21,7 @@ Source of truth for the hardware: *Spotify Bag Clip Complete Guide v6* (in `docs
 | Pre-flight stage 3: install app, pair, song shows on the clip | To do |
 | Pre-flight stage 4: touch, dim & sleep | To do |
 | Pre-flight stage 5: battery smoke test + battery level | To do |
+| Firmware 3.3.0: the clip as a daily helper | Written 30 Nov 2026: hold meter (menu / ring my phone / SOS), reminders that wake the clip, habits and streak outfits, clock, steps, weather panda, breathing, flashcards, family notes, night light, busy mode, silent hours, "you forgot your bag", clip-to-clip hello, Bamboo stack. All three firmware builds and the APK compile on GitHub; every screen checked with `tools/preview`, **not yet tested on hardware or a phone** |
 | Enclosure + final assembly | Panda case designed 29 Nov 2026 (`case/`: white front with black eye patches and nose glued on, black back with ears, paw sound grille). **Not ordered yet.** A quote on iamRapid came to ₹366 incl. delivery (FDM PETG, front white, back black). Assembly to do |
 
 **Next step:** buy the missing parts (breadboard, jumper wires, diode, resistors, clip, foam tape, 1.3" OLED; see "Parts → Still to buy"). Meanwhile, install the Android app from the latest GitHub build on the Pixel and check it still shows the song after an hour with the phone locked. When the parts arrive, solder the SuperMini's headers and flash `firmware/bag_clip` for pre-flight stages 1–2.
@@ -42,8 +43,12 @@ v2 needed Wi-Fi (usually your phone's hotspot) because the clip asked Spotify's 
 | Song title, artist, next up, progress, play/pause state | App → clip over BLE, on every change, plus a position re-sync every 30 s while playing (the clip counts along in between) |
 | Album art | App shrinks the cover to a 32×32 black-and-white thumbnail (128 bytes) and sends it once per song |
 | Play / pause / next / previous | Tap the clip → BLE notification → app presses the button on whatever is playing |
-| Settings (brightness, dim, sleep, scroll speed, album art) | App (or the phone page) → clip over BLE |
+| Settings (brightness, dim, sleep, scroll speed, album art, silent hours, alerts, step goal, name) | App (or the phone page) → clip over BLE |
 | Phone battery % | App → clip, shown on the info screen |
+| The clock, for the panda's day and the reminders | App → clip with every update |
+| Reminders, habits, flashcards, notes from the family | App → clip over BLE, kept in the clip's flash so they work with the phone away |
+| Steps and the weather | App → clip every couple of minutes / half hour |
+| Ring my phone, SOS, "you forgot your bag" | Clip → app over BLE: the phone plays its alarm even on silent, texts your contact where you are, or buzzes when the two part company |
 | Pairing | Once, with the 6-digit PIN shown on the clip. Everything after that is encrypted |
 | Firmware updates | USB cable (or Wi-Fi mode, below) |
 
@@ -80,8 +85,19 @@ esp32c3/
 ├── firmware/bag_clip/        ← the firmware (one Arduino sketch, several tabs)
 │   ├── bag_clip.ino          ← setup/loop, touch, sleep, sending taps to the phone
 │   ├── config.h              ← pins, timings, defaults, WIFI_MODE switch  (edit for hardware changes)
-│   ├── ble_link.cpp/.h       ← Bluetooth service: song in, taps out, settings, status
+│   ├── ble_link.cpp/.h       ← Bluetooth service: song in, taps out, settings, status, lists
 │   ├── ui.cpp/.h             ← every screen, icons, scrolling
+│   ├── menu.cpp/.h           ← the menu and its pages (Games, My panda, My day, Settings)
+│   ├── reminders.cpp/.h      ← water / medicine / class / stretch / bedtime, and waking up for them
+│   ├── habits.cpp/.h         ← daily ticks and streaks (the panda's outfits come from these)
+│   ├── cards.cpp/.h          ← flashcards sent from the app
+│   ├── notes.cpp/.h          ← notes and hearts from the family
+│   ├── steps.cpp/.h          ← steps from the phone, or from an MPU6050 on the clip
+│   ├── peers.cpp/.h          ← clip-to-clip hello
+│   ├── pet.cpp/.h            ← the panda's clock, moods, feeding and outfits
+│   ├── sound.cpp/.h          ← the piezo buzzer: tunes, alerts and silent hours
+│   ├── dino.cpp/.h           ← Panda run
+│   ├── stack.cpp/.h          ← Bamboo stack (the second game)
 │   ├── panda_anim.h          ← idle-screen animation frames, generated (swap for your own GIF)
 │   ├── battery.cpp/.h        ← battery voltage and %
 │   ├── settings.cpp/.h       ← settings (and Wi-Fi list) stored in flash
@@ -95,16 +111,21 @@ esp32c3/
 │   └── secrets.example.h     ← copy to secrets.h (Wi-Fi mode only)
 ├── phone-app/                ← the Bag Clip Android app (Kotlin, no extra libraries)
 │   └── app/src/main/java/com/bagclip/app/
-│       ├── MainActivity.kt   ← setup steps, status, clip settings
-│       ├── MediaListener.kt  ← reads what's playing, handles taps from the clip
+│       ├── MainActivity.kt   ← setup steps, status, and everything you fill in for the clip
+│       ├── MediaListener.kt  ← reads what's playing, handles taps and events from the clip
 │       ├── ClipLink.kt       ← Bluetooth connection to the clip
+│       ├── ClipData.kt       ← reminders, habits, flashcards, people, SOS contact, town
+│       ├── Alerts.kt         ← find my phone, SOS text, "you forgot your bag"
+│       ├── Weather.kt        ← the weather for your town (Open-Meteo, no account)
+│       ├── Steps.kt          ← today's steps from the phone's own counter
 │       └── ArtDither.kt      ← cover → 32×32 black-and-white thumbnail
 ├── case/                     ← panda case to 3D print: panda_case.scad (OpenSCAD), stl/ (ready to upload), README.md
 ├── phone/index.html          ← optional settings page in the browser (Web Bluetooth)
 └── tools/
     ├── gif_to_frames.py      ← turn any GIF into panda_anim.h (the idle animation)
     ├── png_to_bitmap.py      ← turn a still picture into an OLED bitmap
-    └── draw_panda.py         ← draws the default animated panda (docs/images/panda_idle.gif)
+    ├── draw_panda.py         ← draws the default animated panda (docs/images/panda_idle.gif)
+    └── preview/              ← draw every screen on a PC (no hardware): ./build.sh, see its README
 ```
 
 The two v1 sketches (`spotify_bag_clip_wifi`, `spotify_bag_clip_ble`) and the Wi-Fi-first v2 are in git history.
@@ -125,6 +146,13 @@ The two v1 sketches (`spotify_bag_clip_wifi`, `spotify_bag_clip_ble`) and the Wi
 | Soldering kit | Walkers Beginners 10-in-1 mobile soldering kit | 251 | Check it has solder wire and flux; if there's no flux, buy a small tin of flux paste |
 
 Ordered so far: **₹868**.
+
+### Optional extras
+
+| Part | Price (India, approx.) | What it adds |
+|---|---|---|
+| MPU6050 / GY-521 motion sensor | ₹120–180 | The clip counts its own steps instead of using the phone's (`STEP_SENSOR 1` in `config.h`). Wires to the same two I²C pins as the screen — see "Step counter on the clip" |
+| A second Bag Clip | — | Clip-to-clip hello: two clips that pass each other wave and say hello by name |
 
 ### Still to buy
 
@@ -264,6 +292,19 @@ Your phone: **Google Pixel** (stock Android 13+). No background-killer settings 
    3. **Find my clip**: tap the clip to wake it, tap the button, and type the **6-digit PIN** the clip shows when your phone asks. (Android 8–11: switch **Location** on in quick settings while searching; those versions only find Bluetooth devices with Location on.)
 4. Optional but recommended: **Let it run in the background** → set Bag Clip to *Unrestricted*. Xiaomi/Redmi/POCO, Oppo/Realme, Vivo and some Samsung phones kill background apps aggressively; on Xiaomi also enable *Autostart*.
 5. Play a song in any app. Title, artist, album art and progress appear on the clip within a second or so.
+6. Scroll down the app's screen for everything else the clip can show, each with its own **Save
+   to clip** button: **My day** (reminders), **Habits**, **Flashcards**, **Notes from the
+   family**, **Weather panda** (your town), **Steps**, **SOS** (who to text) and **Clip
+   settings** (silent hours, the forgotten-bag alert, clip-to-clip hello, busy mode, step goal,
+   the clip's name).
+
+**The permissions it asks for, and when.** Bluetooth and notification access are the two it
+needs to work at all (steps 1 and 2). The rest are asked for only when you switch that feature
+on, and the app works without them: *notifications* (so the alerts can show), *physical
+activity* (steps), *send SMS* and *location* (SOS — the location is read only when an SOS goes
+out, and only the last position the phone already knew; without SMS permission the app opens a
+ready-made message for you to send yourself) and *internet* (the weather, and only once you
+have typed a town).
 
 **Before the hardware arrives (one-hour test):** do steps 1–3.2 (skip *Find my clip*), play a song, check the app's screen shows it, lock the phone for an hour, then open the app again: it should still show the right song. That proves the phone half works.
 
@@ -275,12 +316,14 @@ Service `b4c1a000-6f1a-4a8e-9c3e-2f5d7a0e1c00`. All characteristics need the PIN
 
 | Characteristic | Direction | Format |
 |---|---|---|
-| `b4c1a002…` Settings | read / write | `brightness=200;dim=8;sleep=5;scroll=3;art=1;sound=2` (any subset; sound 0 off, 1 low, 2 high) |
-| `b4c1a003…` Control | phone → clip | `toggle`, `play`, `pause`, `next`, `prev`, `refresh` (the clip passes them on to the app); `ring` / `ringstop` (Ring my clip, handled on the clip) |
+| `b4c1a002…` Settings | read / write | `brightness=200;dim=8;sleep=5;scroll=3;art=1;sound=2;quiet=1;qfrom=22;qto=7;leave=1;peers=0;sos=1;busy=0;goal=6000;name=BagClip` (any subset; sound 0 off, 1 low, 2 high; `quiet`/`qfrom`/`qto` silent hours; `leave` the forgotten-bag alert; `peers` clip-to-clip hello; `sos` the 5-second hold; `busy` do-not-disturb; `goal` steps a day; `name` up to 12 letters, digits, spaces, `-` or `_`, in use after the clip restarts) |
+| `b4c1a003…` Control | phone → clip | `toggle`, `play`, `pause`, `next`, `prev`, `refresh` (the clip passes them on to the app); `ring` / `ringstop` (Ring my clip, handled on the clip); `nightlight`; `sosok` / `sosfail` (the app's answer to an SOS) |
 | `b4c1a004…` Status | read / notify | `fw=`, `mode=`, `bat=`, `mv=`, `usb=`, `app=`, `playing=`, `title=` … lines |
-| `b4c1a005…` Now playing | phone → clip | newline-separated `key=value`, any subset: `title`, `artist`, `next`, `dur` (ms, 0 = unknown length), `pos` (ms), `play` (1/0), `app`, `pbat` (%), `time` (the phone's local time in seconds since 1970, shifted into its time zone: the clip's clock), or `clear=1` for nothing playing. Up to 512 bytes |
+| `b4c1a005…` Now playing | phone → clip | newline-separated `key=value`, any subset: `title`, `artist`, `next`, `dur` (ms, 0 = unknown length), `pos` (ms), `play` (1/0), `app`, `pbat` (%), `time` (the phone's local time in seconds since 1970, shifted into its time zone: the clip's clock), `steps` (today's count), or `clear=1` for nothing playing. Up to 512 bytes |
 | `b4c1a006…` Album art | phone → clip | exactly 128 bytes: 32×32, 1 bit per pixel, rows top to bottom, MSB = leftmost, 1 = lit. An empty write (0 bytes) clears the art; longer writes are rejected |
 | `b4c1a007…` Buttons | clip → phone (notify) | `toggle`, `next`, `prev`, `refresh` when the pad is tapped. Subscribing marks the app as linked |
+| `b4c1a008…` Lists | phone → clip (read back) | First line `kind=…`, then its lines. `reminders`: `slot=on,kind,hour,minute,untilHour,everyMin,days,habit,label` (kind 0–5 = water, medicine, class, stretch, bedtime, other; days is a bit per weekday, bit 0 = Sunday, 127 = every day; habit = which habit a "done" ticks, −1 = none). `habits`: `slot=label` (an empty label clears it). `cards`: `question|answer` lines, `cards+` adds more. `note`: `from=`, `text=`, `heart=1`. `weather`: `cond=` (sun, cloud, rain, storm, snow, fog), `temp=`, `max=`, `tip=`. `steps`: `n=`. `get` + `what=reminders\|habits\|cards\|notes\|settings` puts that list in the characteristic to read back. Up to 512 bytes a write |
+| `b4c1a009…` Events | clip → phone (notify) | `findphone` / `findphonestop` (ring the phone, even on silent), `sos` (text my contact where I am), `sleeping` (going to sleep on purpose, so the app doesn't call it a forgotten bag) |
 | `b4c1a001…` Wi-Fi | read / write | Wi-Fi mode only: `add` ⏎ `SSID` ⏎ `password`, or `del` ⏎ `SSID` |
 
 ### Browser settings page (optional)
@@ -302,9 +345,81 @@ To read Spotify directly (no app connected), fill in `secrets.h`: create an app 
 | Sleep after | 5 min | 0–240 (0 = never) | Deep sleep when nothing is playing, even while the phone is connected. Tap to wake; the app reconnects by itself |
 | Scroll speed | 3 | 1–5 | Long titles scroll at 12 / 20 / 30 / 42 / 60 pixels per second |
 | Album art | on | on/off | 32×32 black-and-white thumbnail |
-| Sound | High | Off / Low / High | Piezo buzzer volume (`SOUND_DUTY_LOW`/`_HIGH` in `config.h`). Also menu → Sound |
+| Sound | High | Off / Low / High | Piezo buzzer volume (`SOUND_DUTY_LOW`/`_HIGH` in `config.h`). Also menu → Settings → Sound |
+| Silent hours | on, 22–7 | on/off + two hours | Between those hours alerts flash the screen instead of beeping (an SOS still beeps). Needs the phone's clock |
+| Forgot bag | on | on/off | The clip beeps and shows "You forgot your bag!" when the phone walks off while the clip is awake |
+| Clip hello | off | on/off | Say hello to a friend's clip nearby. The clip keeps advertising while this is on, so it costs a little battery |
+| SOS | on | on/off | Whether holding the pad for 5 s starts an SOS |
+| Busy mode | off | on/off | Headphones on: no reminders, no hellos |
+| Step goal | 6000 | 0–60000 (0 = none) | The panda dances when you reach it |
+| Clip name | BagClip | up to 12 characters | What your phone and other clips see. It changes when the clip next restarts |
 
 Defaults live in `config.h`; changes from the app, the phone page or the web page are saved in flash.
+Reminders, habits, flashcards and notes are kept in flash too, and are edited in the app.
+
+### Your day on the clip (reminders, habits, flashcards, notes)
+
+All of these are typed in the **Bag Clip app** and kept in the clip's flash, so they work with
+the phone in your bag or switched off.
+
+- **Reminders** (8 slots). Each is a time, optionally "then every N minutes until hour H", the
+  days it runs on, and the habit it ticks off when you tap "done". The clip sets a wake-up
+  timer for the next one before it sleeps (`reminderNextDelaySec()`), wakes, shows it, and
+  goes back to sleep if you don't touch it — so a water or medicine reminder arrives even
+  though the clip spends the day asleep. It starts with Water (every 2 h, 9:00–21:00),
+  Stretch (hourly, 10:00–19:00), Bedtime (22:00), and Medicine and Class switched off.
+  Reminders in the app are matched to a picture by their name (anything with "water" gets the
+  drop, "med"/"pill" the tablet, "class"/"study"/"read" the book, "stretch"/"walk" the figure,
+  "bed"/"sleep" the moon), and to a habit with the same name.
+- **Habits** (6 slots). A tick a day each, with a streak. The longest streak — habits or
+  feeding the panda — decides the panda's outfit.
+- **Flashcards** (20). One line per card in the app, `question | answer`, about 40 letters a
+  side. They go to the clip in pieces because one Bluetooth write holds about 500 characters.
+- **Notes** (last 5). Whoever has the phone picks their name in the app, types a line and
+  sends it; the clip shows it straight away with hearts and keeps it to read again.
+
+### Steps, and the weather
+
+Steps normally come from the phone's own step counter (the app needs Android's "physical
+activity" permission) and are sent to the clip every couple of minutes. The panda dances the
+first time you reach the day's goal.
+
+The weather comes from [Open-Meteo](https://open-meteo.com) — free, no account. Type your town
+in the app; it looks the town up once, then fetches the weather every half hour and sends the
+clip a word (`sun`, `cloud`, `rain`, `storm`, `snow`, `fog`), the temperature, today's high and
+a one-line tip. **Nothing is sent anywhere until you fill in a town**, and all that leaves the
+phone is the town name you typed.
+
+### Step counter on the clip (optional, about ₹150)
+
+The clip can count its own steps instead of using the phone's, which also means the step screen
+works with the phone away. Fit an **MPU6050** breakout (GY-521, ₹120–180):
+
+| MPU6050 | ESP32-C3 |
+|---|---|
+| VCC | 3.3 V |
+| GND | GND |
+| SDA | GPIO 8 (the same wire as the OLED) |
+| SCL | GPIO 9 (the same wire as the OLED) |
+
+It shares the I²C bus with the screen, so it needs no extra pins. Then set `STEP_SENSOR 1` in
+`config.h` and flash again. The clip counts a step when the shake rises past `STEP_THRESHOLD`
+(1.18 g) having been below it, at most four a second — close enough for a clip hanging off a
+bag. With no sensor fitted (or `STEP_SENSOR 0`) the phone's count is used.
+
+### Checking the screens without the hardware
+
+`tools/preview/` builds the clip's real drawing code (`ui.cpp` plus Adafruit-GFX) for a PC and
+draws every screen into a PNG, so a layout can be checked before flashing anything:
+
+```bash
+cd tools/preview && ./build.sh && ./preview | python3 to_png.py out/
+```
+
+`out/contact-sheet.png` puts them all on one page (a copy is in
+`docs/images/screens_preview.png`). Everything the screens ask about (battery,
+clock, reminders, habits…) is faked in `preview.cpp` — change the numbers there to see other
+cases. It needs Adafruit-GFX installed (or `GFX_DIR=...`) and Python with Pillow.
 
 ### The idle panda animation
 
@@ -381,7 +496,8 @@ Then look at `docs/images/greeting_1_preview.png`, `greeting_2_preview.png` and 
 | Greeting | At switch-on: panda in its cap with "Hpy bday Kusuma.", tap, the panda's paw takes the cap off, then "From your lovely panda", tap, then the normal screens. Survives sleep; starts over only after switching off and on. See "Editing the greeting" |
 | Set me up! | Never paired: open the app and tap Find my clip |
 | Bluetooth PIN | While your phone pairs |
-| Menu | Hold the pad 1.5 s. Tap moves to the next item, hold chooses it; inside an item, hold goes back. Closes by itself after 30 s untouched |
+| Hold meter | Hold the pad on a normal screen and a meter appears saying what letting go will do: **1.5 s the menu**, **3 s ring my phone**, **5 s SOS**. Times in `config.h` (`HOLD_MENU_MS`, `HOLD_PHONE_MS`, `HOLD_SOS_MS`) |
+| Menu | Let go of the hold meter at "Menu". Tap moves to the next item, hold chooses it; inside an item, hold goes back. Closes by itself after 30 s untouched. Pages: Music player, **Games** (Panda run, Bamboo stack), **My panda** (Feed panda, Outfits, Motivation, Busy mode, Show greeting), **My day** (Reminders, Habits, Clock, Steps, Weather, Breathe, Flashcards, Notes, Night light, Find my phone), **Settings** (Brightness, Sound, Silent hours, Forgot bag, Clip hello, Step goal), Info, Power off, Exit |
 | Music player | Menu: the song and artist, the panda with headphones (nods along, eyes closed, while a song plays), a record that spins while playing, big previous / play-pause / next buttons and a progress line; 1 tap play/pause, 2 taps next, 3 taps previous (the music plays on the phone). Panda: `tools/make_music_panda.py` writes `music_img.h`; layout numbers at the top of `uiMusic()` in `ui.cpp` |
 | Panda run | Menu: tap to make the panda jump over the bamboo (one stalk or a pair); it speeds up as you go. Jump into the floating bamboo leaves for +10 (the panda munches them). Day (sun, clouds) and night (moon, twinkling stars) swap every 300 points. Game over: the panda sits down and eats a bamboo stalk; with a new high score it dances instead and the box says NEW BEST!. The high score is kept until the clip is switched off. Pictures: `RUNNER_ROWS`, `SIT_BODY`, `DANCE_BODY`, `drawBamboo()`, `drawLeaf()`, `drawSky()` in `ui.cpp`; speeds and leaf spacing in `dino.cpp`; points per leaf and day/night length in `dino.h` |
 | Feed panda | Menu: the panda munches bamboo, then says thanks and shows how many days in a row it has been fed; fed already today: "I'm full!". Not fed by `HUNGRY_FROM_HOUR` (9:00): the idle panda looks sad with a tear and says "I'm hungry". Kept in flash (`pet.cpp`) |
@@ -392,6 +508,24 @@ Then look at `docs/images/greeting_1_preview.png`, `greeting_2_preview.png` and 
 | Brightness | Menu: tap through Low / Medium / High, hold to save |
 | Sound | Menu: tap through Off / Low / High (each plays a sample), hold to save. Piezo buzzer on GPIO 10 (`sound.cpp`, the tunes are at the top). Sounds: a click per tap (one for play/pause, two rising for next, two falling for previous; `SOUND_TAP_CLICKS 0` turns them off), menu open/choose/back blips, Happy Birthday with the greeting, a pop when the cap comes off, Panda run (jump, leaf, a ding every 100 points, game over, NEW BEST fanfare), nom nom when fed or "uh-uh" when full, a giggle when petted, a sad chirp when hungry (at most hourly), a warning at 15 % battery and before "Battery low" sleep, a goodbye at Power off |
 | Ring my clip | App → "Ring my clip": the clip shows "Here I am!" and plays a loud ring for 20 s (even with Sound off) until the pad is tapped. Only while the clip is awake and connected: asleep, Bluetooth is off |
+| Reminder | Water, medicine, class, stretch or bedtime, with its own little picture. The clip **wakes itself from sleep** in time for one. A tap says "done" (and ticks off the habit it is tied to), otherwise it goes after 30 s. Edit them in the app; `reminders.cpp` |
+| Reminders | Menu → My day: today's list with the times, a tick on the ones already done. Tap moves, two taps tick one off |
+| Habits | Menu → My day: your daily ticks with the streak of each. Tap moves, two taps tick. The streaks earn the panda's outfits; `habits.cpp` |
+| Outfits | Menu → My panda: what the panda is wearing and what comes next. Bow tie at 3 days in a row, cap at 7, scarf at 14, crown at 30 (the best of the feeding streak and the habit streaks). Drawn in code over the panda: `drawOutfit()` in `ui.cpp` |
+| Clock | Menu → My day: the time big, the seconds creeping along, the day and date. Needs the phone's clock |
+| Steps | Menu → My day: today's steps and the goal, with a bar. The panda dances the moment you reach the goal (and on the Steps screen after). The count comes from the phone, or from a motion sensor on the clip (`STEP_SENSOR`) |
+| Weather panda | Menu → My day, and on the idle screen: sunglasses when it's sunny, an umbrella when it's wet, the temperature and a one-line tip. The app sends it; type your town in the app |
+| Breathe | Menu → My day: the panda's belly grows and shrinks — in for 4 s, hold 2 s, out for 6 s (`BREATHE_*_MS` in `config.h`) — and counts the rounds |
+| Flashcards | Menu → My day: a tap shows the answer, another picks a new card. Up to 20 cards, typed in the app |
+| Notes | A note from the family pops up with hearts floating, and the last five stay in menu → My day → Notes. Sent from the app by whoever is holding the phone |
+| Clip-to-clip hello | Two clips that pass each other wave and say hello by name (menu → Settings → Clip hello; off by default because the clip has to keep advertising) |
+| Night light | Three taps on the idle panda, or menu → My day: the whole screen goes white for two minutes, tap to stop (a white OLED draws about 30 mA) |
+| Find my phone | Hold the pad for 3 s, or menu → My day: the phone plays its alarm tone and buzzes, even on silent, until you tap the clip |
+| SOS | Hold the pad for 5 s: a five-second countdown you can stop with a tap, then the phone texts your contact where you are. Switch it off in menu → Settings, or leave the contact empty in the app |
+| You forgot your bag! | The phone walks away while the clip is awake: the clip beeps and shows it, and the phone buzzes too. The clip says nothing when it goes to sleep on purpose |
+| Busy mode | Menu → My panda: the panda puts headphones on, and reminders and hellos stay quiet |
+| Bamboo stack | Menu → Games: a piece of bamboo slides across the top, tap to drop it on the pile. Only the part that lands stays, so it gets narrower; the high score lasts until the clip is switched off (`stack.cpp`) |
+| Silent hours | Between the two hours you set, alerts flash the screen three times instead of beeping (an SOS still beeps) |
 | Info | Menu: version, phone link, which app is playing, phone battery, clip battery voltage |
 | Power off | Menu: deep sleep straight away (tap to turn on). The slide switch cuts the power completely |
 | Messages | Short pop-ups: "Next", "Previous", "Phone not connected", "Open the Bag Clip app" |

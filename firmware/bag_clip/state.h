@@ -51,6 +51,15 @@ struct AppState {
   bool    artValid = false;
   uint8_t art[ART_SIZE * ART_SIZE / 8];
 
+  // Steps and weather (sent by the app; with STEP_SENSOR the clip counts steps itself)
+  uint32_t steps = 0;                     // today's steps
+  bool     stepsValid = false;
+  char     wxCond[10] = "";               // sun, cloud, rain, storm, snow, fog, wind
+  int      wxTemp = -100;                 // degrees C, -100 = unknown
+  int      wxMax = -100;                  // today's high
+  char     wxTip[22] = "";                // the app's one-liner, e.g. "Take an umbrella"
+  uint32_t wxAt = 0;                      // clock seconds when the weather arrived
+
   // Short message over the current screen, e.g. "Phone not connected"
   char toast[22] = "";
   unsigned long toastUntil = 0;
@@ -73,7 +82,10 @@ void toDisplayable(const char *in, char *out, size_t outLen);
 // Play controls from the touch pad, the phone page or the web page. The main loop
 // sends them to the phone app over Bluetooth (or to Spotify in Wi-Fi mode).
 enum Command : uint8_t { CMD_TOGGLE, CMD_PLAY, CMD_PAUSE, CMD_NEXT, CMD_PREV, CMD_REFRESH, CMD_WIFI_CHANGED,
-                         CMD_RING, CMD_RING_STOP };   // "Ring my clip" from the app (handled on the clip)
+                         CMD_RING, CMD_RING_STOP,     // "Ring my clip" from the app (handled on the clip)
+                         CMD_NIGHT_LIGHT,             // the app asks for the night light
+                         CMD_SOS_SENT, CMD_SOS_FAILED // the app answering an SOS
+                       };
 void sendCommand(Command c);
 bool receiveCommand(Command &c, uint32_t waitMs);
 // Wi-Fi mode: jobs for the network task (Spotify controls, "Wi-Fi list changed").

@@ -2,7 +2,7 @@
 #pragma once
 #include <Arduino.h>
 
-#define FW_VERSION   "3.2.0"
+#define FW_VERSION   "3.3.0"
 
 // Birthday greeting at switch-on (pictures, text and animation: tools/make_oled_panda.py).
 // 1 = show it, 0 = skip it and start straight on the normal screens.
@@ -117,6 +117,59 @@
 
 #define MAX_WIFI_NETWORKS 5
 
+// ---------- Touch pad gestures ----------
+// On the normal screens a hold shows a meter and does what it says when you let go:
+//   1.5 s -> the menu     3 s -> ring my phone     5 s -> SOS (a 5 s countdown you can cancel)
+// Inside the menu a hold still chooses / goes back at LONG_PRESS_MS, as before.
+#define HOLD_MENU_MS      1500UL
+#define HOLD_PHONE_MS     3000UL
+#define HOLD_SOS_MS       5000UL
+#define SOS_COUNTDOWN_S      5     // tap during this to call it off
+#define FIND_PHONE_MS    30000UL   // how long the clip shows "Ringing your phone"
+// Triple-tap on the idle panda: the night light (a white screen to find things in the dark).
+// A white OLED draws about 30 mA, so it switches itself off after this long.
+#define NIGHT_LIGHT_MS  120000UL
+
+// ---------- Reminders (water, medicine, stretch, bedtime; edit them in the app) ----------
+#define REMINDER_SLOTS       8
+#define REMINDER_SHOW_MS 30000UL   // on screen this long, then it counts as missed
+#define REMINDER_WAKE_MAX_S (6UL * 3600UL)   // the clip wakes from sleep for a reminder up to this far ahead
+#define HABIT_SLOTS          6     // things to tick off daily (read, water, ...)
+#define CARD_SLOTS          20     // flashcards sent from the app
+#define NOTE_SLOTS           5     // notes from family, newest first
+#define NOTE_SHOW_MS     20000UL   // a new note stays on the screen this long
+
+// ---------- "You forgot your bag!" ----------
+// The clip beeps (or flashes, in silent hours) when the phone walks away, and the app
+// beeps on the phone. Only while the clip is awake: asleep its Bluetooth is off, so set
+// "Sleep after" to 0 (never) in the app if you want the alert all the time.
+#define LEAVE_ALERT_MS   15000UL   // how long the clip calls for you
+#define LEAVE_GRACE_MS    3000UL   // a blip in the link this short doesn't count
+
+// ---------- Steps ----------
+#define DEFAULT_STEP_GOAL 6000     // the panda dances when you reach it
+// 1 = an MPU6050 motion sensor is wired to the same I2C pins (see PROJECT.md "Step
+// counter on the clip"); 0 = the step count comes from the phone.
+#ifndef STEP_SENSOR
+#define STEP_SENSOR 0
+#endif
+#define MPU_ADDR          0x68
+#define STEP_MIN_MS        250     // at most 4 steps a second
+#define STEP_THRESHOLD    1.18f    // g, above this on the way up counts as a step
+
+// ---------- Clip-to-clip hello ----------
+// Two clips that pass each other say hello. The clip keeps advertising while this is on
+// (a little more battery) and looks around for PEER_SCAN_S every PEER_SCAN_EVERY_S.
+#define PEER_SCAN_EVERY_S  120
+#define PEER_SCAN_S          3
+#define PEER_QUIET_MIN      15     // don't say hello to the same clip again for this long
+#define PEER_SHOW_MS    8000UL
+
+// ---------- Breathing exercise (menu -> Breathe) ----------
+#define BREATHE_IN_MS    4000UL
+#define BREATHE_HOLD_MS  2000UL
+#define BREATHE_OUT_MS   6000UL
+
 // ---------- Defaults for the settings page (stored in flash once changed) ----------
 #define DEFAULT_BRIGHTNESS  200    // OLED contrast 1-255
 #define DEFAULT_DIM_SEC       8    // dim the idle panda after this many seconds (0 = never)
@@ -125,6 +178,13 @@
 #define DEFAULT_SHOW_ART   true    // black-and-white album art thumbnail
 #define DEFAULT_SOUND         2    // 0 off, 1 low, 2 high
 #define DIM_BRIGHTNESS        1    // contrast used when dimmed
+#define DEFAULT_QUIET      true    // silent hours: alerts flash the screen instead of beeping
+#define DEFAULT_QUIET_FROM   22    // from this hour (24 h)
+#define DEFAULT_QUIET_TO      7    // until this hour
+#define DEFAULT_LEAVE_ALERT true   // "You forgot your bag!" when the phone walks off
+#define DEFAULT_PEER_HELLO false   // clip-to-clip hello (keeps the radio advertising)
+#define DEFAULT_SOS        true    // hold 5 s for SOS
+#define DEFAULT_CLIP_NAME  DEVICE_NAME   // the name other clips (and your phone) see
 // Saving power while idle (bag_clip.ino):
 #define SCREEN_OFF_SEC       60    // seconds after dimming that the screen switches off (0 = stay dim).
                                    // Still connected: a tap turns it back on at once (that tap does

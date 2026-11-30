@@ -1,4 +1,4 @@
-# Handoff: where we left off (27 Nov 2026, evening)
+# Handoff: where we left off (30 Nov 2026)
 
 Paste this into a new chat (or say "read HANDOFF.md and PROJECT.md in aaronsunny007/esp32c3") to continue.
 **Scope: the clip and its 0.96" 128x64 one-colour OLED only.** No web pages unless the user asks for one.
@@ -7,7 +7,40 @@ Paste this into a new chat (or say "read HANDOFF.md and PROJECT.md in aaronsunny
 ## Project
 ESP32-C3 "Now Playing" bag clip: 0.96" OLED shows the song playing on the phone; tap pad = play/pause/skip. **v3 = Bluetooth only** + a small Android app (`phone-app/`). Wi-Fi is an optional build flag (off). Source of truth: `PROJECT.md`. Repo: `aaronsunny007/esp32c3`, default branch `claude/project-thread-q67a4a`. PRs #1-#4 merged (#4 = birthday greeting).
 
-## Latest work (27 Nov)
+## Latest work (30 Nov): firmware 3.3.0, the clip as a daily helper
+Branch `claude/panda-clip-features-6lj97u`. All three firmware builds (ble, ble-sh1106, wifi)
+and the APK compile; every screen was checked with the new `tools/preview` (see
+`docs/images/screens_preview.png`). Nothing tested on hardware yet.
+
+- **Hold meter** replaces "hold = menu": hold the pad and the screen says what letting go will
+  do — 1.5 s menu, 3 s ring my phone, 5 s SOS (5 s countdown, tap to stop). Inside the menu a
+  hold still chooses / goes back as before. **Three taps on the idle panda = night light.**
+- **Menu is now pages**: Music player, Games (Panda run, **Bamboo stack** — new game), My panda
+  (Feed, **Outfits**, Motivation, **Busy mode**, Show greeting), My day (**Reminders, Habits,
+  Clock, Steps, Weather, Breathe, Flashcards, Notes, Night light, Find my phone**), Settings
+  (Brightness, Sound, **Silent hours, Forgot bag, Clip hello, Step goal**), Info, Power off, Exit.
+- **Reminders** (`reminders.cpp`, 8 slots, NVS): water / medicine / class / stretch / bedtime.
+  The clip sets a deep-sleep timer for the next one, wakes, shows it and goes back to sleep; a
+  tap says "done" and ticks the matching habit. **Habits** (`habits.cpp`, 6 slots) keep streaks;
+  the longest streak (habits or feeding) dresses the panda: bow tie 3 days, cap 7, scarf 14,
+  crown 30 (`drawOutfit()` in `ui.cpp`, drawn in code, no new bitmaps).
+- **Phone side** (`Alerts.kt`, `Weather.kt`, `Steps.kt`, `ClipData.kt`): ring my phone on the
+  alarm stream (works on silent), SOS text with the last known position, "you forgot your bag"
+  notification when the link drops without the clip saying `sleeping`, the weather from
+  Open-Meteo for a town you type, and today's steps from the phone's counter. New app sections
+  for reminders, habits, flashcards, people/notes, town, step goal, SOS contact, silent hours.
+- **New BLE characteristics** (added at the end, Wi-Fi one still last): `b4c1a008` lists
+  (`kind=reminders|habits|cards|cards+|note|weather|steps|get`) and `b4c1a009` events
+  (`findphone`, `findphonestop`, `sos`, `sleeping`). Settings grew: `quiet,qfrom,qto,leave,
+  peers,sos,busy,goal,name`.
+- **Clip-to-clip hello** (`peers.cpp`): scans for other clips and waves. **Off by default**
+  (menu → Settings → Clip hello), because the clip must keep advertising for it.
+- **Optional MPU6050** on the same I²C pins counts steps on the clip itself (`STEP_SENSOR 1`,
+  about ₹150).
+- `tools/preview/`: builds `ui.cpp` + Adafruit-GFX for a PC and writes a PNG of every screen
+  (`./build.sh && ./preview | python3 to_png.py out/`). Use it before flashing.
+
+## Earlier work (27 Nov)
 - **Birthday greeting at switch-on** (merged, PR #4): panda in its cap + "Hpy bday Kusuma." -> tap -> the paw takes the cap off -> "From your lovely panda" -> tap -> normal clip. Edit text/animation in `tools/make_oled_panda.py`; `GREETING_ENABLED` in `config.h`.
 - **Branch `claude/clip-menu` (NOT merged yet, builds green):**
   - Idle panda redrawn as the birthday panda (`tools/draw_panda.py` -> `gif_to_frames.py --rest 27`).

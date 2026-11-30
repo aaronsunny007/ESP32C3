@@ -1,5 +1,6 @@
 #include "pet.h"
 #include "config.h"
+#include "habits.h"
 #include <Preferences.h>
 #include <sys/time.h>
 #include <time.h>
@@ -73,3 +74,20 @@ uint16_t petStreak() {
 
 void petPat() { patAt = millis() | 1; }
 unsigned long petPatAt() { return patAt; }
+
+// ---------- outfits ----------
+// The longest streak you have going: feeding the panda, or any of the habits.
+static const uint16_t OUTFIT_DAYS[OUTFIT_COUNT] = {0, 3, 7, 14, 30};
+static const char *const OUTFIT_NAMES[OUTFIT_COUNT] = {"nothing yet", "bow tie", "cap", "scarf", "crown"};
+
+uint16_t outfitStreak() { return max(petStreak(), habitBestStreak()); }
+
+Outfit outfitNow() {
+  uint16_t days = outfitStreak();
+  Outfit o = OUTFIT_NONE;
+  for (uint8_t i = 1; i < OUTFIT_COUNT; i++) if (days >= OUTFIT_DAYS[i]) o = (Outfit)i;
+  return o;
+}
+
+uint16_t outfitDaysFor(Outfit o) { return o < OUTFIT_COUNT ? OUTFIT_DAYS[o] : 0; }
+const char *outfitName(Outfit o) { return o < OUTFIT_COUNT ? OUTFIT_NAMES[o] : ""; }
