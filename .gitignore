@@ -19,3 +19,6 @@ phone-app/local.properties
 # ...except the app's shared signing key, so every build can update the installed app
 !phone-app/app/bagclip-debug.keystore
 __pycache__/
+
+# Claude Code personal settings
+.claude/settings.local.json
