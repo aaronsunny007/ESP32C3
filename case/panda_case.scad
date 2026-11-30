@@ -57,6 +57,16 @@ ear_x  = out_w / 2 - 6.5;
 ear_y  = out_h - 1.5;
 ear_z0 = 4;                  // ears start this far behind the front face
 
+usb_z0 = 9.3;                // USB-C openings run from here to the back
+usb_w  = 13;                 // wide enough for the plug's plastic body, not just the socket
+chg_x  = -(in_w / 2 - 0.6 - chg[0] / 2);  // charger on the right (seen from the front), below the switch
+esp_x  =  (in_w / 2 - 0.6 - esp[0] / 2);  // ESP32 on the left
+board_y0 = 1.0;              // boards' USB edge, from the inside bottom (the socket sticks out a little)
+ttp_cy = 7.5;                // touch pad centre, from the inside bottom
+lip_from = max(board_y0 + chg[1], board_y0 + esp[1]) + 1;  // side lips only above the boards
+strap_y1 = in_h - fit - 1.2 - 0.4;
+strap_y0 = strap_y1 - 12;
+
 // ---------------- the hanging hook ----------------
 // A closed ring above the head, between the ears, so the clip can hang from a bag strap,
 // a zip pull or a key ring. It lies in the same plane as the back plate, so it prints
@@ -75,16 +85,6 @@ hook_y0   = wall + strap_y1 + 0.4;   // the root sits just ABOVE the strap slots
                                      // box, which is the thickest part of the back plate
 hook_z0   = rim_z - 3.0;     // 4.6 mm thick: the ring is deeper than the plate it grows from
 hook_x    = HOOK_OPEN ? -(hook_in + hook_t / 2) : 0;
-
-usb_z0 = 9.3;                // USB-C openings run from here to the back
-usb_w  = 13;                 // wide enough for the plug's plastic body, not just the socket
-chg_x  = -(in_w / 2 - 0.6 - chg[0] / 2);  // charger on the right (seen from the front), below the switch
-esp_x  =  (in_w / 2 - 0.6 - esp[0] / 2);  // ESP32 on the left
-board_y0 = 1.0;              // boards' USB edge, from the inside bottom (the socket sticks out a little)
-ttp_cy = 7.5;                // touch pad centre, from the inside bottom
-lip_from = max(board_y0 + chg[1], board_y0 + esp[1]) + 1;  // side lips only above the boards
-strap_y1 = in_h - fit - 1.2 - 0.4;
-strap_y0 = strap_y1 - 12;
 
 // ---- sanity checks: everything fits inside the rounded corners ----
 function inside(p, w, h, rt, rb) =
