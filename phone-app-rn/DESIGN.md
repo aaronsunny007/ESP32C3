@@ -313,7 +313,7 @@ Natural cloth grounds printed in iron-black, indigo, madder, turmeric and bamboo
 - **The Clip** (case-front, case-front-edge, case-back, case-rim, oled-glass, oled-pixel): the physical panda case and its screen, drawn as they are. White front plate, black back with ears, a near-black glass and a cool white pixel. In dark the rim lifts to the outline grey so the black ears still read on indigo.
 
 ### Named Rules
-**The Ink Means Something Rule.** Green, madder and turmeric are state inks, not decoration. Green appears only when the clip is connected; madder only for ringing or for something that cannot be undone; turmeric only for charging or attention.
+**The Ink Means Something Rule.** Green, madder and turmeric are state inks, not decoration. Green appears only when the clip is connected; madder only for ringing or for something that cannot be undone; turmeric only for charging or attention. The one exception is the panda stamp's offset block, which is a second printing ink, not a state.
 
 **The No Pure Black Rule.** Text and stamp ink are iron-black (on-surface). Pure black exists only inside the drawn clip (case-back, oled-glass), because the clip is black.
 
@@ -437,7 +437,7 @@ Setup progress as a running stitch: dashed 2.5 dp lines (6 on, 5 off) between kn
 
 ### Don't:
 - **Don't** use pure black (#000) for text or ink; use iron-black (#1E1B22).
-- **Don't** use bamboo green for anything but "connected", or madder for anything but ringing and destructive actions.
+- **Don't** use bamboo green for anything but "connected", or madder for anything but ringing, destructive actions and the panda stamp's offset block.
 - **Don't** theme, recolour or restyle the OLED preview's content; it mirrors the clip pixel for pixel.
 - **Don't** set controls or body text in Baloo 2; it is for titles only.
 - **Don't** add shadows to cards, notes or chips; step up a tonal surface instead.
