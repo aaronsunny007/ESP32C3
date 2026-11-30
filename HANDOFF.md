@@ -63,7 +63,15 @@ App update stall after disconnect; PIN-only BLE pairing (unpaired links dropped 
 
 **Status 29 Nov 2026:** stage 1 passed (Blink). User has the **1.3" SH1106** screen (pin order VCC, GND, SCK, SDA), so build with `OLED_TYPE OLED_SH1106` and order the **1.3" case**. The buzzer they bought is **active** (needs a passive one for tunes; or add an active-buzzer mode). No soldering iron yet: ESP32 header pins and OLED wires still to solder. Windows laptop: COM3–6 are Bluetooth, the ESP32 shows as COM7; Arduino IDE tends to auto-pick "ESP32 Family Device"/S3, so reselect ESP32C3 Dev Module.
 
-**Still to buy (older list):** 400-point breadboard; jumper wire set with M-M, M-F, F-F; 1N5819 diodes; 2 × 100 kΩ resistors; metal badge clip; double-sided foam tape; Kapton/electrical tape (if kit has none); flux (if kit has none); optional 100 nF cap and multimeter; **passive piezo buzzer** (12 mm disc) + 100 Ω resistor for sound (GPIO 10); **1.3" SH1106 I2C 4-pin OLED** (bigger screen, same 128x64: firmware ready: `OLED_TYPE OLED_SH1106` in config.h, CI builds `bag_clip-firmware-ble-sh1106`; case a few mm bigger).
+**Still to buy (30 Nov, after the second shop run; full table in PROJECT.md "Still to buy"):**
+400-point breadboard; **male-to-female** jumper wires (M-M and F-F are in hand); a **passive**
+piezo buzzer or 12 mm disc + a 100 Ω resistor (the one bought on 29 Nov is active, one tone
+only); metal badge clip; double-sided foam tape; Kapton/electrical tape and flux if the
+soldering kit has none; optional 100 nF cap; optional **MPU6050** (₹120–180) if the clip is to
+count its own steps; and the **case print, 1.3" files** (iamRapid quote ₹366). About ₹200–350
+for the bench-test essentials. **Check the soldering iron** — it was in the ₹868 order but the
+29 Nov notes say there is still none in the house. Already bought: 1.3" SH1106 OLED, 1N5819
+diodes, five 100 kΩ-looking resistors (**measure them**), M-M and F-F jumpers, multimeter.
 
 ## Guides
 - Panda case (`case/README.md`): two parts, white front + black back with ears, click together. The back STL also holds 3 small black face pieces (two droopy eye patches round the screen, pinned + glued; a nose in a pocket) so it looks like a panda; the user chose this simple look over the arms/tail/bamboo version. STLs for 0.96" and 1.3" in `case/stl/`; source `case/panda_case.scad` (OpenSCAD, fit checks built in). User has no 3D printer → online print service. Measure screen glass offset, battery, TP4056 before ordering. **Not ordered yet** (the user made an iamRapid quote, ₹366 incl. delivery for PETG white front / black back, but didn't order). Main parts arrived 29 Nov 2026. Pick 0.96" or 1.3" files to match the screen; the 1.3" screen is only needed for the 1.3" case.

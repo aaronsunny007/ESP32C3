@@ -156,22 +156,36 @@ Ordered so far: **₹868**.
 
 ### Still to buy
 
-| Part | Search for | Qty | Why | ₹ |
-|---|---|---|---|---|
-| **Schottky diode 1N5819** (or SS14 / SS34 if you're happy with SMD) | "1N5819 Schottky diode" | pack of 5–10 | Stops USB on the ESP32 back-feeding the battery (Step B). 1 A, through-hole; the stripe marks the cathode | 5–10 |
-| **2 × 100 kΩ resistors** | "100K ohm 1/4W resistor" (1% metal film if possible) | 2 (a pack) | Battery level reading (Step B2) | 5–10 |
-| Breadboard | "400 point half size breadboard" | 1 | The ESP32 has one `3.3` and one `G` pin but the OLED and touch sensor both need them: the breadboard's + / − strips let them share (Step A) | 50–80 |
-| Jumper wires | "jumper wires 3 types male male female 40 pin" (one set each of M-M, M-F, F-F) | 1 set | M-M from ESP32 to the + / − strips, M-F from the breadboard to the OLED and sensor pins. Female-to-female alone can't do the bench test | 80–150 |
-| Badge clip | "metal alligator badge clip" | 1 | Attaches the clip to the bag | 10–30 |
-| Double-sided foam tape | "double sided foam tape" | 1 | Holds the sandwich stack together (Step C) | 20–50 |
-| Kapton or electrical tape | "kapton tape" / "electrical insulation tape" | 1 | Wraps the LiPo (skip if the soldering kit has tape) | 20–60 |
-| Flux paste | "soldering flux paste" | 1 | Only if the soldering kit has none | 30–60 |
-| 100 nF capacitor (optional) | "104 ceramic capacitor" | 1 | Steadier battery reading | 2 |
-| Passive piezo buzzer (for sound) | "12mm piezo disc" or "passive piezo buzzer" (not "active buzzer") | 1 | Sounds, tunes and Ring my clip (GPIO 10). A thin disc fits the case; plus one 100 Ω resistor | 10–20 |
-| **1.3" OLED** (bigger screen, upgrade for the 0.96") | "1.3 inch OLED I2C SH1106 128x64 4 pin" (white or blue) | 1 | Same 128 × 64 pixels as the 0.96", just physically bigger, so every screen stays the same, only larger. Must be **I2C, 4 pins** (GND, VCC, SCL, SDA) and **SH1106** (most 1.3" boards are). Wires exactly like the 0.96". Firmware: set `#define OLED_TYPE OLED_SH1106` in `config.h` (and install the Adafruit SH110X library), or flash the `bag_clip-firmware-ble-sh1106` file from the GitHub build, which is made that way. The module is about 35 × 33 mm (the 0.96" is about 27 × 27 mm), so the case gets a few mm bigger; it uses a little more battery | 250–350 |
-| Multimeter (optional, recommended) | "digital multimeter DT830" | 1 | Battery calibration (`BATT_CAL`) and checking sleep current after removing the power LED (Step B3) | 150–250 |
+Updated 30 Nov 2026, after the second shop run. **Got it?** says what the 29 Nov notes
+record as already in hand, so nothing is bought twice.
 
-Stages 1–2 of the pre-flight checklist only need the board, OLED, touch sensor, breadboard and jumper wires. Step-by-step 3D build guide (bench test, soldered wiring, assembly, soldering basics): https://claude.ai/artifact/6hmrLLUdS83oHmUgmjvU4m (private to the repo owner unless shared). The diode and resistors aren't needed until stage 5.
+| Part | Search for | Qty | Why | ₹ | Got it? |
+|---|---|---|---|---|---|
+| Breadboard | "400 point half size breadboard" | 1 | The ESP32 has one `3.3` and one `G` pin but the OLED and touch sensor both need them: the breadboard's + / − strips let them share (Step A). **Stage 2 of the pre-flight is waiting on this** | 50–80 | **No** |
+| Jumper wires **male-to-female** | "jumper wires male to female 40 pin" | 1 set | M-F goes from the breadboard to the OLED and sensor pins. The M-M and F-F sets from 29 Nov can't do that on their own | 80–150 | M-M and F-F yes, **M-F no** |
+| Soldering iron | in the 24 Nov order (Walkers 10-in-1, ₹251) | 1 | The ESP32's header pins and the OLED wires are still unsoldered. **Check the order** — the 29 Nov notes say there is still no iron in the house | (251) | **Check** |
+| **Passive** piezo buzzer | "12mm piezo disc" or "passive piezo buzzer" — *not* "active buzzer" | 1 | Sounds, tunes, reminders, Ring my clip (GPIO 10). The buzzer bought on 29 Nov is **active**, so it can only make one tone | 10–20 | **No** |
+| 100 Ω resistor | "100 ohm 1/4W resistor" | 1 (a pack) | In series with the buzzer on GPIO 10 | 5 | **No** |
+| Badge clip | "metal alligator badge clip" | 1 | Attaches the clip to the bag | 10–30 | **No** |
+| Double-sided foam tape | "double sided foam tape" | 1 | Holds the sandwich stack together (Step C) | 20–50 | **No** |
+| Kapton or electrical tape | "kapton tape" / "electrical insulation tape" | 1 | Wraps the LiPo. Skip if the soldering kit has tape | 20–60 | **No** |
+| Flux paste | "soldering flux paste" | 1 | Only if the soldering kit has none | 30–60 | **No** |
+| 100 nF capacitor (optional) | "104 ceramic capacitor" | 1 | Steadier battery reading | 2 | **No** |
+| MPU6050 motion sensor (optional, new) | "MPU6050 GY-521" | 1 | The clip counts its own steps instead of the phone's (`STEP_SENSOR 1`); same two I²C wires as the screen | 120–180 | **No** |
+| Case print, **1.3" files** | upload `case/stl/*_13.stl` to an online print service | 1 set | The panda case. A quote on iamRapid came to ₹366 delivered (FDM PETG, white front, black back) | ~366 | **Not ordered** |
+| **1.3" OLED** | — | — | Bought 29 Nov (SH1106, pins VCC/GND/SCK/SDA). Build with `OLED_TYPE OLED_SH1106`, or flash `bag_clip-firmware-ble-sh1106` from the GitHub build. About 35 × 33 mm, so order the 1.3" case files | — | **Yes** |
+| Schottky diode 1N5819 | — | — | Bought 29 Nov (5 of them). Stops USB back-feeding the battery (Step B); needed at stage 5, not before | — | **Yes** |
+| 2 × 100 kΩ resistors | — | — | Bought 29 Nov (5 resistors that *look* like 100 kΩ). **Measure them with the multimeter before fitting** — the battery reading depends on the pair matching (Step B2) | — | **Yes, measure** |
+| Multimeter | — | — | Bought 29 Nov | — | **Yes** |
+
+Roughly **₹200–350** buys everything needed to carry on with the bench test (breadboard,
+M-F jumpers, passive buzzer and its resistor), plus about **₹366** for the case print when
+you're ready for it.
+
+Stages 1–2 of the pre-flight checklist only need the board, OLED, touch sensor, breadboard
+and jumper wires. Step-by-step 3D build guide (bench test, soldered wiring, assembly,
+soldering basics): https://claude.ai/artifact/6hmrLLUdS83oHmUgmjvU4m (private to the repo
+owner unless shared). The diode and resistors aren't needed until stage 5.
 
 ## Safety rules (read before wiring)
 
