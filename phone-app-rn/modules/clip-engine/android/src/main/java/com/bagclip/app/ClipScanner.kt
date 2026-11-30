@@ -69,8 +69,10 @@ object ClipScanner {
         if (locationNeeded(c)) return report("location", null)
         val filter = ScanFilter.Builder().setServiceUuid(ParcelUuid(ClipLink.SERVICE)).build()
         val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
+        val scanner = ad.bluetoothLeScanner
+            ?: return report("failed", "Bluetooth isn't ready yet. Turn it off and on, then try again.")
         try {
-            ad.bluetoothLeScanner.startScan(listOf(filter), settings, callback)
+            scanner.startScan(listOf(filter), settings, callback)
             scanning = true
             main.postDelayed(timeout, 20_000)
             ClipLink.notifyChange()
