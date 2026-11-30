@@ -1,0 +1,17 @@
+// The clip engine: Bluetooth link to the clip, the music listener and album-art dithering.
+// Plain Android framework code (no extra libraries), loaded into the app by Expo autolinking.
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.bagclip'
+version = '1.0.0'
+
+android {
+  namespace "com.bagclip.engine"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}

@@ -7,7 +7,23 @@ Paste this into a new chat (or say "read HANDOFF.md and PROJECT.md in aaronsunny
 ## Project
 ESP32-C3 "Now Playing" bag clip: 0.96" OLED shows the song playing on the phone; tap pad = play/pause/skip. **v3 = Bluetooth only** + a small Android app (`phone-app/`). Wi-Fi is an optional build flag (off). Source of truth: `PROJECT.md`. Repo: `aaronsunny007/esp32c3`, default branch `claude/project-thread-q67a4a`. PRs #1-#4 merged (#4 = birthday greeting).
 
-## Latest work (27 Nov)
+## Latest work (30 Nov): the app rebuilt in React Native ("My petPanda")
+- **Branch `claude/rn-app`.** New app in `phone-app-rn/` (Expo SDK 58, TypeScript, expo-router). The old Kotlin app in `phone-app/` stays untouched. The user chose "replace once it works", so **ask again before deleting `phone-app/`** after they've tested the new app on the Pixel.
+- **Screens are React; the engine stays Kotlin.** The Bluetooth link, the music listener and the album-art dithering moved almost unchanged into the local Expo module `phone-app-rn/modules/clip-engine/` (`ClipEngineModule.kt` is the bridge). They keep the same package `com.bagclip.app`, the same key `bagclip-debug.keystore` and the same service class `com.bagclip.app.MediaListener`, so the new APK installs over the old app and keeps the pairing and notification access.
+- **Screens:**
+  - setup wizard (Bluetooth → music access → find and pair → background → done);
+  - Clip: a live preview of the OLED inside the panda case, the clip's battery and firmware from the Status characteristic, and Ring my clip as an extended FAB;
+  - Settings;
+  - About, with the maker's details.
+  Light and dark themes both work.
+- **Preview:** `src/oled/` ports `ui.cpp` and is pixel-exact. Jest compares it with firmware-rendered `.pbm` fixtures.
+- **Design** ("Panda ink" became "hand block-printed cotton bag"): indigo app bar with a resist-printed bamboo border, kora cotton (light) or indigo cloth (dark), and Baloo 2 headings. The firmware's panda is printed as a pixel block stamp that "presses" on state changes.
+  - Product facts: `PRODUCT.md`. Direction: `.impeccable/surfaces/phone-app-rn.md`. Developer notes: `phone-app-rn/README.md`.
+  - Launcher name: **My petPanda**. The clip's Bluetooth name stays BagClip.
+- **CI:** the new job `android-app-rn` builds artifact **my-petpanda-app** (`app-release.apk`). The old `android-app` job and its `bag-clip-app` artifact stay until the old app is replaced.
+- **Design preview without a phone:** `cd phone-app-rn && npx expo start --web` runs a demo engine. Pick a state with `?demo=connected|nothing|asleep|pairing|setup|setup-music|setup-find`.
+
+## Earlier work (27 Nov)
 - **Birthday greeting at switch-on** (merged, PR #4): panda in its cap + "Hpy bday Kusuma." -> tap -> the paw takes the cap off -> "From your lovely panda" -> tap -> normal clip. Edit text/animation in `tools/make_oled_panda.py`; `GREETING_ENABLED` in `config.h`.
 - **Branch `claude/clip-menu` (NOT merged yet, builds green):**
   - Idle panda redrawn as the birthday panda (`tools/draw_panda.py` -> `gif_to_frames.py --rest 27`).
