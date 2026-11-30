@@ -57,6 +57,18 @@ ear_x  = out_w / 2 - 6.5;
 ear_y  = out_h - 1.5;
 ear_z0 = 4;                  // ears start this far behind the front face
 
+// ---------------- the hanging hook ----------------
+// A small crook above the head, between the ears, so the clip can hang from a bag strap,
+// a zip pull or a key ring. It lies in the same plane as the back plate, so it prints
+// flat with no supports. Set HOOK = false if you only want the badge-clip strap.
+HOOK     = true;
+hook_in  = 3.2;              // inside radius of the curl (a 6 mm strap or a key ring passes)
+hook_t   = 2.4;              // how thick the curl is
+hook_cy  = out_h + 3.0;      // centre of the curl, just above the head
+hook_x   = -(hook_in + hook_t / 2);   // the stem rises on this side and curls over the top
+hook_y0  = out_h - 7;        // the stem reaches this far down into the back plate
+hook_z0  = rim_z - 1.8;      // thicker than the back plate alone, so it doesn't bend open
+
 usb_z0 = 9.3;                // USB-C openings run from here to the back
 usb_w  = 13;                 // wide enough for the plug's plastic body, not just the socket
 chg_x  = -(in_w / 2 - 0.6 - chg[0] / 2);  // charger on the right (seen from the front), below the switch
@@ -82,6 +94,7 @@ assert(in_case([batt[0] / 2, batt[1] + 1]) && batt[1] + 1 < in_h, "battery too l
 assert(in_case([chg_x - chg[0] / 2, board_y0]) && in_case([esp_x + esp[0] / 2, board_y0]), "boards hit the bottom corners");
 assert(chg_x + chg[0] / 2 < esp_x - esp[0] / 2 - 0.8, "boards overlap");
 assert(strap_y0 > lip_from - 1, "strap channel overlaps the boards");
+assert(!HOOK || hook_in + hook_t + 0.4 < ear_x - ear_r, "the hook touches the ears");
 assert(buzz_y - buzz_d / 2 > board_y0 + esp[1] && buzz_y + buzz_d / 2 < in_h - (r_top - wall), "buzzer disc off the flat part of the wall");
 assert(buzz_z - buzz_d / 2 >= front - 0.2 && buzz_z + buzz_d / 2 < rim_z - 2, "buzzer disc hits the front or the back's lip");
 
@@ -112,6 +125,22 @@ module paw2d() {               // a paw print, about 12 x 10 mm
 }
 module bolt2d() polygon([[0.9, 3], [-1.2, -0.2], [0.1, -0.2], [-0.9, -3], [1.2, 0.4], [-0.1, 0.4]]);
 module heart2d() { for (s = [-1, 1]) translate([s * 1.3, 0.6]) circle(r = 1.5); polygon([[-2.65, 0.1], [2.65, 0.1], [0, -2.9]]); }
+
+// the hook: a ring with a stem down into the head and a gap facing down to the right
+module hook2d() {
+    difference() {
+        union() {
+            translate([0, hook_cy]) circle(r = hook_in + hook_t);
+            translate([hook_x - hook_t / 2, hook_y0]) square([hook_t, hook_cy - hook_y0]);
+            hull() {   // a wider foot where it meets the head, so it isn't a stress point
+                translate([hook_x - hook_t / 2 - 3, hook_y0]) square([hook_t + 6, 0.01]);
+                translate([hook_x - hook_t / 2, hook_y0 + 4.5]) square([hook_t, 0.01]);
+            }
+        }
+        translate([0, hook_cy]) circle(r = hook_in);
+        translate([0, hook_cy]) rotate(-85) polygon([[0, 0], [20, 0], [20 * cos(80), 20 * sin(80)]]);
+    }
+}
 
 // ---------------- front: the white body ----------------
 aa_cy  = wall + in_h - oled_gap - glass_top - aa_top - aa[1] / 2;
@@ -227,6 +256,8 @@ module back_part() {
             }
             // snap bumps on the side lips
             for (s = [-1, 1]) translate([s * (in_w / 2 - fit - 0.25), wall + (lip_from + in_h) / 2 - 3, rim_z - 1.0]) rotate([-90, 0, 0]) cylinder(r = 0.6, h = 6, $fn = 24);
+            // the hanging hook, above the head between the ears
+            if (HOOK) translate([0, 0, hook_z0]) linear_extrude(depth - hook_z0) hook2d();
             // box behind the strap slots
             translate([-9.4, wall + strap_y0, rim_z - 2.6]) cube([18.8, strap_y1 - strap_y0, 2.61]);
             // stops along the top edge of each board
