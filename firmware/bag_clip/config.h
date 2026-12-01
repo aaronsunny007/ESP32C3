@@ -10,17 +10,6 @@
 #define DEVICE_NAME  "BagClip"     // Bluetooth name, and http://bagclip.local on Wi-Fi
 #define MDNS_NAME    "bagclip"
 
-// ---------- Connection mode ----------
-// 0 (default): Bluetooth only. The Bag Clip app on your Android phone sends the song,
-//              album art and progress; taps on the clip go back to the phone. No Wi-Fi,
-//              no hotspot, no Spotify keys, no secrets.h.
-// 1:           also turn on Wi-Fi for over-the-air updates, the settings web page and
-//              (if Spotify keys are in secrets.h) reading Spotify directly when the app
-//              isn't connected. Uses much more battery on the clip and needs secrets.h.
-#ifndef WIFI_MODE
-#define WIFI_MODE 0
-#endif
-
 // ---------- Bluetooth power ----------
 // After pairing, the clip asks the phone for a slow connection: one radio exchange every
 // 100-150 ms, and the clip may skip up to 4 of them when it has nothing to say.
@@ -88,8 +77,6 @@
 #define BATT_READ_MS     5000UL
 
 // ---------- Timing ----------
-#define POLL_PLAYING_MS    3500UL  // Wi-Fi mode only: Spotify polling
-#define POLL_IDLE_MS      10000UL
 #define TAP_WINDOW_MS       400UL  // gap that ends a tap sequence
 #define LONG_PRESS_MS      1500UL  // hold to open the menu
 #define INFO_SCREEN_MS     6000UL
@@ -125,7 +112,6 @@
 #define STUCK_PAD_RECHECK_S   60   // pad still pressed at sleep time: check again this often
 #define SETUP_SLEEP_MS (10UL * 60UL * 1000UL) // never paired (or no Wi-Fi saved in Wi-Fi mode): sleep after 10 min
 
-#define MAX_WIFI_NETWORKS 5
 
 // ---------- Defaults for the settings page (stored in flash once changed) ----------
 #define DEFAULT_BRIGHTNESS  200    // OLED contrast 1-255

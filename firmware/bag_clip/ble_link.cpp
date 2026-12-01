@@ -89,29 +89,6 @@ class ServerCallbacks : public NimBLEServerCallbacks {
   }
 };
 
-#if WIFI_MODE
-class WifiCallbacks : public NimBLECharacteristicCallbacks {
-  void onRead(NimBLECharacteristic *c, NimBLEConnInfo &) override { setText(c, wifiListSsids('\n')); }
-  void onWrite(NimBLECharacteristic *c, NimBLEConnInfo &) override {
-    String v = charText(c);
-    int a = v.indexOf('\n');
-    String cmd = a < 0 ? v : v.substring(0, a);
-    String rest = a < 0 ? String() : v.substring(a + 1);
-    bool ok = false;
-    if (cmd == "add") {
-      int b = rest.indexOf('\n');
-      String ssid = b < 0 ? rest : rest.substring(0, b);
-      String pass = b < 0 ? String() : rest.substring(b + 1);
-      ok = wifiAdd(ssid.c_str(), pass.c_str());
-    } else if (cmd == "del") {
-      ok = wifiRemove(rest.c_str());
-    }
-    Serial.printf("[ble] wifi %s -> %s\n", cmd.c_str(), ok ? "ok" : "rejected");
-    setText(c, wifiListSsids('\n'));   // don't leave the password sitting in the value
-    if (ok) sendNetCommand(CMD_WIFI_CHANGED);
-  }
-};
-#endif
 
 class SettingsCallbacks : public NimBLECharacteristicCallbacks {
   void onRead(NimBLECharacteristic *c, NimBLEConnInfo &) override { setText(c, settingsToString()); }
@@ -216,18 +193,10 @@ static String statusText() {
   String s;
   s.reserve(320);
   s += "fw=" FW_VERSION "\n";
-  s += "mode=" + String(WIFI_MODE ? "wifi" : "ble") + "\n";
+  s += "mode=ble\n";
   s += "bat=" + String(batteryPercent()) + "\n";
   s += "mv=" + String(batteryMv()) + "\n";
   s += "usb=" + String(batteryOnUsb() ? 1 : 0) + "\n";
-#if WIFI_MODE
-  static const char *wifiNames[] = {"setup", "connecting", "connected", "failed"};
-  static const char *spotNames[] = {"idle", "ok", "auth_failed", "error"};
-  s += "wifi=" + String(wifiNames[st.wifi]) + "\n";
-  s += "ssid=" + String(st.ssid) + "\n";
-  s += "ip=" + String(st.ip) + "\n";
-  s += "spotify=" + String(spotNames[st.spotify]) + "\n";
-#endif
   s += "app=" + String(st.appLinked ? 1 : 0) + "\n";
   s += "playing=" + String(st.playing ? 1 : 0) + "\n";
   s += "title=" + String(st.title) + "\n";
@@ -263,9 +232,6 @@ void bleBegin() {
   svc->createCharacteristic(BLE_ART_UUID, secureW, ART_SIZE * ART_SIZE / 8)->setCallbacks(new ArtCallbacks());
   buttonsChar = svc->createCharacteristic(BLE_BUTTONS_UUID, secureRN, 16);
   buttonsChar->setCallbacks(new ButtonsCallbacks());
-#if WIFI_MODE
-  svc->createCharacteristic(BLE_WIFI_UUID, secureRW, 256)->setCallbacks(new WifiCallbacks());
-#endif
   svc->start();
 
   NimBLEAdvertising *adv = NimBLEDevice::getAdvertising();

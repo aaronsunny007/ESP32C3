@@ -8,12 +8,8 @@ enum Screen : uint8_t {
   SCR_NOW_PLAYING,
   SCR_PANDA,         // idle: nothing playing
   SCR_SETUP,         // no Wi-Fi saved: pair a phone
-  SCR_NO_WIFI,
-  SCR_CONNECTING,
-  SCR_SPOTIFY_ERROR,
   SCR_PASSKEY,       // Bluetooth pairing PIN
   SCR_INFO,          // long press: IP, battery, version
-  SCR_OTA,
 };
 
 bool uiBegin();

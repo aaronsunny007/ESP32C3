@@ -10,7 +10,7 @@ Paste this into a new chat (or say "read HANDOFF.md and PROJECT.md in aaronsunny
 - **Hardware:** pre-flight stage 1 passed; the **1.3" SH1106** screen works on press-fitted wires (0x3C). The touch pad is **not wired** and nothing past the screen has ever run. **Blocked on buying a soldering iron** → no headers → no breadboard → no pad → stages 2-5.
 
 ## Project
-ESP32-C3 "Now Playing" bag clip: a 128x64 OLED shows the song playing on the phone; tap pad = play/pause/skip. **v3 = Bluetooth only** + a small Android app (`phone-app/`). Wi-Fi is an optional build flag (off). Source of truth: `PROJECT.md`. Repo: `aaronsunny007/esp32c3`, default branch `claude/project-thread-q67a4a`.
+ESP32-C3 "Now Playing" bag clip: a 128x64 OLED shows the song playing on the phone; tap pad = play/pause/skip. **v3 = Bluetooth only** + a small Android app (`phone-app/`). The Wi-Fi code and the browser settings page were removed on 1 Dec 2026 (v2 is in git history). Source of truth: `PROJECT.md`. Repo: `aaronsunny007/esp32c3`, default branch `claude/project-thread-q67a4a`.
 
 The screen in hand is the **1.3" SH1106**, so build with `OLED_TYPE OLED_SH1106`. Its pin order is **VCC, GND, SCK, SDA** — *not* the same as the 0.96" boards. Always wire by the labels on your own board.
 
@@ -20,6 +20,9 @@ A five-seat review on 1 Dec found ~60 issues. Fixed so far: the first-pairing ra
 **Safety, before any battery work:** a stock TP4056 module charges at ~1000 mA, which is 2.2C into the 450 mAh cell. Change R3 to 4.7 kOhm *before* the cell is ever connected. Solder the cell leads last, one at a time, and meter them first (3.6-4.0 V).
 
 **Sound can't run on the buzzer in hand.** `sound.cpp` drives a *passive* piezo with LEDC tones; the buzzer bought on 29 Nov is **active** (one fixed tone). Everything under Menu → Sound, the tunes, and "Ring my clip" need a passive disc, or an active-buzzer mode adding to `sound.cpp`.
+
+## Removed 1 Dec 2026 (on request, to cut the feature count)
+The Wi-Fi half (`wifi_link`, `spotify`, `web_portal`, `art.cpp`, `certs.h`, `secrets.example.h`, the `WIFI_MODE` flag, the Wi-Fi BLE characteristic and the Wi-Fi network list in `settings.cpp`) and the browser settings page (`phone/index.html`). The music player, taps, album art and pairing are untouched: they all run over Bluetooth. What is gone is Wi-Fi OTA (flash over USB), the `bagclip.local` page and the no-app Spotify fallback. v2 is in git history. **Kept, on request:** the menu and every item in it, Sound, the music player screen, the feeding streak, album art, Next up, Ring my clip, the greeting, the idle animation and the `tools/` generators.
 
 ## Features built so far (all merged, PRs #1-#10)
 - **Birthday greeting at switch-on** (PR #4): panda in its cap + "Hpy bday Kusuma." -> tap -> the paw takes the cap off -> "From your lovely panda" -> tap -> normal clip. Edit text/animation in `tools/make_oled_panda.py`; `GREETING_ENABLED` in `config.h`.
@@ -37,7 +40,7 @@ A five-seat review on 1 Dec found ~60 issues. Fixed so far: the first-pairing ra
 - **Bench test with a breadboard** (option 1), not the one-part-at-a-time workaround.
 
 ## Fixes done (all pushed; firmware is now 3.2.0)
-App update stall after disconnect; PIN-only BLE pairing (unpaired links dropped after 45 s); listener `requestRebind`; `BATT_FITTED` flag (0 until the resistors are fitted); Wi-Fi characteristic created last; stuck-pad sleep loop; settings validation; unknown track length; app connection/MTU/Location fixes; **1N5819 diode** between switch and ESP32 5V (stops USB back-feeding the LiPo); **fixed app signing key** (updates install over the old app); power-LED removal step in docs. Both firmware builds compile (core 3.1.1, NimBLE 2.1.0); GitHub Actions builds firmware + APK green.
+App update stall after disconnect; PIN-only BLE pairing (unpaired links dropped after 45 s); listener `requestRebind`; `BATT_FITTED` flag (0 until the resistors are fitted); stuck-pad sleep loop; settings validation; unknown track length; app connection/MTU/Location fixes; **1N5819 diode** between switch and ESP32 5V (stops USB back-feeding the LiPo); **fixed app signing key** (updates install over the old app); power-LED removal step in docs. Both firmware builds compile (core 3.1.1, NimBLE 2.1.0); GitHub Actions builds firmware + APK green.
 
 ## Parts
 **Ordered (₹868):** ESP32-C3 SuperMini HW-466AB (headers loose, must solder), blue 0.96" I2C OLED, red TTP223 (leave A/B pads open), TP4056 Type-C (check 6 pads), 450 mAh 602040 LiPo (40 mm long), SPDT slide switch, 4 mm heat-shrink, Walkers 10-in-1 soldering kit.

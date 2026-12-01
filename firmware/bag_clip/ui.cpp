@@ -19,9 +19,6 @@
 #define STR_(x) #x
 #define STR(x) STR_(x)
 #include "ble_link.h"
-#if WIFI_MODE
-#include <WiFi.h>
-#endif
 
 // 400 kHz I2C during and after a frame. A full frame then takes ~23 ms.
 #if OLED_TYPE == OLED_SH1106
@@ -172,21 +169,6 @@ static void drawBattery(int xRight, int y) {
   display.print(txt);
 }
 
-#if WIFI_MODE
-static void drawWifi(int x, int y, bool connected) {
-  int rssi = connected ? WiFi.RSSI() : -100;
-  int bars = rssi > -60 ? 3 : rssi > -70 ? 2 : rssi > -82 ? 1 : 0;
-  for (int i = 0; i < 3; i++) {
-    int h = 2 + i * 2;
-    if (i < bars) display.fillRect(x + i * 3, y + 7 - h, 2, h, SSD1306_WHITE);
-    else display.drawPixel(x + i * 3, y + 6, SSD1306_WHITE);
-  }
-  if (!connected) {                            // small x
-    display.drawLine(x + 6, y, x + 8, y + 2, SSD1306_WHITE);
-    display.drawLine(x + 8, y, x + 6, y + 2, SSD1306_WHITE);
-  }
-}
-#endif
 
 // Bluetooth rune; a small x next to it while the phone isn't connected.
 static void drawBt(int x, int y, bool connected) {
@@ -209,9 +191,6 @@ static void drawPhoneBattery(int x, int y, int pct) {   // tiny phone outline + 
 static void drawStatusBar(const AppState &st) {
   display.drawBitmap(0, 0, st.playing ? ICON_PLAY : ICON_PAUSE, 7, 7, SSD1306_WHITE);
   drawBt(11, 0, st.bleConnected);
-#if WIFI_MODE
-  drawWifi(24, 0, st.wifi == NET_CONNECTED);
-#endif
   drawBattery(SCREEN_WIDTH, 0);
 }
 
@@ -359,11 +338,11 @@ static void drawPanda(const AppState &st) {
       long hy = 40 - (long)(t / 40) + k * 12;
       if (hy > 14 && hy < 42) display.drawBitmap(x + 4 + k * 17, (int)hy, ICON_HEART, 7, 7, SSD1306_WHITE);
     }
-  } else if (!st.bleConnected && !st.spotifyDirect) {
+  } else if (!st.bleConnected) {
     display.setCursor(x, 6);  display.print("Phone not");
     display.setCursor(x, 16); display.print("connected");
     display.setCursor(x, 28); display.print("zzz");
-  } else if (!st.appLinked && !st.spotifyDirect) {
+  } else if (!st.appLinked) {
     display.setCursor(x, 6);  display.print("Open the");
     display.setCursor(x, 16); display.print("Bag Clip");
     display.setCursor(x, 26); display.print("app");
@@ -397,9 +376,6 @@ static void drawPanda(const AppState &st) {
     display.setCursor(x, 28); display.print("zzz");
   }
   drawBt(x, 44, st.bleConnected);
-#if WIFI_MODE
-  drawWifi(x + 13, 44, st.wifi == NET_CONNECTED);
-#endif
   drawBattery(SCREEN_WIDTH, 55);
 }
 
@@ -418,22 +394,12 @@ static void drawInfo(const AppState &st) {
   if (st.sourceApp[0]) { display.print("From "); display.print(st.sourceApp); }
   drawPhoneBattery(SCREEN_WIDTH - 36, 22, st.phoneBattery);
   display.setCursor(0, 34);
-#if WIFI_MODE
-  if (st.wifi == NET_CONNECTED) display.print(st.ip);
-  else display.print("Wi-Fi not connected");
-#else
   display.print("BT: " DEVICE_NAME);
-#endif
   display.setCursor(0, 46);
   if (batteryPresent()) snprintf(line, sizeof(line), "Batt %d.%02d V %s", batteryMv() / 1000, (batteryMv() % 1000) / 10,
                                  batteryOnUsb() ? "USB" : "");
   else snprintf(line, sizeof(line), BATT_FITTED ? "Batt: switched off" : "Batt: off (config)");
   display.print(line);
-#if WIFI_MODE
-  display.setCursor(0, 56);
-  snprintf(line, sizeof(line), "Spotify %d", st.lastHttpStatus);
-  display.print(line);
-#endif
 }
 
 void uiRender(Screen screen, const AppState &st, bool force) {
@@ -448,7 +414,7 @@ void uiRender(Screen screen, const AppState &st, bool force) {
     unsigned long refresh = hasToast ? 250UL : pandaBusy() ? 100UL : pandaResting ? 5000UL : 1000UL;
     due = newPicture || millis() - lastFrame >= refresh;
   } else {
-    unsigned long interval = (screen == SCR_NOW_PLAYING || screen == SCR_OTA) ? FRAME_MS : 250;
+    unsigned long interval = (screen == SCR_NOW_PLAYING) ? FRAME_MS : 250;
     due = millis() - lastFrame >= interval;
   }
   if (!force && !due) return;
@@ -463,38 +429,10 @@ void uiRender(Screen screen, const AppState &st, bool force) {
     case SCR_SETUP:
       display.drawBitmap(0, 0, ICON_BT, 7, 7, SSD1306_WHITE);
       centered("Set me up!", 4);
-      if (st.wifi == NET_NEED_SETUP && st.spotifyDirect) {   // Wi-Fi mode, no network saved
-        centered("Add Wi-Fi from the", 22);
-        centered("phone page over", 32);
-        centered("Bluetooth:", 42);
-      } else {
-        centered("Open the Bag Clip", 22);
-        centered("app, tap Find clip,", 32);
-        centered("then type the PIN:", 42);
-      }
+      centered("Open the Bag Clip", 22);
+      centered("app, tap Find clip,", 32);
+      centered("then type the PIN:", 42);
       centered(DEVICE_NAME, 54);
-      break;
-    case SCR_CONNECTING:
-      centered("Connecting to", 14);
-      centered(st.ssid[0] ? st.ssid : "Wi-Fi...", 26);
-      drawBattery(SCREEN_WIDTH, 56);
-      break;
-    case SCR_NO_WIFI:
-      centered("No saved Wi-Fi", 8);
-      centered("in range.", 18);
-      centered("Retrying. Add one", 36);
-      centered("over Bluetooth.", 46);
-      break;
-    case SCR_SPOTIFY_ERROR:
-      if (st.spotify == SPOT_AUTH_FAILED) {
-        centered("Spotify login failed", 14);
-        centered("Check secrets.h", 28);
-      } else {
-        centered("Can't reach Spotify", 14);
-        snprintf(buf, sizeof(buf), "error %d, retrying", st.lastHttpStatus);
-        centered(buf, 28);
-      }
-      drawStatusBar(st);
       break;
     case SCR_PASSKEY:
       centered("Bluetooth PIN", 6);
@@ -503,12 +441,6 @@ void uiRender(Screen screen, const AppState &st, bool force) {
       centered("type it on your phone", 50);
       break;
     case SCR_INFO: drawInfo(st); break;
-    case SCR_OTA:
-      centered("Updating firmware", 14);
-      display.drawRect(4, 32, SCREEN_WIDTH - 8, 10, SSD1306_WHITE);
-      display.fillRect(6, 34, (SCREEN_WIDTH - 12) * st.otaPercent / 100, 6, SSD1306_WHITE);
-      centered("Don't switch off", 50);
-      break;
   }
   if (st.toast[0] && (long)(millis() - st.toastUntil) < 0) {
     display.fillRoundRect(4, 22, SCREEN_WIDTH - 8, 20, 4, SSD1306_BLACK);

@@ -2,12 +2,11 @@
 
 static AppState appState;
 static SemaphoreHandle_t mtx;
-static QueueHandle_t cmdQueue, netQueue;
+static QueueHandle_t cmdQueue;
 
 void stateBegin() {
   mtx = xSemaphoreCreateMutex();
   cmdQueue = xQueueCreate(8, sizeof(Command));
-  netQueue = xQueueCreate(8, sizeof(Command));
 }
 
 void stateLock()   { xSemaphoreTake(mtx, portMAX_DELAY); }
@@ -44,7 +43,3 @@ bool receiveCommand(Command &c, uint32_t waitMs) {
   return xQueueReceive(cmdQueue, &c, pdMS_TO_TICKS(waitMs)) == pdTRUE;
 }
 
-void sendNetCommand(Command c) { xQueueSend(netQueue, &c, 0); }
-bool receiveNetCommand(Command &c, uint32_t waitMs) {
-  return xQueueReceive(netQueue, &c, pdMS_TO_TICKS(waitMs)) == pdTRUE;
-}
