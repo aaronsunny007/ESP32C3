@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
 """Draws the panda's hats for the idle screen and writes firmware/bag_clip/outfit_img.h.
 
-The panda changes hat through the day (hours are in config.h, OUTFIT_*_HOUR):
+The panda's hats:
 
-  sprout  morning     a bamboo sprout
-  cap     day         a ball cap
-  chef    lunch       a chef's hat
-  sunhat  afternoon   a straw sun hat
-  party   evening     a party hat with a pompom
-  (night: the sleep cap that is already part of the sleeping panda)
+  sprout, cap, chef, sunhat, party, beanie, flower, maple, icecream
+
+Which one is worn when (time of day, season, odd/even week) is decided by the table in
+firmware/bag_clip/pet.cpp (outfitNow); the night is the sleep cap that is already part of the
+sleeping panda.
 
 Each hat is 24x16 pixels and is drawn on the panda's head, between the ears. Every hat
 has two layers: LIT (the white pixels) and CLEAR (a slightly bigger silhouette, drawn black
@@ -29,6 +28,7 @@ from make_oled_panda import panda
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT_H = ROOT / "firmware" / "bag_clip" / "outfit_img.h"
+IDS_H = ROOT / "firmware" / "bag_clip" / "outfit_ids.h"
 PREVIEW = ROOT / "docs" / "images" / "panda_outfits_preview.png"
 W, H = 24, 16        # a hat; it sits at x=20, y=1 of the 64x64 panda
 S = 4                # drawn 4x bigger, then shrunk with a threshold
@@ -78,18 +78,68 @@ def draw_party(d):
     d.ellipse([9 * S, 0 * S, 15 * S, 5 * S], fill=255)                            # pompom
 
 
+# The next four are drawn pixel by pixel at 1x (native=True): shapes this small turn to mush
+# when drawn big and shrunk. "rows" lists are (y, first lit x, last lit x).
+def rows(d, spans, fill=255):
+    for y, x0, x1 in spans:
+        d.line([(x0, y), (x1, y)], fill=fill)
+
+
+def draw_beanie(d):
+    d.ellipse([10, 0, 13, 3], fill=255)                                           # pompom
+    rows(d, [(4, 8, 15), (5, 6, 17), (6, 5, 18), (7, 4, 19), (8, 4, 19), (9, 4, 19),
+             (11, 3, 20), (12, 3, 20), (13, 3, 20)])                              # dome, then the folded band
+    for x in (6, 9, 12, 15, 18):                                                  # knitting ribs
+        d.point((x, 12), fill=0)
+        d.point((x, 13), fill=0)
+
+
+def draw_flower(d):
+    for cx, cy in ((11.5, 2.5), (16, 5.5), (14.5, 10), (8.5, 10), (7, 5.5)):      # five round petals
+        d.ellipse([cx - 2.6, cy - 2.6, cx + 2.6, cy + 2.6], fill=255)
+    d.ellipse([10, 4.5, 13, 7.5], fill=0)                                         # dark middle
+    d.point((11, 6), fill=255)
+
+
+def draw_maple(d):
+    half = [1, 2, 3, 2, 5, 7, 6, 8, 6, 3, 1]                                      # half width per row, from the tip
+    rows(d, [(y, 12 - h, 11 + h) for y, h in enumerate(half)])
+    rows(d, [(y, 11, 12) for y in range(11, 15)])                                 # stem
+    for y in range(3, 10):                                                        # a dark vein down the middle
+        d.point((11, y), fill=0)
+
+
+def draw_icecream(d):
+    d.ellipse([10, 0, 13, 3], fill=255)                                           # cherry
+    d.ellipse([5, 3, 18, 10], fill=255)                                           # scoop
+    rows(d, [(10, 6, 17), (11, 7, 16), (12, 8, 15), (13, 9, 14), (14, 10, 13), (15, 11, 12)])   # cone, point down
+    for x, y in ((8, 11), (10, 11), (12, 12), (14, 11), (11, 13), (13, 13)):      # waffle
+        d.point((x, y), fill=0)
+    d.line([(7, 9), (10, 9)], fill=0)                                             # a drip line under the scoop
+    d.line([(13, 9), (16, 9)], fill=0)
+
+
 # name, drawing, comment (the order is the OUTFIT_ numbers: 0 = none, 1.. below)
 OUTFITS = [("SPROUT", draw_sprout, 0), ("CAP", draw_cap, 3), ("CHEF", draw_chef, 0),
-           ("SUNHAT", draw_sunhat, 0), ("PARTY", draw_party, 0)]   # last number: pixels to move down
+           ("SUNHAT", draw_sunhat, 0), ("PARTY", draw_party, 0),
+           ("BEANIE", draw_beanie, 2, True), ("FLOWER", draw_flower, 1, True), ("MAPLE", draw_maple, 1, True),
+           ("ICECREAM", draw_icecream, 0, True)]   # last number: pixels to move down
 
 
-def layers(fn, dy):
-    im, d = canvas()
-    fn(d)
-    if dy:
-        from PIL import ImageChops
-        im = ImageChops.offset(im, 0, dy * S)
-    lit = im.resize((W, H), Image.LANCZOS).point(lambda v: 255 if v >= 128 else 0)
+def layers(fn, dy, native=False):
+    from PIL import ImageChops
+    if native:                                  # drawn pixel by pixel at 1x
+        lit = Image.new("L", (W, H), 0)
+        fn(ImageDraw.Draw(lit))
+        lit = lit.point(lambda v: 255 if v >= 128 else 0)
+        if dy:
+            lit = ImageChops.offset(lit, 0, dy)
+    else:
+        im, d = canvas()
+        fn(d)
+        if dy:
+            im = ImageChops.offset(im, 0, dy * S)
+        lit = im.resize((W, H), Image.LANCZOS).point(lambda v: 255 if v >= 128 else 0)
     clear = lit.filter(ImageFilter.MaxFilter(3))                    # 1 px bigger on every side
     return lit.convert("1"), clear.convert("1")
 
@@ -109,7 +159,7 @@ def bytes_of(img):
 
 
 def main():
-    lits, clears = zip(*(layers(fn, dy) for _, fn, dy in OUTFITS))
+    lits, clears = zip(*(layers(fn, *rest) for _, fn, *rest in OUTFITS))
     out = ["// The panda's hats (24x16, drawn at x=20, y=1 of the 64x64 panda). GENERATED by",
            "// tools/make_panda_outfits.py: edit the drawings there, run it, and flash again.",
            "#pragma once", "",
@@ -117,14 +167,18 @@ def main():
            f"#define OUTFIT_HATS {len(OUTFITS)}   // hats 0..{len(OUTFITS) - 1} (outfit number = hat + 1)", ""]
     for arr, name, imgs in (("OUTFIT_LIT", "lit pixels", lits), ("OUTFIT_CLEAR", "black silhouette under the hat", clears)):
         out.append(f"// {name}, 1 bit per pixel, rows MSB-first; one hat after the other, in this order: "
-                   + ", ".join(n.lower() for n, _, _ in OUTFITS))
+                   + ", ".join(n.lower() for n, *_ in OUTFITS))
         out.append(f"const uint8_t {arr}[OUTFIT_HATS][{W // 8 * H}] PROGMEM = {{")
-        for (n, _, _), im in zip(OUTFITS, imgs):
+        for (n, *_), im in zip(OUTFITS, imgs):
             out.append(f"  {{ // {n.lower()}")
             out += ["  " + r for r in bytes_of(im)]
             out.append("  },")
         out.append("};\n")
     OUT_H.write_text("\n".join(out))
+    ids = ["// Outfit numbers (0 = no hat). GENERATED by tools/make_panda_outfits.py, with outfit_img.h.",
+           "#pragma once", ""]
+    ids += [f"#define OUTFIT_{n} {i + 1}" for i, (n, *_) in enumerate(OUTFITS)]
+    IDS_H.write_text("\n".join(ids) + "\n")
     # preview: the panda wearing each hat, 4x
     PREVIEW.parent.mkdir(exist_ok=True)
     sheet = Image.new("L", (len(OUTFITS) * 68 * 4, 64 * 4), 60)
