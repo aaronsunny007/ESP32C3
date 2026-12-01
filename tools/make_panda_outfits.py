@@ -3,7 +3,7 @@
 
 The panda's hats:
 
-  sprout, cap, chef, sunhat, party, beanie, flower, maple, icecream
+  sprout, cap, party
 
 Which one is worn when (time of day, season, odd/even week) is decided by the table in
 firmware/bag_clip/pet.cpp (outfitNow); the night is the sleep cap that is already part of the
@@ -56,21 +56,6 @@ def draw_cap(d):
     d.ellipse([11 * S, 0 * S, 13 * S, 2 * S], fill=255)                           # button
 
 
-def draw_chef(d):
-    for cx, cy, r in ((7, 6, 4), (12, 4, 5), (17, 6, 4)):                         # puffy top
-        d.ellipse([(cx - r) * S, (cy - r) * S, (cx + r) * S, (cy + r) * S], fill=255)
-    d.rectangle([6 * S, 7 * S, 18 * S, 14 * S], fill=255)                         # band
-    d.line([(6 * S, 11 * S), (18 * S, 11 * S)], fill=0, width=S // 2)            # fold line
-
-
-def draw_sunhat(d):
-    d.ellipse([0 * S, 9 * S, 24 * S - 1, 15 * S], fill=255)                       # wide brim
-    d.pieslice([5 * S, 1 * S, 19 * S, 15 * S], 180, 360, fill=255)                # crown
-    d.rectangle([5 * S, 8 * S, 19 * S, 11 * S], fill=255)
-    d.rectangle([5 * S, 8 * S, 19 * S, 9 * S + S // 2], fill=0)                   # dark ribbon
-    d.line([(2 * S, 12 * S), (22 * S, 12 * S)], fill=0, width=S // 2)             # brim edge line
-
-
 def draw_party(d):
     d.polygon([(12 * S, 2 * S), (4 * S, 15 * S), (20 * S, 15 * S)], fill=255)     # cone
     for k in (6, 10):                                                             # stripes
@@ -85,44 +70,8 @@ def rows(d, spans, fill=255):
         d.line([(x0, y), (x1, y)], fill=fill)
 
 
-def draw_beanie(d):
-    d.ellipse([10, 0, 13, 3], fill=255)                                           # pompom
-    rows(d, [(4, 8, 15), (5, 6, 17), (6, 5, 18), (7, 4, 19), (8, 4, 19), (9, 4, 19),
-             (11, 3, 20), (12, 3, 20), (13, 3, 20)])                              # dome, then the folded band
-    for x in (6, 9, 12, 15, 18):                                                  # knitting ribs
-        d.point((x, 12), fill=0)
-        d.point((x, 13), fill=0)
-
-
-def draw_flower(d):
-    for cx, cy in ((11.5, 2.5), (16, 5.5), (14.5, 10), (8.5, 10), (7, 5.5)):      # five round petals
-        d.ellipse([cx - 2.6, cy - 2.6, cx + 2.6, cy + 2.6], fill=255)
-    d.ellipse([10, 4.5, 13, 7.5], fill=0)                                         # dark middle
-    d.point((11, 6), fill=255)
-
-
-def draw_maple(d):
-    half = [1, 2, 3, 2, 5, 7, 6, 8, 6, 4, 2, 1]                                   # half width per row, from the tip
-    rows(d, [(y, 12 - h, 11 + h) for y, h in enumerate(half)])                    # a leaf sitting on the head
-    for y in range(3, 11):                                                        # a dark vein down the middle
-        d.point((11, y), fill=0)
-
-
-def draw_icecream(d):
-    d.ellipse([10, 0, 13, 3], fill=255)                                           # cherry
-    d.ellipse([5, 3, 18, 10], fill=255)                                           # scoop
-    rows(d, [(10, 6, 17), (11, 7, 16), (12, 8, 15), (13, 9, 14), (14, 10, 13), (15, 11, 12)])   # cone, point down
-    for x, y in ((8, 11), (10, 11), (12, 12), (14, 11), (11, 13), (13, 13)):      # waffle
-        d.point((x, y), fill=0)
-    d.line([(7, 9), (10, 9)], fill=0)                                             # a drip line under the scoop
-    d.line([(13, 9), (16, 9)], fill=0)
-
-
 # name, drawing, comment (the order is the OUTFIT_ numbers: 0 = none, 1.. below)
-OUTFITS = [("SPROUT", draw_sprout, 0), ("CAP", draw_cap, 3), ("CHEF", draw_chef, 0),
-           ("SUNHAT", draw_sunhat, 0), ("PARTY", draw_party, 0),
-           ("BEANIE", draw_beanie, 2, True), ("FLOWER", draw_flower, 1, True), ("MAPLE", draw_maple, 3, True),
-           ("ICECREAM", draw_icecream, 0, True)]   # last number: pixels to move down
+OUTFITS = [("SPROUT", draw_sprout, 0), ("CAP", draw_cap, 3), ("PARTY", draw_party, 0)]   # last number: pixels to move down
 
 
 def layers(fn, dy, native=False):

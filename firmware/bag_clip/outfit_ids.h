@@ -3,10 +3,4 @@
 
 #define OUTFIT_SPROUT 1
 #define OUTFIT_CAP 2
-#define OUTFIT_CHEF 3
-#define OUTFIT_SUNHAT 4
-#define OUTFIT_PARTY 5
-#define OUTFIT_BEANIE 6
-#define OUTFIT_FLOWER 7
-#define OUTFIT_MAPLE 8
-#define OUTFIT_ICECREAM 9
+#define OUTFIT_PARTY 3

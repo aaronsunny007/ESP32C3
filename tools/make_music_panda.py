@@ -6,7 +6,8 @@ Two pictures, 32x32 each:
   MUSIC_PANDA_VIBE  eyes closed, enjoying it: shown while a song plays (it bobs to the beat)
   MUSIC_PANDA_WAIT  eyes open: shown while paused or when nothing plays
 
-HOW TO EDIT: change headphones() or the eyes/mouth passed in main(), then run, from the
+HOW TO EDIT: set STYLE below (classic or round), or change a headphones_ function or
+the eyes/mouth passed in main(), then run, from the
 repository folder:
     python3 tools/make_music_panda.py
 and flash firmware/bag_clip again. Check docs/images/music_panda_preview.png first
@@ -28,15 +29,41 @@ PREVIEW = ROOT / "docs" / "images" / "music_panda_preview.png"
 SIZE = 32
 
 
-def headphones(d):
-    """A band over the head and a cup on each side. The ears go (they'd only clutter
-    the band at this size) and a dark gap keeps the band apart from the lit head."""
+def band(d, width=14, gap=34):
+    """The band over the head, with a dark gap round it so it stays apart from the lit head."""
     box = [14, 8, 242, 250]
-    d.arc(box, 190, 350, fill=0, width=34)            # dark gap round the band
-    d.arc([b + (10 if i < 2 else -10) for i, b in enumerate(box)], 192, 348, fill=255, width=14)  # the band
-    for cx in (30, 226):                              # ear cups
+    d.arc(box, 190, 350, fill=0, width=gap)
+    d.arc([b + (10 if i < 2 else -10) for i, b in enumerate(box)], 192, 348, fill=255, width=width)
+
+
+def headphones_classic(d):
+    """The first design: a thin band and a rounded-rectangle cup on each side."""
+    band(d)
+    for cx in (30, 226):
         d.rounded_rectangle([cx - 26, 96, cx + 26, 190], radius=20, fill=255)
         d.rounded_rectangle([cx - 15, 108, cx + 15, 178], radius=12, fill=0)
+
+
+def round_cups(d, cy=140):
+    """Tall oval ear cups: a lit shell, a dark cushion and a lit speaker bar in the middle."""
+    for cx in (28, 228):
+        d.ellipse([cx - 30, cy - 50, cx + 30, cy + 50], fill=255)
+        d.ellipse([cx - 19, cy - 38, cx + 19, cy + 38], fill=0)
+        d.rounded_rectangle([cx - 8, cy - 18, cx + 8, cy + 18], radius=8, fill=255)
+
+
+def headphones_round(d):
+    """Tall oval cups with a speaker bar and a chunkier band."""
+    band(d, width=20, gap=40)
+    round_cups(d)
+
+
+STYLES = {"classic": headphones_classic, "round": headphones_round}
+STYLE = "round"      # <- pick one of the names above
+
+
+def headphones(d):
+    STYLES[STYLE](d)
 
 
 def picture(eyes):

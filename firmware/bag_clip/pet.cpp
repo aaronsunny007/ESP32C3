@@ -45,18 +45,18 @@ Mood moodNow() {
 }
 
 // Hat by season and slot of the day. Two rows per season: the second is worn every other week.
-// Slots: morning, day, lunch, afternoon, evening (hours in config.h). Change a hat by naming
-// another OUTFIT_ constant from outfit_ids.h.
+// Slots: morning, day, lunch, afternoon, evening (hours in config.h). Three hats: a sprout,
+// a ball cap and a party hat. Change one by naming another OUTFIT_ constant from outfit_ids.h.
 enum Season : uint8_t { SPRING, SUMMER, AUTUMN, WINTER };
 static const uint8_t HATS[4][2][5] = {
-  /* spring */ {{OUTFIT_SPROUT, OUTFIT_CAP,    OUTFIT_CHEF, OUTFIT_FLOWER,   OUTFIT_PARTY},
-                {OUTFIT_FLOWER, OUTFIT_SUNHAT, OUTFIT_CHEF, OUTFIT_SPROUT,   OUTFIT_PARTY}},
-  /* summer */ {{OUTFIT_CAP,    OUTFIT_SUNHAT, OUTFIT_CHEF, OUTFIT_ICECREAM, OUTFIT_PARTY},
-                {OUTFIT_SUNHAT, OUTFIT_CAP,    OUTFIT_CHEF, OUTFIT_SUNHAT,   OUTFIT_ICECREAM}},
-  /* autumn */ {{OUTFIT_MAPLE,  OUTFIT_CAP,    OUTFIT_CHEF, OUTFIT_MAPLE,    OUTFIT_PARTY},
-                {OUTFIT_CAP,    OUTFIT_MAPLE,  OUTFIT_CHEF, OUTFIT_CAP,      OUTFIT_BEANIE}},
-  /* winter */ {{OUTFIT_BEANIE, OUTFIT_CAP,    OUTFIT_CHEF, OUTFIT_BEANIE,   OUTFIT_PARTY},
-                {OUTFIT_CAP,    OUTFIT_BEANIE, OUTFIT_CHEF, OUTFIT_BEANIE,   OUTFIT_BEANIE}},
+  /* spring */ {{OUTFIT_SPROUT, OUTFIT_SPROUT, OUTFIT_CAP,    OUTFIT_CAP,    OUTFIT_PARTY},
+                {OUTFIT_SPROUT, OUTFIT_CAP,    OUTFIT_CAP,    OUTFIT_SPROUT, OUTFIT_PARTY}},
+  /* summer */ {{OUTFIT_CAP,    OUTFIT_CAP,    OUTFIT_CAP,    OUTFIT_CAP,    OUTFIT_PARTY},
+                {OUTFIT_CAP,    OUTFIT_CAP,    OUTFIT_SPROUT, OUTFIT_CAP,    OUTFIT_CAP}},
+  /* autumn */ {{OUTFIT_SPROUT, OUTFIT_CAP,    OUTFIT_CAP,    OUTFIT_CAP,    OUTFIT_PARTY},
+                {OUTFIT_CAP,    OUTFIT_CAP,    OUTFIT_CAP,    OUTFIT_PARTY,  OUTFIT_PARTY}},
+  /* winter */ {{OUTFIT_CAP,    OUTFIT_CAP,    OUTFIT_CAP,    OUTFIT_PARTY,  OUTFIT_PARTY},
+                {OUTFIT_CAP,    OUTFIT_CAP,    OUTFIT_SPROUT, OUTFIT_CAP,    OUTFIT_PARTY}},
 };
 
 static Season seasonNow(const struct tm &t) {
