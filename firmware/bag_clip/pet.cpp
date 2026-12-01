@@ -43,6 +43,16 @@ Mood moodNow() {
   return MOOD_NORMAL;
 }
 
+uint8_t outfitNow() {
+  int h = clockHour();
+  if (h < 0 || between(h, NIGHT_FROM_HOUR, NIGHT_TO_HOUR)) return 0;   // no clock, or asleep in its cap
+  static const int FROM[] = {OUTFIT_SPROUT_HOUR, OUTFIT_CAP_HOUR, OUTFIT_CHEF_HOUR, OUTFIT_SUN_HOUR, OUTFIT_PARTY_HOUR};
+  uint8_t worn = 0;
+  for (uint8_t i = 0; i < sizeof(FROM) / sizeof(FROM[0]); i++)
+    if (h >= FROM[i]) worn = i + 1;        // the latest hat whose hour has come
+  return worn;
+}
+
 void petBegin() {
   store.begin("panda", false);
   fedDay = store.getInt("fedDay", -1);

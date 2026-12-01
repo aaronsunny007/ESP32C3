@@ -16,6 +16,10 @@ enum Mood : uint8_t { MOOD_NORMAL, MOOD_MORNING, MOOD_LUNCH, MOOD_NIGHT };
 Mood moodNow();                      // MOOD_NORMAL when the time is unknown
 
 // Feeding. Kept in flash, so it survives sleep and switching off.
+// The panda's hat by time of day (hours in config.h). 0 = none, else 1 + the hat's number
+// in outfit_img.h (sprout, cap, chef, sun hat, party hat).
+uint8_t outfitNow();
+
 enum FeedResult : uint8_t { FEED_YUM, FEED_FULL, FEED_NO_CLOCK };
 void       petBegin();
 FeedResult petFeed();                // FEED_FULL: already fed today

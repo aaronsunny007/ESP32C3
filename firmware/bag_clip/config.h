@@ -94,6 +94,14 @@
 #define LUNCH_TO_HOUR     14
 #define NIGHT_FROM_HOUR   22    // sleeps in its sleep cap, "Good night"
 #define NIGHT_TO_HOUR      6
+// The panda's hat changes through the day: each one is worn from its hour until the next
+// one starts (hats in outfit_img.h, made by tools/make_panda_outfits.py). At night it wears
+// the sleep cap instead; with no clock yet (phone not connected since switch-on) no hat.
+#define OUTFIT_SPROUT_HOUR  6     // bamboo sprout
+#define OUTFIT_CAP_HOUR     9     // ball cap
+#define OUTFIT_CHEF_HOUR   12     // chef hat for lunch
+#define OUTFIT_SUN_HOUR    14     // straw sun hat
+#define OUTFIT_PARTY_HOUR  18     // party hat
 #define PET_HUNGER_ENABLED 1    // 0: the panda never gets hungry
 #define HUNGRY_FROM_HOUR   9    // not fed today (menu -> Feed panda): sad and hungry from this hour
 #define PAT_SHOW_MS     2500UL  // one tap on the idle panda: it giggles this long
