@@ -6,7 +6,8 @@ It's two parts that click together, with no screws:
 - **front** (print in white): the screen window and a paw pressed into the front. The paw
   is the touch spot, because the TTP223 sits right behind it. A second, smaller paw is cut
   right through the left side (seen from the front): the sound grille for the buzzer.
-- **back** (print in black): the ears and the slots for the badge clip's strap. The same
+- **back** (print in black): the ears, a closed ring above the head for a keyring or a bag
+  strap, and the slots for a badge clip's strap. The same
   file also holds the panda's face: two eye patches and a nose, small loose pieces laid
   next to the back. They print in black with it and are glued onto the white front, so
   the clip looks like a panda: the screen sits between the droopy black eye patches, and
@@ -16,7 +17,8 @@ It's two parts that click together, with no screws:
 
 | | 0.96" screen | 1.3" screen |
 |---|---|---|
-| Size (width x height x thickness) | 42 x 47 x 19 mm, 54 mm tall with the ears | 46 x 53 x 19 mm, 60 mm tall with the ears |
+| Body (width x height x thickness) | 42 x 47 x 20 mm | 50 x 55 x 20 mm |
+| Overall, ears and ring included | 45 x 59 mm | 53 x 67 mm |
 | Files to upload | `stl/panda_case_front_096.stl` + `stl/panda_case_back_096.stl` | `stl/panda_case_front_13.stl` + `stl/panda_case_back_13.stl` |
 
 Order only the pair that matches the screen you'll fit.
@@ -26,7 +28,14 @@ If the printing service takes only one file, upload `stl/panda_case_plate_096.st
 one colour: choose white and colour the ears, eye patches and nose with a black paint marker, or ask the
 service whether it can print the back in black.
 
-## Before you order: measure 5 things
+## How tight is it?
+
+Every pocket is cut `slack` (0.3 mm) larger than its part on each side, so things drop in
+rather than press in, and print tolerance has somewhere to go. Glue and foam tape take the
+slack up, exactly as they already do for the screen and the touch board. The one fit that
+is deliberately tight is the join between the two halves: that is a snap, set by `fit`.
+
+## Before you order: measure these
 
 The case is built around typical sizes for these parts. Most cheap boards match, but some
 are off by about 1 mm, so measure yours with a ruler once they arrive:
@@ -35,11 +44,16 @@ are off by about 1 mm, so measure yours with a ruler once they arrive:
 |---|---|---|
 | Screen board (pins along the top) | 0.96": 27.3 x 27.8 mm, 1.3": 35.4 x 33.5 mm | `pcb` |
 | Screen glass | 0.96": 26.7 x 19.3 mm, 1.3": 34.5 x 23.0 mm | `glass` |
-| Board top edge down to the top edge of the glass | 0.96": 4.3 mm, 1.3": 4.6 mm | `glass_top` |
 | LiPo (with its little circuit board on the end) | 20 x 42 mm, no thicker than 6.3 mm | `batt` |
 | TP4056 charger board | 17.3 x 28 mm | `chg` |
+| Buzzer | 12 mm across; 1.3": up to 5 mm tall, 0.96": a flat disc only | `buzz_d`, `buzz_h` |
 
-If they're all within about 0.5 mm, order the files as they are. If one is further off,
+**You no longer have to measure `glass_top`** (board top edge down to the top of the glass).
+Nobody publishes it and it is awkward to measure, so the case stops depending on it: the
+glass seats in its pocket and the board rides up or down to suit, with 3 mm of headroom
+above it on the 1.3". Anything from about 2 to 7.6 mm works.
+
+If the rest are within about 0.5 mm, order the files as they are. If one is further off,
 send me the numbers and I'll update the files. If you have OpenSCAD, you can also change
 them yourself and run `sh case/export.sh`.
 
@@ -58,8 +72,10 @@ upload STL").
   - 0.2 mm layers (0.12–0.16 mm looks nicer), 3 walls, 20 % infill.
   - No supports needed. The files are already laid flat in the right way: the front
     part face down, and the back part back down with the ears pointing up.
-- **Size check:** the service shows the part size after upload. It should match the
-  table above (front about 42 x 47 x 17 mm for the 0.96").
+- **Size check:** the service shows the part size after upload. The **front** should match
+  the body size in the table above (50 x 55 x 18 mm for the 1.3"). The **back** will read
+  much taller than the case — about 53 x 90 mm — and that is correct: the three little face
+  pieces lie on the plate below the back, so they are inside its bounding box.
 
 ## Putting it together
 
@@ -73,17 +89,23 @@ Do this after pre-flight stages 1–5 pass (`PROJECT.md`), so you only close a c
    and glue with a drop of superglue. Press the nose into its pocket under the screen
    with a drop of superglue too. Keep glue off the screen window.
 3. **Touch sensor.** Glue the TTP223 into the shallow pocket behind the paw, with the
-   flat touch-pad side against the plastic. It senses through the 1–1.4 mm of plastic left
-   there.
+   flat touch-pad side against the plastic. It senses through the 0.9 mm of plastic left
+   there — it reads a finger through it and never needs pressing.
 4. **Slide switch.** Push its lever out through the slot on the right side (seen from
    the front). Glue the switch between the two ribs.
-5. **Buzzer** (12 mm piezo disc). Drop it between the three little nubs on the inside of
-   the left wall, over the paw-shaped holes, brass side against the wall. Glue it only
-   round the edge, so the middle can still vibrate.
+5. **Buzzer.** Drop it into the round cup on the inside of the left wall, over the
+   paw-shaped holes, face against the wall. On the 1.3" the cup takes an active can up to
+   12 mm across and 5 mm tall; on the 0.96" only a flat piezo disc fits, held by three
+   nubs. Glue it round the rim only, never across its face, or it cannot vibrate.
 6. **Battery.** Wrap it in Kapton or electrical tape and foam-tape it to the back of the
    screen board.
 7. **Charger and ESP32.** Stick both, components facing the battery, onto the inside of
    the black back with thin double-sided tape:
+   - **Tape at the edges of each board only, never a pad across the middle.** BOOT and
+     RESET are on the face that looks at the cell. Anything holding BOOT down when the
+     board resets puts it into download mode and the clip looks dead. The two ribs
+     moulded beside the boards are there to take the cell's weight for the same reason —
+     don't trim them off.
    - The charger goes on the right (seen from the front), the ESP32 on the left.
    - Their USB-C sockets face down, against the bottom edge, and their top edges sit
      against the little stops.
@@ -94,11 +116,11 @@ Do this after pre-flight stages 1–5 pass (`PROJECT.md`), so you only close a c
 8. **Close.** Fold the wires in and press the back on until it clicks.
    - If it's loose, put a strip of thin double-sided tape on the lip.
    - To open it again, pry gently at the bottom edge next to the USB openings.
-9. **Badge clip.** Thread its strap in through one slot on the back, out of the other,
-   and snap it.
-   - This keeps the metal clip above the head, away from the ESP32's antenna.
-   - If your clip has no strap, glue its plate to the flat back below the heart with
-     epoxy.
+9. **Hanging it up.** Thread a keyring or a split ring through the closed ring above the
+   head. Prefer a nylon ring: a steel one sits close to the ESP32-C3's antenna.
+   - There are still two slots in the back for a badge clip's strap, if you'd rather use
+     one. Thread it in through one slot and out of the other. That keeps the metal clip
+     above the head, away from the antenna.
 
 **Charging:** use the opening on the right, marked with a little lightning bolt; that's
 the TP4056. The left opening is the ESP32's socket, for uploading new firmware.
@@ -112,3 +134,6 @@ the TP4056. The left opening is the ESP32's socket, for uploading new firmware.
   in OpenSCAD.
 - The file checks that everything fits: OpenSCAD stops with a message if a size change
   makes a part hit a corner.
+- The hook is 4.6 mm thick so it can't snap, which means it reaches forward past the back
+  plate. The front has a matching notch in its top wall for it to sit in — without that
+  the two halves don't close, so don't remove it if you edit the outline.
