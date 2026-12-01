@@ -102,10 +102,9 @@ def draw_flower(d):
 
 
 def draw_maple(d):
-    half = [1, 2, 3, 2, 5, 7, 6, 8, 6, 3, 1]                                      # half width per row, from the tip
-    rows(d, [(y, 12 - h, 11 + h) for y, h in enumerate(half)])
-    rows(d, [(y, 11, 12) for y in range(11, 15)])                                 # stem
-    for y in range(3, 10):                                                        # a dark vein down the middle
+    half = [1, 2, 3, 2, 5, 7, 6, 8, 6, 4, 2, 1]                                   # half width per row, from the tip
+    rows(d, [(y, 12 - h, 11 + h) for y, h in enumerate(half)])                    # a leaf sitting on the head
+    for y in range(3, 11):                                                        # a dark vein down the middle
         d.point((11, y), fill=0)
 
 
@@ -122,7 +121,7 @@ def draw_icecream(d):
 # name, drawing, comment (the order is the OUTFIT_ numbers: 0 = none, 1.. below)
 OUTFITS = [("SPROUT", draw_sprout, 0), ("CAP", draw_cap, 3), ("CHEF", draw_chef, 0),
            ("SUNHAT", draw_sunhat, 0), ("PARTY", draw_party, 0),
-           ("BEANIE", draw_beanie, 2, True), ("FLOWER", draw_flower, 1, True), ("MAPLE", draw_maple, 1, True),
+           ("BEANIE", draw_beanie, 2, True), ("FLOWER", draw_flower, 1, True), ("MAPLE", draw_maple, 3, True),
            ("ICECREAM", draw_icecream, 0, True)]   # last number: pixels to move down
 
 

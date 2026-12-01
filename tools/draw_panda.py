@@ -70,9 +70,9 @@ def held_paw(d, x, y):
     paw_ball(d, x, y, 30)
 
 
-def wave_paw(d, x, y):
-    """A short arm from the right shoulder up to a round paw beside the face."""
-    limb(d, [(196, 242), (x, y + 18)])
+def wave_paw(d, x, y, left=False):
+    """A short arm from a shoulder up to a round paw beside the face (the right one, or the left)."""
+    limb(d, [(60 if left else 196, 242), (x, y + 18)])
     paw_ball(d, x, y, 30)
 
 
@@ -137,10 +137,9 @@ def pose(eyes="open", mouth="smile", wave=None, stick=None, zs=0, left=None, rig
         elif kind == "closed": closed_eye(d, side)
         elif kind == "heart": heart_eye(d, side)
         elif isinstance(kind, tuple) and kind[0] == "dizzy": dizzy_eye(d, side, kind[1])
-    if arms:                                              # both arms up (stretch)
-        for sx, (ax, ay) in ((60, arms[0]), (196, arms[1])):
-            limb(d, [(sx, 242), (ax, ay + 18)], 52, 28)
-            paw_ball(d, ax, ay, 28)
+    if arms:                                              # both paws up beside the face (stretch)
+        wave_paw(d, arms[0][0], arms[0][1], left=True)
+        wave_paw(d, arms[1][0], arms[1][1])
     if sneeze:
         puffs(d)
     if notes:
@@ -179,7 +178,7 @@ def main():
         pose(right="closed"),                                     # 13 wink
         pose(left="happy", right="happy", notes=(104, 4)),        # 14 humming, note low
         pose(left="happy", right="happy", notes=(124, -8), dy=-6),  # 15 humming, note high
-        pose(eyes="closed", mouth="open", arms=((30, 104), (226, 104))),  # 16 stretch and yawn
+        pose(eyes="closed", mouth="open", arms=((40, 140), (216, 140))),  # 16 stretch and yawn
         pose(eyes="closed", mouth="open", dy=-10),                # 17 head back (about to sneeze)
         pose(eyes="closed", mouth="open", sneeze=True, dy=8),     # 18 ACHOO
         pose(left=("dizzy", 0), right=("dizzy", 0)),              # 19 dizzy
