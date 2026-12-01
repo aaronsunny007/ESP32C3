@@ -14,7 +14,7 @@ Source of truth for the hardware: *Spotify Bag Clip Complete Guide v6* (in `docs
 | Firmware v2 (Bluetooth setup, battery, panda, album art, queue, settings, OTA) | Written 25 Nov 2026, superseded by v3 |
 | Firmware v3: Bluetooth only + Android app (Wi-Fi optional, off) | Written 25 Nov 2026. Firmware and APK build on GitHub (see "Build check"), **not yet tested on hardware or a phone** |
 | Animated idle panda + GIF converter (`tools/gif_to_frames.py`) | Written 25 Nov 2026. Compile checked on GitHub, **not yet seen on a real OLED** |
-| Parts ordered | Main parts ordered 24–25 Nov 2026 and **arrived 29 Nov 2026** (see "Parts"). Second shop run 29 Nov: **1.3" SH1106 OLED** (pins VCC, GND, SCK, SDA; no header soldered), jumper wires (M-M, F-F), 5 × 1N5819-type diodes, 5 resistors (look like 100 kΩ, to measure), a buzzer that turned out **active** (one tone only), multimeter. **Still to buy:** soldering iron kit (none yet; ESP32 pins and OLED wires are unsoldered), a **passive** buzzer or 12 mm piezo disc + 100 Ω resistor, breadboard, badge clip with strap, tapes, and the case print (**1.3" files**) |
+| Parts ordered | Main parts ordered 24–25 Nov 2026 and **arrived 29 Nov 2026** (see "Parts"). Second shop run 29 Nov: **1.3" SH1106 OLED** (pins VCC, GND, SCK, SDA; no header soldered), jumper wires (M-M, F-F), 5 × 1N5819-type diodes, 5 resistors (look like 100 kΩ, to measure), a buzzer that turned out **active** (one tone only), multimeter. The ₹251 soldering kit **arrived defective and was returned** (30 Nov), so there is still no iron and the ESP32 pins and OLED wires are unsoldered. **Still to buy:** see "Still to buy" below |
 | Pre-flight stage 1: USB & board | **Passed 29 Nov 2026** (Blink on GPIO 8, core 3.1.1). Notes: the first USB-C cable was charge-only; COM3–6 on the laptop are Bluetooth, the ESP32 is COM7; the factory firmware boot-looped, so the first upload needed BOOT held while plugging in, with Erase All Flash on |
 | Pre-flight stage 2: OLED & touch | **Screen works** (29 Nov 2026, 1.3" SH1106 at 0x3C, wires press-fitted, no solder; firmware shows the greeting and advertises over Bluetooth). Touch pad not wired yet: waiting for a breadboard |
 | Pre-flight stage 2: OLED & touch | To do |
@@ -23,7 +23,7 @@ Source of truth for the hardware: *Spotify Bag Clip Complete Guide v6* (in `docs
 | Pre-flight stage 5: battery smoke test + battery level | To do |
 | Enclosure + final assembly | Panda case designed 29 Nov 2026 (`case/`: white front with black eye patches and nose glued on, black back with ears, paw sound grille). **Not ordered yet.** A quote on iamRapid came to ₹366 incl. delivery (FDM PETG, front white, back black). Assembly to do |
 
-**Next step:** buy the missing parts (breadboard, jumper wires, diode, resistors, clip, foam tape, 1.3" OLED; see "Parts → Still to buy"). Meanwhile, install the Android app from the latest GitHub build on the Pixel and check it still shows the song after an hour with the phone locked. When the parts arrive, solder the SuperMini's headers and flash `firmware/bag_clip` for pre-flight stages 1–2.
+**Next step:** buy the **breadboard** and **M-F jumper wires** (₹90–160; see "Parts → Still to buy"). Those two alone unblock pre-flight stages 2–4, none of which need soldering. Meanwhile, install the Android app from the latest GitHub build on the Pixel and check it still shows the song after an hour with the phone locked. When the parts arrive, solder the SuperMini's headers and flash `firmware/bag_clip` for pre-flight stages 1–2.
 
 ## How the clip talks to your phone (Bluetooth only)
 
@@ -122,28 +122,33 @@ The two v1 sketches (`spotify_bag_clip_wifi`, `spotify_bag_clip_ble`) and the Wi
 | LiPo battery | 3.7 V 450 mAh Li-Po, 602040 | 177 | 602040 = about 6 × 20 × 40 mm: 10 mm longer than planned and longer than the OLED board (~27 mm), so the case gets a little longer or the cell sits under the ESP32. Runtime about the same as 500 mAh |
 | Slide switch | SPDT miniature slide switch | 6 | 3 pins |
 | Heat-shrink | Heat shrink sleeve tube, 4 mm, black, 1 m | 15 | |
-| Soldering kit | Walkers Beginners 10-in-1 mobile soldering kit | 251 | Check it has solder wire and flux; if there's no flux, buy a small tin of flux paste |
+| ~~Soldering kit~~ | ~~Walkers Beginners 10-in-1 mobile soldering kit~~ | ~~251~~ | **Arrived defective, returned 30 Nov 2026 and refunded.** A replacement is in "Still to buy" below |
 
-Ordered so far: **₹868**.
+Ordered so far: **₹868**, less the ₹251 refund for the soldering kit = **₹617** kept.
 
 ### Still to buy
 
+Updated 1 Dec 2026. The 29 Nov shop run covered the diode, resistors, 1.3" OLED and
+multimeter, so those have come off this list. Buy the two marked **blocking** first.
+
 | Part | Search for | Qty | Why | ₹ |
 |---|---|---|---|---|
-| **Schottky diode 1N5819** (or SS14 / SS34 if you're happy with SMD) | "1N5819 Schottky diode" | pack of 5–10 | Stops USB on the ESP32 back-feeding the battery (Step B). 1 A, through-hole; the stripe marks the cathode | 5–10 |
-| **2 × 100 kΩ resistors** | "100K ohm 1/4W resistor" (1% metal film if possible) | 2 (a pack) | Battery level reading (Step B2) | 5–10 |
-| Breadboard | "400 point half size breadboard" | 1 | The ESP32 has one `3.3` and one `G` pin but the OLED and touch sensor both need them: the breadboard's + / − strips let them share (Step A) | 50–80 |
-| Jumper wires | "jumper wires 3 types male male female 40 pin" (one set each of M-M, M-F, F-F) | 1 set | M-M from ESP32 to the + / − strips, M-F from the breadboard to the OLED and sensor pins. Female-to-female alone can't do the bench test | 80–150 |
-| Badge clip | "metal alligator badge clip" | 1 | Attaches the clip to the bag | 10–30 |
+| **Breadboard** (blocking) | "400 point half size breadboard" | 1 | The ESP32 has one `3.3` and one `G` pin but the OLED and touch sensor both need them: the breadboard's + / − strips let them share (Step A). Pre-flight stage 2 (touch) waits on this | 50–80 |
+| **M-F jumper wires** (blocking) | "jumper wires male to female 40 pin" | 1 set | The 29 Nov run got M-M and F-F only. M-F is what reaches the OLED and TTP223 pins from the breadboard | 40–80 |
+| **Passive piezo buzzer** | "12mm piezo disc" or "passive piezo buzzer" (**not** "active buzzer") | 1 | The buzzer bought on 29 Nov turned out active: one fixed tone, so none of the 23 tunes in `sound.h` can play. Add one 100 Ω resistor (GPIO 10) | 10–20 |
+| **Soldering iron** | "60W soldering iron temperature adjustable kit" | 1 | The ₹251 10-in-1 kit arrived defective and was returned. Needed for stage 5 (battery, 10 joints) and final assembly only — stages 2–4 do not need it. A fixed 25 W iron will do but struggles on the TP4056 ground pad. Check it includes solder wire and a stand | 400–700 |
+| Flux paste | "soldering flux paste" | 1 | Only if the new iron kit has none | 30–60 |
+| **Keyring / split ring** | "split key ring 25mm", nylon if you can find one | 1 | Replaces the badge clip: the Path A case restyle (30 Nov) prints the loop into the front part. Nylon preferred — a steel ring sits close to the ESP32-C3 antenna | 10–20 |
 | Double-sided foam tape | "double sided foam tape" | 1 | Holds the sandwich stack together (Step C) | 20–50 |
-| Kapton or electrical tape | "kapton tape" / "electrical insulation tape" | 1 | Wraps the LiPo (skip if the soldering kit has tape) | 20–60 |
-| Flux paste | "soldering flux paste" | 1 | Only if the soldering kit has none | 30–60 |
+| Kapton or electrical tape | "kapton tape" / "electrical insulation tape" | 1 | Wraps the LiPo (skip if the new iron kit includes some) | 20–60 |
 | 100 nF capacitor (optional) | "104 ceramic capacitor" | 1 | Steadier battery reading | 2 |
-| Passive piezo buzzer (for sound) | "12mm piezo disc" or "passive piezo buzzer" (not "active buzzer") | 1 | Sounds, tunes and Ring my clip (GPIO 10). A thin disc fits the case; plus one 100 Ω resistor | 10–20 |
-| **1.3" OLED** (bigger screen, upgrade for the 0.96") | "1.3 inch OLED I2C SH1106 128x64 4 pin" (white or blue) | 1 | Same 128 × 64 pixels as the 0.96", just physically bigger, so every screen stays the same, only larger. Must be **I2C, 4 pins** (GND, VCC, SCL, SDA) and **SH1106** (most 1.3" boards are). Wires exactly like the 0.96". Firmware: set `#define OLED_TYPE OLED_SH1106` in `config.h` (and install the Adafruit SH110X library), or flash the `bag_clip-firmware-ble-sh1106` file from the GitHub build, which is made that way. The module is about 35 × 33 mm (the 0.96" is about 27 × 27 mm), so the case gets a few mm bigger; it uses a little more battery | 250–350 |
-| Multimeter (optional, recommended) | "digital multimeter DT830" | 1 | Battery calibration (`BATT_CAL`) and checking sleep current after removing the power LED (Step B3) | 150–250 |
+| **Case print** (1.3" files) | upload the STLs to a 3D printing service | 1 set | PETG, 0.2 mm layers, 4 walls, no supports. iamRapid quoted ₹366 for the old two-colour pair; the Path A restyle is one colour, so it should come in under that. **Do not order yet — the keychain restyle is still on paper** | ~300 |
 
-Stages 1–2 of the pre-flight checklist only need the board, OLED, touch sensor, breadboard and jumper wires. Step-by-step 3D build guide (bench test, soldered wiring, assembly, soldering basics): https://claude.ai/artifact/6hmrLLUdS83oHmUgmjvU4m (private to the repo owner unless shared). The diode and resistors aren't needed until stage 5.
+Rough total: **₹900–1,400** including the print, or **₹90–160** for just the two blocking parts.
+
+Dropped from this list because the Path A keychain replaces it: metal alligator badge clip with strap.
+
+Stages 1–4 of the pre-flight checklist need no soldering: just the board, OLED, touch sensor, breadboard and jumper wires. Step-by-step 3D build guide (bench test, soldered wiring, assembly, soldering basics): https://claude.ai/artifact/6hmrLLUdS83oHmUgmjvU4m (private to the repo owner unless shared). The diode and resistors aren't needed until stage 5.
 
 ## Safety rules (read before wiring)
 
