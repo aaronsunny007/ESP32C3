@@ -23,11 +23,11 @@
 #include <WiFi.h>
 #endif
 
-// 400 kHz I2C during and after a frame. A full frame then takes ~23 ms.
+// 100 kHz I2C: reliable over breadboard jumper wires. A full frame takes ~90 ms.
 #if OLED_TYPE == OLED_SH1106
-static Adafruit_SH1106G display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1, 400000UL, 400000UL);
+static Adafruit_SH1106G display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1, 100000UL, 100000UL);
 #else
-static Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1, 400000UL, 400000UL);
+static Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1, 100000UL, 100000UL);
 #endif
 static unsigned long lastFrame = 0;
 static uint32_t shownTrackVersion = 0;
@@ -45,6 +45,7 @@ static const uint8_t ICON_NOTE[]  PROGMEM = {0x1E, 0x12, 0x12, 0x12, 0x76, 0xF6,
 static const uint8_t ICON_HEART[] PROGMEM = {0x6C, 0xFE, 0xFE, 0x7C, 0x38, 0x10, 0x00};
 
 bool uiBegin() {
+  delay(300);                 // let the panel's own power-on reset finish
   Wire.begin(OLED_SDA, OLED_SCL);
 #if OLED_TYPE == OLED_SH1106
   if (!display.begin(OLED_ADDR, true)) {
