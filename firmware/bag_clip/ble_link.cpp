@@ -12,7 +12,7 @@ static String lastStatusText;
 static int connections = 0;
 static const uint16_t NO_CONN = 0xFFFF;
 static volatile uint16_t phoneConn = NO_CONN;   // the connection paired with the PIN
-static volatile bool slowParams = false;        // it's on the idle (slower) connection settings
+static BleTier tier = BLE_TIER_FAST;            // which connection speed the link is on
 
 // Connections that haven't finished PIN pairing yet. Anything still unpaired after
 // UNPAIRED_KICK_MS is dropped, so a stray device can't sit on the clip and lock the phone out.
@@ -49,7 +49,7 @@ class ServerCallbacks : public NimBLEServerCallbacks {
   void onDisconnect(NimBLEServer *, NimBLEConnInfo &info, int) override {
     stateLock();
     pendingRemove(info.getConnHandle());
-    if (info.getConnHandle() == phoneConn) { phoneConn = NO_CONN; slowParams = false; }
+    if (info.getConnHandle() == phoneConn) { phoneConn = NO_CONN; tier = BLE_TIER_FAST; }
     AppState &s = stateRef();
     s.blePasskey = 0;
     connections = max(0, connections - 1);
@@ -83,7 +83,7 @@ class ServerCallbacks : public NimBLEServerCallbacks {
     NimBLEDevice::stopAdvertising();   // the phone is in; saves power
     // Paired with the PIN: switch to a slow, low-power connection.
     phoneConn = info.getConnHandle();
-    slowParams = false;
+    tier = BLE_TIER_FAST;   // a new link starts on the fast settings
     server->updateConnParams(info.getConnHandle(), BLE_CONN_MIN_INTERVAL, BLE_CONN_MAX_INTERVAL,
                              BLE_CONN_LATENCY, BLE_CONN_TIMEOUT);
   }
@@ -246,13 +246,22 @@ void bleBegin() {
 
 bool bleHasBonds() { return NimBLEDevice::getNumBonds() > 0; }
 
-void bleSetIdle(bool idle) {
+static const char *TIER_NAMES[] = {"fast", "idle", "off"};
+
+const char *bleTierName() { return TIER_NAMES[tier]; }
+
+void bleSetTier(BleTier want) {
   uint16_t h = phoneConn;
-  if (h == NO_CONN || idle == slowParams) return;
-  slowParams = idle;
-  if (idle) NimBLEDevice::getServer()->updateConnParams(h, BLE_IDLE_MIN_INTERVAL, BLE_IDLE_MAX_INTERVAL, BLE_IDLE_LATENCY, BLE_CONN_TIMEOUT);
-  else      NimBLEDevice::getServer()->updateConnParams(h, BLE_CONN_MIN_INTERVAL, BLE_CONN_MAX_INTERVAL, BLE_CONN_LATENCY, BLE_CONN_TIMEOUT);
-  Serial.printf("[ble] %s connection\n", idle ? "idle (slow)" : "fast");
+  if (h == NO_CONN || want == tier) return;
+  tier = want;
+  uint16_t mn, mx, lat;
+  switch (want) {
+    case BLE_TIER_OFF:  mn = BLE_OFF_MIN_INTERVAL;  mx = BLE_OFF_MAX_INTERVAL;  lat = BLE_OFF_LATENCY;  break;
+    case BLE_TIER_IDLE: mn = BLE_IDLE_MIN_INTERVAL; mx = BLE_IDLE_MAX_INTERVAL; lat = BLE_IDLE_LATENCY; break;
+    default:            mn = BLE_CONN_MIN_INTERVAL; mx = BLE_CONN_MAX_INTERVAL; lat = BLE_CONN_LATENCY; break;
+  }
+  NimBLEDevice::getServer()->updateConnParams(h, mn, mx, lat, BLE_CONN_TIMEOUT);
+  Serial.printf("[ble] %s connection\n", TIER_NAMES[want]);
 }
 
 bool bleSendToPhone(Command c) {

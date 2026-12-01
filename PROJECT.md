@@ -62,7 +62,7 @@ What you gain: no hotspot, no Spotify developer app or keys, no Premium needed f
 
 What you give up: the phone needs the Bag Clip app, and it has to be within Bluetooth range (a few metres; fine in a bag).
 
-**Battery on the clip.** The CPU runs at 80 MHz, and after pairing the clip asks for a slow connection (an exchange every 100–150 ms; the clip may skip up to 4 of them when idle). The OLED is now one of the bigger loads. Firmware 3.2.0 adds four more savings: (1) a minute after the panda dims, the **screen switches off** while staying connected, and a tap turns it straight back on (that tap does nothing else); (2) a picture is only sent to the screen when it changed; (3) after 15 s with nothing playing and no touch, the clip asks for an **even slower connection** (every 500 ms, may skip 2), and goes back to the fast one on a touch or when a song plays; (4) the radio sends at +3 dBm instead of +9, and the main loop dozes for 100 ms at a time while the screen is dim or off (a touch interrupt wakes it at once). The chip's automatic light sleep isn't available, because the Arduino ESP32 build has power management switched off. When nothing has played for the sleep time (default 5 min) the clip goes into deep sleep **even if the phone is connected**; tap it and the app reconnects by itself within a second or two. Real numbers still need measuring on the hardware.
+**Battery on the clip.** The CPU runs at 80 MHz, and after pairing the clip asks for a slow connection (an exchange every 100–150 ms; the clip may skip up to 4 of them when idle). The OLED is now one of the bigger loads. Firmware 3.2.0 adds four more savings: (1) a minute after the panda dims, the **screen switches off** while staying connected, and a tap turns it straight back on (that tap does nothing else); (2) a picture is only sent to the screen when it changed; (3) after 15 s with nothing playing and no touch, the clip asks for an **even slower connection** (every 500 ms, may skip 2), and goes back to the fast one on a touch or when a song plays; (4) the radio sends at +3 dBm instead of +9, and the main loop dozes for 100 ms at a time while the screen is dim or off (a touch interrupt wakes it at once). **Note (1 Dec 2026 review):** the dim, screen-off and dozing behaviour only applied to the idle panda screen, so an unpaired clip sat on "Set me up!" at full brightness with a 200 Hz loop for 10 minutes. Now fixed: every static screen dims, switches off and dozes. The chip's automatic light sleep isn't available, because the Arduino ESP32 build has power management switched off. When nothing has played for the sleep time (default 5 min) the clip goes into deep sleep **even if the phone is connected**; tap it and the app reconnects by itself within a second or two. Real numbers still need measuring on the hardware.
 
 ### iPhone
 
@@ -81,6 +81,12 @@ esp32c3/
 │   └── images/panda_idle.gif, panda_idle_preview.gif, panda_poses.png
 ├── firmware/bag_clip/        ← the firmware (one Arduino sketch, several tabs)
 │   ├── bag_clip.ino          ← setup/loop, touch, sleep, sending taps to the phone
+│   ├── menu.cpp/.h           ← the hold-to-open menu and its items
+│   ├── dino.cpp/.h           ← Panda run (the jumping game)
+│   ├── pet.cpp/.h            ← petting, moods and the daily feeding streak
+│   ├── sound.cpp/.h          ← the piezo: clicks, tunes, Ring my clip
+│   ├── motivation.h          ← the Motivation lines (edit freely)
+│   ├── greeting_img.h, mood_img.h, music_img.h  ← generated images (see tools/)
 │   ├── config.h              ← pins, timings, defaults, OLED_TYPE switch  (edit for hardware changes)
 │   ├── ble_link.cpp/.h       ← Bluetooth service: song in, taps out, settings, status
 │   ├── ui.cpp/.h             ← every screen, icons, scrolling

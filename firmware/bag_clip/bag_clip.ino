@@ -265,6 +265,36 @@ void setup() {
   markActivity();
 }
 
+// Where the battery actually goes. A multimeter in series at the switch gives the current
+// for one state; this gives the share of time spent in each, so the two together predict
+// mAh per day. Printed over USB only -- it costs nothing when nothing is listening.
+// Set DUTY_REPORT_MS 0 in config.h to switch it off.
+static void dutyReport(unsigned long now, Screen screen, const AppState &st,
+                       bool dim, bool off, unsigned long dozed) {
+#if DUTY_REPORT_MS
+  static unsigned long bright = 0, dimmed = 0, dark = 0, playing = 0, doze = 0;
+  static unsigned long lastTick = 0, lastPrint = 0, drawsAt = 0;
+  if (lastTick == 0) { lastTick = lastPrint = now; return; }
+  unsigned long slice = now - lastTick;
+  lastTick = now;
+  if (off) dark += slice; else if (dim) dimmed += slice; else bright += slice;
+  if (st.playing) playing += slice;
+  doze += dozed;
+
+  if (now - lastPrint < DUTY_REPORT_MS) return;
+  unsigned long span = now - lastPrint;
+  if (span == 0) return;
+  unsigned long draws = uiDrawCount();
+  Serial.printf("[duty] up=%lus on=%lu%% dim=%lu%% off=%lu%% play=%lu%% draws=%lu doze=%lu%% ble=%s scr=%d\n",
+                now / 1000, bright * 100 / span, dimmed * 100 / span, dark * 100 / span,
+                playing * 100 / span, draws - drawsAt, doze * 100 / span,
+                bleTierName(), (int)screen);
+  bright = dimmed = dark = playing = doze = 0;
+  drawsAt = draws;
+  lastPrint = now;
+#endif
+}
+
 void loop() {
   handleTouch();
   batteryUpdate();
@@ -298,7 +328,8 @@ void loop() {
   if (st.playing || st.blePasskey) lastActivity = now;
   if (st.playing) lastPlayingAt = now;
   // Nothing playing and no touch for a while: a slower Bluetooth connection (config.h).
-  bleSetIdle(now - lastActivity > BLE_IDLE_AFTER_MS);
+  bleSetTier(screenIsOff ? BLE_TIER_OFF
+                         : (now - lastActivity > BLE_IDLE_AFTER_MS ? BLE_TIER_IDLE : BLE_TIER_FAST));
 
   // Greeting screens stay until tapped. Bluetooth keeps running underneath; only a
   // pairing PIN is allowed to cover them (the phone needs to see it).
@@ -355,9 +386,14 @@ void loop() {
     else if (pct > BATT_WARN_PERCENT + 5) battWarned = false;
   }
 
-  // Dim the idle panda after a few seconds, and switch the screen off SCREEN_OFF_SEC
-  // later; anything else is shown at full brightness.
-  bool dim = screen == SCR_PANDA && settings.dimAfterSec > 0 && now - idleScreenSince > settings.dimAfterSec * 1000UL;
+  // Dim a screen that has sat still for a while, and switch it off SCREEN_OFF_SEC later.
+  // This used to apply to the idle panda only, so an unpaired clip sat on "Set me up!" at
+  // full brightness with a 200 Hz loop for ten minutes. A screen is "still" unless a song
+  // is actually playing (progress bar, scrolling) or the clip is ringing; the pairing PIN
+  // stays bright because you are reading it off the screen.
+  bool animating = (screen == SCR_NOW_PLAYING && st.playing) || soundRinging();
+  bool dimmable = !animating && screen != SCR_PASSKEY;
+  bool dim = dimmable && settings.dimAfterSec > 0 && now - idleScreenSince > settings.dimAfterSec * 1000UL;
   bool off = dim && SCREEN_OFF_SEC > 0 &&
              now - idleScreenSince > (settings.dimAfterSec + SCREEN_OFF_SEC) * 1000UL;
   if (off) {
@@ -379,8 +415,16 @@ void loop() {
   if (sleepMs > 0 && !st.playing && !st.blePasskey && now - lastActivity > sleepMs) {
     enterDeepSleep("Sleeping...", "Tap to wake");
   }
-  // Leave the CPU to the Bluetooth (and network) tasks. Dimmed or off, nothing on the
-  // screen moves, so the loop dozes longer: a touch (interrupt) or LOOP_IDLE_MS wakes it.
-  if (dim && !st.playing && !soundRinging()) ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(LOOP_IDLE_MS));
-  else delay(5);
+  // Leave the CPU to the Bluetooth task. Dimmed or off, nothing on the screen moves, so
+  // the loop dozes longer: a touch (interrupt) or LOOP_IDLE_MS wakes it. `dim` already
+  // excludes a playing song and a ringing clip.
+  unsigned long waited = 5;
+  if (dim) {
+    unsigned long t0 = millis();
+    ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(LOOP_IDLE_MS));
+    waited = millis() - t0;
+  } else {
+    delay(5);
+  }
+  dutyReport(now, screen, st, dim, off, waited);
 }

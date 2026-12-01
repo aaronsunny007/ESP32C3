@@ -18,5 +18,8 @@
 void bleBegin();
 void bleUpdate();                    // call from loop(): refreshes the status characteristic
 bool bleHasBonds();                  // a phone has paired before
-void bleSetIdle(bool idle);          // idle: ask the phone for the slower connection (config.h BLE_IDLE_*)
+// How often the clip and phone exchange packets. Slower = less battery, slower taps.
+enum BleTier : uint8_t { BLE_TIER_FAST, BLE_TIER_IDLE, BLE_TIER_OFF };   // config.h BLE_*_INTERVAL
+void bleSetTier(BleTier tier);
+const char *bleTierName();           // for the duty report
 bool bleSendToPhone(Command c);      // tell the app to play/pause/skip; false if the app isn't listening

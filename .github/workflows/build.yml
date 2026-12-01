@@ -46,6 +46,24 @@ jobs:
           name: bag_clip-firmware-${{ matrix.mode }}
           path: build/bag_clip.ino.bin
 
+  host-tests:
+    # Compiles the firmware's pure logic (settings validation, the battery maths) against
+    # small stubs in tests/host and runs the assertions. The only test in the project that
+    # actually executes firmware code -- everything else just proves it compiles.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and run
+        run: |
+          g++ -std=c++17 -Wall -Werror \
+            -I tests/host -I firmware/bag_clip -DBATT_FITTED=1 \
+            tests/host/test_logic.cpp \
+            firmware/bag_clip/battery.cpp \
+            firmware/bag_clip/settings.cpp \
+            -o host-tests
+          ./host-tests
+
   android-app:
     runs-on: ubuntu-latest
     steps:

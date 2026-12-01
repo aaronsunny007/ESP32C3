@@ -91,6 +91,9 @@ void uiOff() {
 // screen back on after uiOff().
 static uint32_t shownHash = 0;
 static bool shownValid = false;
+static unsigned long drawCount = 0;   // frames actually pushed to the OLED (duty report)
+unsigned long uiDrawCount() { return drawCount; }
+
 static void show() {
   if (!screenOn) { screenCommand(0xAF); screenOn = true; }
   const uint8_t *p = display.getBuffer();
@@ -99,6 +102,7 @@ static void show() {
   if (shownValid && h == shownHash) return;
   shownHash = h;
   shownValid = true;
+  drawCount++;
   display.display();
 }
 

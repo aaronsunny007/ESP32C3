@@ -13,6 +13,7 @@ Built on an ESP32-C3 SuperMini with a TTP223 touch sensor, powered by a 450 mAh 
 | [`PROJECT.md`](PROJECT.md) | Parts, wiring (including the battery divider), safety rules, how the phone link works, app setup, Bluetooth protocol, settings, pre-flight checklist and status |
 | [`firmware/bag_clip/`](firmware/bag_clip/) | The firmware |
 | [`phone-app/`](phone-app/) | The Bag Clip Android app (Kotlin) |
+| [`case/`](case/) | The panda case to 3D print: OpenSCAD source, ready-to-upload STLs, assembly guide |
 | [`tools/png_to_bitmap.py`](tools/png_to_bitmap.py) | Turn any picture into the idle-screen bitmap |
 | [`docs/Spotify_Bag_Clip_Complete_Guide_v6.pdf`](docs/Spotify_Bag_Clip_Complete_Guide_v6.pdf) | The original build guide |
 

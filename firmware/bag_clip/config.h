@@ -29,6 +29,13 @@
 #define BLE_IDLE_MIN_INTERVAL  400   // x 1.25 ms = 500 ms
 #define BLE_IDLE_MAX_INTERVAL  400
 #define BLE_IDLE_LATENCY         2
+// A third, slowest tier for when the screen is off: a tap with the screen off does nothing
+// but turn it back on, so a slower link costs nothing noticeable.
+#define BLE_OFF_MIN_INTERVAL   800   // x 1.25 ms = 1 s
+#define BLE_OFF_MAX_INTERVAL   800
+#define BLE_OFF_LATENCY          4   // may skip 4 -> ~5 s between exchanges
+// Serial duty-cycle report, for working out where the battery actually goes (0 = off).
+#define DUTY_REPORT_MS     10000UL
 // Radio transmit power in dBm (-12 to +9 on the C3; the chip's default is +9). The phone
 // is usually within a metre or two, so +3 is plenty and saves a little on every packet.
 // If the clip drops the connection when the phone is in a pocket, try 6 or 9.
@@ -60,7 +67,9 @@
 // 0 until the two 100k resistors (Step B2) are soldered on. Without them GPIO4 floats and
 // can read as a flat battery, so the clip would say "Battery low" and sleep on the bench.
 // Set to 1 at pre-flight stage 5, together with BATT_CAL.
+#ifndef BATT_FITTED            // -DBATT_FITTED=1 lets the host tests exercise the battery code
 #define BATT_FITTED      0
+#endif
 // 100k from battery+ to GPIO4, 100k from GPIO4 to GND  ->  ratio (100k+100k)/100k = 2.
 #define BATT_DIVIDER     2.0f
 // Multiply the reading by this after comparing with a multimeter (e.g. 4.02 V real / 3.95 V shown = 1.018).
@@ -115,15 +124,27 @@
 
 // ---------- Defaults for the settings page (stored in flash once changed) ----------
 #define DEFAULT_BRIGHTNESS  200    // OLED contrast 1-255
-#define DEFAULT_DIM_SEC       8    // dim the idle panda after this many seconds (0 = never)
-#define DEFAULT_SLEEP_MIN     5    // deep sleep after this many minutes with nothing playing (0 = never), even with the phone connected
+#define DEFAULT_DIM_SEC       5    // dim the idle panda after this many seconds (0 = never)
+// Deep sleep after this many minutes with nothing playing (0 = never), even with the phone
+// connected. 1 rather than 5: deep sleep costs roughly 200x less than sitting idle, and the
+// app reconnects a second or two after a tap, so this is the biggest single battery win
+// available without leaving the stock Arduino core.
+#define DEFAULT_SLEEP_MIN     1
 #define DEFAULT_SCROLL        3    // title scroll speed 1 (slow) - 5 (fast)
 #define DEFAULT_SHOW_ART   true    // black-and-white album art thumbnail
 #define DEFAULT_SOUND         2    // 0 off, 1 low, 2 high
 #define DIM_BRIGHTNESS        1    // contrast used when dimmed
 // Saving power while idle (bag_clip.ino):
-#define SCREEN_OFF_SEC       60    // seconds after dimming that the screen switches off (0 = stay dim).
+#define SCREEN_OFF_SEC       20    // seconds after dimming that the screen switches off (0 = stay dim).
                                    // Still connected: a tap turns it back on at once (that tap does
                                    // nothing else), unlike deep sleep, which needs a reconnect.
 #define LOOP_IDLE_MS        100    // dimmed or off, the main loop wakes this often (a touch wakes it
                                    // at once through an interrupt), instead of every 5 ms
+
+// ---------- Build-time sanity checks ----------
+// GPIO0-5 are the only pins that can wake the C3 from deep sleep.
+static_assert(TOUCH_PIN >= 0 && TOUCH_PIN <= 5, "TOUCH_PIN must be GPIO0-5 to wake from deep sleep");
+// The screen dims first and switches off later, so the off delay must be the longer one.
+static_assert(DEFAULT_DIM_SEC < DEFAULT_DIM_SEC + SCREEN_OFF_SEC, "SCREEN_OFF_SEC must be positive");
+static_assert(DIM_BRIGHTNESS < DEFAULT_BRIGHTNESS, "dimmed must be dimmer than normal");
+static_assert(BATT_CRITICAL_MV > BATT_MISSING_MV, "a critical battery must still read as present");
