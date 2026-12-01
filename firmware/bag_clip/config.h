@@ -57,10 +57,10 @@
 // the clip. Don't touch the pad for the first half second after switching on - the TTP223
 // calibrates itself then, and a finger on it at that moment makes it ignore your taps.
 #ifndef TOUCH_VCC_PIN              // (or pass -DTOUCH_VCC_PIN=5 to the compiler)
-#define TOUCH_VCC_PIN   -1         // e.g. 5
+#define TOUCH_VCC_PIN    5         // -1 = off (pad powered from the board's 3V3/G instead)
 #endif
 #ifndef TOUCH_GND_PIN
-#define TOUCH_GND_PIN   -1         // e.g. 1
+#define TOUCH_GND_PIN    1         // -1 = off
 #endif
 #define TOUCH_WARMUP_MS 500        // the TTP223's own calibration time after power-up
 
