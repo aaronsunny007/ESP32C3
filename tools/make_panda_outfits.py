@@ -3,7 +3,7 @@
 
 The panda's hats:
 
-  sprout, cap, party
+  sprout, cowboy, party
 
 Which one is worn when (time of day, season, odd/even week) is decided by the table in
 firmware/bag_clip/pet.cpp (outfitNow); the night is the sleep cap that is already part of the
@@ -48,12 +48,16 @@ def draw_sprout(d):
     d.line([(14 * S, 5 * S), (19 * S, 3 * S)], fill=0, width=S // 2)
 
 
-def draw_cap(d):
-    d.pieslice([4 * S, 1 * S, 20 * S, 17 * S], 180, 360, fill=255)                # dome
-    d.rectangle([4 * S, 8 * S, 20 * S, 9 * S + S // 2], fill=255)
-    d.rectangle([13 * S, 9 * S, 24 * S - 1, 11 * S], fill=255)                    # brim to the right
-    d.rectangle([4 * S, 6 * S, 20 * S, 7 * S], fill=0)                            # dark band
-    d.ellipse([11 * S, 0 * S, 13 * S, 2 * S], fill=255)                           # button
+def draw_cowboy(d):
+    """A cowboy hat, drawn pixel by pixel: a creased crown with a dark band and a wide brim
+    curled up at both ends."""
+    for y, spans in ((1, [(8, 10), (13, 15)]), (2, [(7, 16)]), (3, [(7, 16)]), (4, [(7, 16)]),
+                     (5, [(7, 16)]), (6, [(7, 16)]), (7, [(7, 16)]),
+                     (8, [(0, 2), (5, 18), (21, 23)]), (9, [(1, 22)]), (10, [(3, 20)]), (11, [(7, 16)])):
+        for x0, x1 in spans:
+            d.line([(x0, y), (x1, y)], fill=255)
+    d.line([(7, 6), (16, 6)], fill=0)                     # the hat band
+    d.point((11, 2), fill=0); d.point((12, 2), fill=0)    # the crease on top
 
 
 def draw_party(d):
@@ -71,7 +75,7 @@ def rows(d, spans, fill=255):
 
 
 # name, drawing, comment (the order is the OUTFIT_ numbers: 0 = none, 1.. below)
-OUTFITS = [("SPROUT", draw_sprout, 0), ("CAP", draw_cap, 3), ("PARTY", draw_party, 0)]   # last number: pixels to move down
+OUTFITS = [("SPROUT", draw_sprout, 0), ("COWBOY", draw_cowboy, 2, True), ("PARTY", draw_party, 0)]   # last number: pixels to move down
 
 
 def layers(fn, dy, native=False):

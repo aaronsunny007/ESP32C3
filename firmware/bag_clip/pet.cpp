@@ -46,17 +46,17 @@ Mood moodNow() {
 
 // Hat by season and slot of the day. Two rows per season: the second is worn every other week.
 // Slots: morning, day, lunch, afternoon, evening (hours in config.h). Three hats: a sprout,
-// a ball cap and a party hat. Change one by naming another OUTFIT_ constant from outfit_ids.h.
+// a cowboy hat and a party hat. Change one by naming another OUTFIT_ constant from outfit_ids.h.
 enum Season : uint8_t { SPRING, SUMMER, AUTUMN, WINTER };
 static const uint8_t HATS[4][2][5] = {
-  /* spring */ {{OUTFIT_SPROUT, OUTFIT_SPROUT, OUTFIT_CAP,    OUTFIT_CAP,    OUTFIT_PARTY},
-                {OUTFIT_SPROUT, OUTFIT_CAP,    OUTFIT_CAP,    OUTFIT_SPROUT, OUTFIT_PARTY}},
-  /* summer */ {{OUTFIT_CAP,    OUTFIT_CAP,    OUTFIT_CAP,    OUTFIT_CAP,    OUTFIT_PARTY},
-                {OUTFIT_CAP,    OUTFIT_CAP,    OUTFIT_SPROUT, OUTFIT_CAP,    OUTFIT_CAP}},
-  /* autumn */ {{OUTFIT_SPROUT, OUTFIT_CAP,    OUTFIT_CAP,    OUTFIT_CAP,    OUTFIT_PARTY},
-                {OUTFIT_CAP,    OUTFIT_CAP,    OUTFIT_CAP,    OUTFIT_PARTY,  OUTFIT_PARTY}},
-  /* winter */ {{OUTFIT_CAP,    OUTFIT_CAP,    OUTFIT_CAP,    OUTFIT_PARTY,  OUTFIT_PARTY},
-                {OUTFIT_CAP,    OUTFIT_CAP,    OUTFIT_SPROUT, OUTFIT_CAP,    OUTFIT_PARTY}},
+  /* spring */ {{OUTFIT_SPROUT, OUTFIT_SPROUT, OUTFIT_COWBOY, OUTFIT_COWBOY, OUTFIT_PARTY},
+                {OUTFIT_SPROUT, OUTFIT_COWBOY, OUTFIT_COWBOY, OUTFIT_SPROUT, OUTFIT_PARTY}},
+  /* summer */ {{OUTFIT_COWBOY, OUTFIT_COWBOY, OUTFIT_COWBOY, OUTFIT_COWBOY, OUTFIT_PARTY},
+                {OUTFIT_COWBOY, OUTFIT_COWBOY, OUTFIT_SPROUT, OUTFIT_COWBOY, OUTFIT_COWBOY}},
+  /* autumn */ {{OUTFIT_SPROUT, OUTFIT_COWBOY, OUTFIT_COWBOY, OUTFIT_COWBOY, OUTFIT_PARTY},
+                {OUTFIT_COWBOY, OUTFIT_COWBOY, OUTFIT_COWBOY, OUTFIT_PARTY,  OUTFIT_PARTY}},
+  /* winter */ {{OUTFIT_COWBOY, OUTFIT_COWBOY, OUTFIT_COWBOY, OUTFIT_PARTY,  OUTFIT_PARTY},
+                {OUTFIT_COWBOY, OUTFIT_COWBOY, OUTFIT_SPROUT, OUTFIT_COWBOY, OUTFIT_PARTY}},
 };
 
 static Season seasonNow(const struct tm &t) {

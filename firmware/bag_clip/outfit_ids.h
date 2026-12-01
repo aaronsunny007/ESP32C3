@@ -2,5 +2,5 @@
 #pragma once
 
 #define OUTFIT_SPROUT 1
-#define OUTFIT_CAP 2
+#define OUTFIT_COWBOY 2
 #define OUTFIT_PARTY 3
