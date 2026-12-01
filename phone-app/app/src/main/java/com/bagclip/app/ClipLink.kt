@@ -31,6 +31,9 @@ import java.util.UUID
 @SuppressLint("MissingPermission")   // every call is guarded by hasPermission() / try-catch
 object ClipLink {
     private const val TAG = "ClipLink"
+    private const val MTU_OP = -1            // inFlight marker for the MTU request
+    private const val RETRY_MIN_MS = 2_000L
+    private const val RETRY_MAX_MS = 60_000L
     private fun uuid(n: Int) = UUID.fromString("b4c1a00$n-6f1a-4a8e-9c3e-2f5d7a0e1c00")
     val SERVICE: UUID = uuid(0)
     private val SETTINGS = uuid(2)
@@ -47,11 +50,20 @@ object ClipLink {
     private var discovered = false            // services found
     private var ready = false                 // services found, bonded, listening for taps
     private val ops = ArrayDeque<() -> Boolean>()
-    private var busy = false
+    // Android allows one GATT operation at a time. inFlight holds the id of the operation
+    // waiting for its completion callback (0 = idle, MTU_OP = the MTU request that runs
+    // before service discovery). Ids let a completion arriving from a GATT we have already
+    // closed be told apart from the live one, so it cannot clear the flag under a live
+    // operation and leave two writes outstanding.
+    private var opSeq = 0
+    private var inFlight = 0
     private var nowPending: String? = null    // latest song text not yet written
     private var artPending: ByteArray? = null
     private var lastNow: String? = null       // what the clip has now (re-sent after reconnecting)
     private var lastArt: ByteArray? = null
+    // Reconnect backoff, used only after a hard failure (e.g. GATT status 133). A clean
+    // disconnect needs no backoff: autoConnect reconnects by itself.
+    private var retryMs = RETRY_MIN_MS
 
     /** Taps on the clip: "toggle", "play", "pause", "next", "prev", "refresh". */
     var onButton: ((String) -> Unit)? = null
@@ -91,13 +103,16 @@ object ClipLink {
         onChange?.invoke()
     }
 
-    /** Remember a clip found by the scan and pair with it (the phone asks for the PIN). */
+    /**
+     * Remember a clip found by the scan and connect to it. Pairing is NOT started here:
+     * asking to bond at the same moment as connectGatt makes the two race, which fails the
+     * bond or returns GATT status 133. [startSession] bonds once the services are up (and
+     * the BOND_BONDED broadcast continues from there), which is the order that works.
+     */
     fun use(device: BluetoothDevice) {
         prefs.edit().putString("address", device.address).apply()
         close()
-        try {
-            if (device.bondState == BluetoothDevice.BOND_NONE) device.createBond()
-        } catch (e: SecurityException) { Log.w(TAG, "createBond", e) }
+        retryMs = RETRY_MIN_MS
         connect()
     }
 
@@ -130,24 +145,46 @@ object ClipLink {
         }
     }
 
-    private fun close() {
+    /**
+     * Drops everything about the current session but keeps the GATT object, so autoConnect
+     * can reconnect by itself. Any operation still outstanding is abandoned: its id no
+     * longer matches [inFlight], so its completion is ignored.
+     */
+    private fun resetSession() {
         discovered = false
         ready = false
         ops.clear()
-        busy = false
+        inFlight = 0
         // Forget half-sent updates too, or the next song would think it's "already queued"
         // and never be sent. lastNow/lastArt are re-sent after reconnecting.
         nowPending = null
         artPending = null
-        main.removeCallbacks(watchdog)
         main.removeCallbacks(mtuTimeout)
+    }
+
+    private fun close() {
+        resetSession()
         try { gatt?.close() } catch (_: SecurityException) {}
         gatt = null
     }
 
-    private fun reconnectSoon() {
+    /**
+     * [hard] = a real failure (a non-zero GATT status): throw the GATT away and retry with
+     * a doubling delay. Otherwise the clip has just gone to sleep or out of range, so the
+     * GATT is kept and autoConnect brings it back with no work and no battery cost here.
+     * Closing and re-opening every 2 s, as this used to do, defeats autoConnect and leaks a
+     * GATT client interface per attempt.
+     */
+    private fun reconnectSoon(hard: Boolean) {
+        if (!hard) {
+            resetSession()
+            return
+        }
         close()
-        main.postDelayed({ connect() }, 2000)
+        val delay = retryMs
+        retryMs = (retryMs * 2).coerceAtMost(RETRY_MAX_MS)
+        Log.w(TAG, "hard disconnect: retrying in ${delay}ms")
+        main.postDelayed({ connect() }, delay)
     }
 
     private fun onBroadcast(i: Intent) {
@@ -212,29 +249,37 @@ object ClipLink {
         drive()
     }
 
-    private val watchdog = Runnable { Log.w(TAG, "operation timed out"); busy = false; drive() }
-
     // If the phone never answers the MTU request, carry on with service discovery anyway
     // instead of sitting on "Connecting…".
     private val mtuTimeout = Runnable {
         Log.w(TAG, "MTU request timed out")
-        busy = false
+        if (inFlight == MTU_OP) inFlight = 0
         try { gatt?.discoverServices() } catch (_: SecurityException) {}
     }
 
     private fun drive() {
-        while (!busy && ops.isNotEmpty()) {
+        while (inFlight == 0 && ops.isNotEmpty()) {
             val started = try { ops.removeFirst().invoke() } catch (e: SecurityException) { false }
             if (started) {
-                busy = true
-                main.postDelayed(watchdog, 10_000)
+                val id = ++opSeq
+                inFlight = id
+                // Per-operation timeout: it only clears the flag if THIS operation is still
+                // the one outstanding, so a late completion and a timeout can't both free it.
+                main.postDelayed({
+                    if (inFlight == id) {
+                        Log.w(TAG, "operation $id timed out")
+                        inFlight = 0
+                        drive()
+                    }
+                }, 10_000)
             }
         }
     }
 
-    private fun opDone() {
-        main.removeCallbacks(watchdog)
-        busy = false
+    /** Called from a completion callback. Ignored unless [id] is the operation we started. */
+    private fun opDone(id: Int) {
+        if (id != inFlight || id == 0) return
+        inFlight = 0
         drive()
     }
 
@@ -303,12 +348,17 @@ object ClipLink {
                 if (g != gatt) return@post
                 if (newState == BluetoothProfile.STATE_CONNECTED) {
                     setState("Connecting…")
-                    busy = true
+                    inFlight = MTU_OP
                     main.postDelayed(mtuTimeout, 5_000)
-                    if (!g.requestMtu(247)) { main.removeCallbacks(mtuTimeout); busy = false; g.discoverServices() }
+                    if (!g.requestMtu(247)) { main.removeCallbacks(mtuTimeout); inFlight = 0; g.discoverServices() }
                 } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                    // A non-zero status is a real failure (133 = the usual connect race or a
+                    // device that went away mid-handshake); zero is the clip sleeping or
+                    // walking out of range, which autoConnect handles on its own.
+                    val hard = status != BluetoothGatt.GATT_SUCCESS
+                    if (hard) Log.w(TAG, "disconnected with status $status")
                     setState(if (address == null) "Not set up" else "Clip asleep or out of range")
-                    reconnectSoon()
+                    reconnectSoon(hard)
                 }
             }
         }
@@ -317,7 +367,7 @@ object ClipLink {
             main.post {
                 if (g != gatt) return@post
                 main.removeCallbacks(mtuTimeout)
-                busy = false
+                if (inFlight == MTU_OP) inFlight = 0
                 g.discoverServices()
             }
         }
@@ -330,41 +380,62 @@ object ClipLink {
                     return@post
                 }
                 discovered = true
+                retryMs = RETRY_MIN_MS   // a connection that got this far resets the backoff
                 startSession()
             }
         }
 
+        // Every completion below checks g != gatt first: without it, a callback from a GATT
+        // we have already closed clears the in-flight flag under the new connection's
+        // operation, and two writes end up outstanding at once.
+
         override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
             main.post {
+                if (g != gatt) return@post
                 if (status != BluetoothGatt.GATT_SUCCESS) Log.w(TAG, "write ${c.uuid} failed: $status")
-                opDone()
+                opDone(inFlight)
             }
         }
 
         override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) {
-            main.post { opDone() }
+            main.post {
+                if (g != gatt) return@post
+                opDone(inFlight)
+            }
         }
 
         override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray, status: Int) {
-            main.post { gotRead(c.uuid, value, status) }
+            main.post {
+                if (g != gatt) return@post
+                gotRead(c.uuid, value, status)
+            }
         }
 
         @Deprecated("Android 12 and older")
         override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
             if (Build.VERSION.SDK_INT >= 33) return
             @Suppress("DEPRECATION") val v = c.value ?: ByteArray(0)
-            main.post { gotRead(c.uuid, v, status) }
+            main.post {
+                if (g != gatt) return@post
+                gotRead(c.uuid, v, status)
+            }
         }
 
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {
-            main.post { gotNotify(c.uuid, value) }
+            main.post {
+                if (g != gatt) return@post
+                gotNotify(c.uuid, value)
+            }
         }
 
         @Deprecated("Android 12 and older")
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic) {
             if (Build.VERSION.SDK_INT >= 33) return
             @Suppress("DEPRECATION") val v = c.value ?: ByteArray(0)
-            main.post { gotNotify(c.uuid, v) }
+            main.post {
+                if (g != gatt) return@post
+                gotNotify(c.uuid, v)
+            }
         }
     }
 
@@ -373,7 +444,7 @@ object ClipLink {
             clipSettings = String(value)
             onChange?.invoke()
         }
-        opDone()
+        opDone(inFlight)
     }
 
     private fun gotNotify(id: UUID, value: ByteArray) {

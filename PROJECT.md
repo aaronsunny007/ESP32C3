@@ -12,18 +12,29 @@ Source of truth for the hardware: *Spotify Bag Clip Complete Guide v6* (in `docs
 |---|---|
 | Project file + firmware v1 saved | Done (25 Nov 2026) |
 | Firmware v2 (Bluetooth setup, battery, panda, album art, queue, settings, OTA) | Written 25 Nov 2026, superseded by v3 |
-| Firmware v3: Bluetooth only + Android app (Wi-Fi optional, off) | Written 25 Nov 2026. Firmware and APK build on GitHub (see "Build check"), **not yet tested on hardware or a phone** |
+| Firmware v3: Bluetooth only + Android app (Wi-Fi optional, off) | Written 25 Nov 2026, now **3.2.0** (`FW_VERSION` in `config.h`). Firmware and APK build on GitHub (see "Build check"). The board and the screen are proven; **the touch pad, the phone app and the battery have never run**. Reviewed 1 Dec 2026: see `docs/review-2026-12-01.md` |
 | Animated idle panda + GIF converter (`tools/gif_to_frames.py`) | Written 25 Nov 2026. Compile checked on GitHub, **not yet seen on a real OLED** |
 | Parts ordered | Main parts ordered 24–25 Nov 2026 and **arrived 29 Nov 2026** (see "Parts"). Second shop run 29 Nov: **1.3" SH1106 OLED** (pins VCC, GND, SCK, SDA; no header soldered), jumper wires (M-M, F-F), 5 × 1N5819-type diodes, 5 resistors (look like 100 kΩ, to measure), a buzzer that turned out **active** (one tone only), multimeter. **Still to buy:** soldering iron kit (none yet; ESP32 pins and OLED wires are unsoldered), a **passive** buzzer or 12 mm piezo disc + 100 Ω resistor, breadboard, badge clip with strap, tapes, and the case print (**1.3" files**) |
 | Pre-flight stage 1: USB & board | **Passed 29 Nov 2026** (Blink on GPIO 8, core 3.1.1). Notes: the first USB-C cable was charge-only; COM3–6 on the laptop are Bluetooth, the ESP32 is COM7; the factory firmware boot-looped, so the first upload needed BOOT held while plugging in, with Erase All Flash on |
-| Pre-flight stage 2: OLED & touch | **Screen works** (29 Nov 2026, 1.3" SH1106 at 0x3C, wires press-fitted, no solder; firmware shows the greeting and advertises over Bluetooth). Touch pad not wired yet: waiting for a breadboard |
-| Pre-flight stage 2: OLED & touch | To do |
+| Pre-flight stage 2: OLED & touch | **Partly passed — screen proven, pad not wired.** 29 Nov 2026: 1.3" SH1106 at 0x3C on press-fitted wires, no solder; the firmware shows the greeting and advertises over Bluetooth. The TTP223 needs a soldering iron and a breadboard before the rest of this stage can run |
 | Pre-flight stage 3: install app, pair, song shows on the clip | To do |
 | Pre-flight stage 4: touch, dim & sleep | To do |
 | Pre-flight stage 5: battery smoke test + battery level | To do |
 | Enclosure + final assembly | Panda case designed 29 Nov 2026 (`case/`: white front with black eye patches and nose glued on, black back with ears, paw sound grille). **Not ordered yet.** A quote on iamRapid came to ₹366 incl. delivery (FDM PETG, front white, back black). Assembly to do |
 
-**Next step:** buy the missing parts (breadboard, jumper wires, diode, resistors, clip, foam tape, 1.3" OLED; see "Parts → Still to buy"). Meanwhile, install the Android app from the latest GitHub build on the Pixel and check it still shows the song after an hour with the phone locked. When the parts arrive, solder the SuperMini's headers and flash `firmware/bag_clip` for pre-flight stages 1–2.
+**Next step: buy a soldering iron.** The main parts arrived 29 Nov; the iron is the one thing
+blocking everything else — no iron means no headers, which means the breadboard and the touch
+pad can't be wired, which keeps pre-flight stages 2–5 shut. Buy it on its own, then the
+breadboard, the **M-F** jumper wires (only M-M and F-F were bought) and the 100 nF cap.
+
+In parallel, needing no clip: install the Android app from the latest GitHub build on the
+Pixel and check it still shows the song after an hour with the phone locked.
+
+Then, in order: solder the SuperMini's headers and the 4 OLED wires → breadboard and the
+TTP223 on GPIO 3 (finish stage 2) → install the APK and pair (stage 3 — if pairing or
+notification access fails, nothing else matters) → battery, with the TP4056's R3 changed
+**first** (stage 5) → measure the real brownout and current draw → only then order the case
+print.
 
 ## How the clip talks to your phone (Bluetooth only)
 
@@ -73,7 +84,7 @@ esp32c3/
 ├── README.md                 ← quick start
 ├── PROJECT.md                ← this file
 ├── .gitignore                ← keeps secrets.h and build output out of git
-├── .github/workflows/build.yml ← builds the firmware (both modes) and the Android app on every push
+├── .github/workflows/build.yml ← builds the firmware 3 ways (BLE, Wi-Fi, BLE+SH1106) and the app on every push
 ├── docs/
 │   ├── Spotify_Bag_Clip_Complete_Guide_v6.pdf
 │   └── images/panda_idle.gif, panda_idle_preview.gif, panda_poses.png
@@ -128,25 +139,48 @@ Ordered so far: **₹868**.
 
 ### Still to buy
 
+**Read this first (1 Dec 2026).** The 29 Nov shop run already covered several rows below,
+which are kept here for their wiring notes and marked **BOUGHT**. What is actually still
+missing:
+
+1. **A soldering iron kit** — the blocker for everything else. Not in the table below; it was
+   in the original ₹868 order but never arrived with the rest.
+2. **M-F jumper wires** — only M-M and F-F were bought, and the bench test needs M-F.
+3. **The 100 nF capacitor** — now required, not optional (see Step B2).
+4. **A passive piezo** disc — the buzzer bought on 29 Nov turned out to be *active*, which
+   `sound.cpp` cannot drive.
+5. Breadboard, badge clip, foam tape, Kapton/electrical tape, flux (if the kit has none), and
+   the case print.
+
 | Part | Search for | Qty | Why | ₹ |
 |---|---|---|---|---|
-| **Schottky diode 1N5819** (or SS14 / SS34 if you're happy with SMD) | "1N5819 Schottky diode" | pack of 5–10 | Stops USB on the ESP32 back-feeding the battery (Step B). 1 A, through-hole; the stripe marks the cathode | 5–10 |
-| **2 × 100 kΩ resistors** | "100K ohm 1/4W resistor" (1% metal film if possible) | 2 (a pack) | Battery level reading (Step B2) | 5–10 |
+| **BOUGHT** (29 Nov, 5 pcs — *measure one:* a Schottky reads 0.15–0.30 V forward, a silicon 1N4148 reads 0.6–0.7 V and will brown the clip out early) **Schottky diode 1N5819** | "1N5819 Schottky diode" | pack of 5–10 | Stops USB on the ESP32 back-feeding the battery (Step B). 1 A, through-hole; the stripe marks the cathode | 5–10 |
+| **BOUGHT** (29 Nov, 5 pcs — *measure them,* they only look like 100 kΩ; expect 98–102 kΩ) **2 × 100 kΩ resistors** | "100K ohm 1/4W resistor" (1% metal film if possible) | 2 (a pack) | Battery level reading (Step B2) | 5–10 |
 | Breadboard | "400 point half size breadboard" | 1 | The ESP32 has one `3.3` and one `G` pin but the OLED and touch sensor both need them: the breadboard's + / − strips let them share (Step A) | 50–80 |
-| Jumper wires | "jumper wires 3 types male male female 40 pin" (one set each of M-M, M-F, F-F) | 1 set | M-M from ESP32 to the + / − strips, M-F from the breadboard to the OLED and sensor pins. Female-to-female alone can't do the bench test | 80–150 |
+| Jumper wires — **M-M and F-F BOUGHT 29 Nov; the M-F set is still missing and the bench test needs it** | "jumper wires 3 types male male female 40 pin" (one set each of M-M, M-F, F-F) | 1 set | M-M from ESP32 to the + / − strips, M-F from the breadboard to the OLED and sensor pins. Female-to-female alone can't do the bench test | 80–150 |
 | Badge clip | "metal alligator badge clip" | 1 | Attaches the clip to the bag | 10–30 |
 | Double-sided foam tape | "double sided foam tape" | 1 | Holds the sandwich stack together (Step C) | 20–50 |
 | Kapton or electrical tape | "kapton tape" / "electrical insulation tape" | 1 | Wraps the LiPo (skip if the soldering kit has tape) | 20–60 |
 | Flux paste | "soldering flux paste" | 1 | Only if the soldering kit has none | 30–60 |
-| 100 nF capacitor (optional) | "104 ceramic capacitor" | 1 | Steadier battery reading | 2 |
+| **100 nF capacitor (REQUIRED, not optional)** | "104 ceramic capacitor" | 1 | The divider presents a 50 kΩ source to an ADC that wants under 10 kΩ. Without this cap the battery reading is noisy enough to misread a full cell; `batteryBegin()` throws away its first conversions to compensate, but the cap is the real fix | 2 |
 | Passive piezo buzzer (for sound) | "12mm piezo disc" or "passive piezo buzzer" (not "active buzzer") | 1 | Sounds, tunes and Ring my clip (GPIO 10). A thin disc fits the case; plus one 100 Ω resistor | 10–20 |
-| **1.3" OLED** (bigger screen, upgrade for the 0.96") | "1.3 inch OLED I2C SH1106 128x64 4 pin" (white or blue) | 1 | Same 128 × 64 pixels as the 0.96", just physically bigger, so every screen stays the same, only larger. Must be **I2C, 4 pins** (GND, VCC, SCL, SDA) and **SH1106** (most 1.3" boards are). Wires exactly like the 0.96". Firmware: set `#define OLED_TYPE OLED_SH1106` in `config.h` (and install the Adafruit SH110X library), or flash the `bag_clip-firmware-ble-sh1106` file from the GitHub build, which is made that way. The module is about 35 × 33 mm (the 0.96" is about 27 × 27 mm), so the case gets a few mm bigger; it uses a little more battery | 250–350 |
-| Multimeter (optional, recommended) | "digital multimeter DT830" | 1 | Battery calibration (`BATT_CAL`) and checking sleep current after removing the power LED (Step B3) | 150–250 |
+| **BOUGHT** (29 Nov) **1.3" OLED** (bigger screen, upgrade for the 0.96") | "1.3 inch OLED I2C SH1106 128x64 4 pin" (white or blue) | 1 | Same 128 × 64 pixels as the 0.96", just physically bigger, so every screen stays the same, only larger. Must be **I2C, 4 pins** and **SH1106** (most 1.3" boards are). **It does NOT wire like the 0.96".** The board in hand reads **VCC, GND, SCK, SDA** — the first two pins swapped versus the 0.96" boards, and SCL labelled SCK. Always go by the labels printed on your own board; swapping VCC and GND can kill the screen or the ESP32. Firmware: set `#define OLED_TYPE OLED_SH1106` in `config.h` (and install the Adafruit SH110X library), or flash the `bag_clip-firmware-ble-sh1106` file from the GitHub build, which is made that way. The module is about 35 × 33 mm (the 0.96" is about 27 × 27 mm), so the case gets a few mm bigger; it uses a little more battery | 250–350 |
+| **BOUGHT** (29 Nov) Multimeter | "digital multimeter DT830" | 1 | Battery calibration (`BATT_CAL`) and checking sleep current after removing the power LED (Step B3) | 150–250 |
 
 Stages 1–2 of the pre-flight checklist only need the board, OLED, touch sensor, breadboard and jumper wires. Step-by-step 3D build guide (bench test, soldered wiring, assembly, soldering basics): https://claude.ai/artifact/6hmrLLUdS83oHmUgmjvU4m (private to the repo owner unless shared). The diode and resistors aren't needed until stage 5.
 
 ## Safety rules (read before wiring)
 
+0. **Set the TP4056's charge current BEFORE the cell is ever connected.** Stock 6-pad
+   modules ship with R3 = 1.2 kΩ ("122"), which sets **1000 mA** — that is 2.2C into a
+   450 mAh cell, and it means heat, swelling and a fire risk. Replace R3 with **4.7 kΩ**
+   ("472", ~270 mA) or 3 kΩ ("302", ~400 mA). If you can't do that SMD rework, buy a module
+   that is already set for a small cell. Then: solder the cell's leads **last**, one at a
+   time, cut to different lengths; meter the bare leads first (red−black should read
+   3.6–4.0 V) because reversing them into B+/B− destroys the protection chip and heats the
+   cell; and check B+→B− and OUT+→OUT− for shorts before the cell goes on. Charge with the
+   switch **OFF**, never in a bag or pocket, never a puffed cell, 0–45 °C only, and watch
+   the first charge with the case open.
 1. **Battery goes to the 5V pin only.** TP4056 OUT+ (through the switch and the diode) → ESP32-C3 **5V**. Never 3.3V: a full LiPo is 4.2 V and will damage the 3.3 V rail.
 2. **Never wire the battery straight to GPIO4.** It must go through the two resistors; 4.2 V on a GPIO pin will damage the chip.
 3. **Check the OLED pin labels.** Some print GND, VCC, SCL, SDA and others VCC, GND, SCL, SDA. Wire by the text on *your* board.
@@ -198,7 +232,7 @@ A voltage divider halves the battery voltage (max 4.2 V → 2.1 V) so the ESP32-
         │
       [R1 100 kΩ]
         │
-        ├──────────── GPIO 4   (optional: 100 nF capacitor from GPIO 4 to GND)
+        ├──────────── GPIO 4   (REQUIRED: 100 nF capacitor from GPIO 4 to GND)
         │
       [R2 100 kΩ]
         │
@@ -400,7 +434,7 @@ Then look at `docs/images/greeting_1_preview.png`, `greeting_2_preview.png` and 
 ## Pre-flight checklist (do in order, before closing the case)
 
 - [ ] **1. USB & board:** plug in, select ESP32C3 Dev Module + USB CDC On Boot Enabled + Minimal SPIFFS partition, upload a blink/serial test. COM port shows up, upload clean.
-- [ ] **2. OLED & touch:** jumper-wire OLED + TTP223, flash `bag_clip` (with `BATT_FITTED 0`, the default). OLED shows "Bag Clip v3.0.1" then "Set me up!"; TTP223 LED lights when touched; holding it 1.5 s opens the menu (tap to move, hold to choose).
+- [ ] **2. OLED & touch:** jumper-wire OLED + TTP223, flash `bag_clip` (with `BATT_FITTED 0`, the default). OLED shows "Bag Clip v3.2.0" then "Set me up!"; TTP223 LED lights when touched; holding it 1.5 s opens the menu (tap to move, hold to choose).
 - [ ] **3. App + Bluetooth:** install the app, do its three steps (PIN on the OLED), play a song in Spotify. Title, artist, album art and times within ~1 s; long titles scroll smoothly. Turn the phone screen off: the clip keeps updating. Hotspot and Wi-Fi can stay off.
 - [ ] **4. Touch, dim & sleep:** 1 tap pauses/plays, 2 taps skip, 3 taps go back (on the phone, within ~0.5 s). Pause: animated panda after 10 s (blinks, waves, eats bamboo, smooth with no stutter), dims and freezes on the "zzz" picture after 8 s more, screen goes off 60 s after dimming (the next tap only turns it on), sleeps after 5 min. A tap while dimmed restarts the animation at full brightness. Tap → wakes, and the app reconnects within a few seconds.
 - [ ] **5. Battery:** USB unplugged, solder LiPo + TP4056 + switch + diode (stripe towards the ESP32) + the two resistors, remove the power LED (Step B3), set `BATT_FITTED 1` and flash, switch ON. Nothing warm, boots on battery, battery % shows; calibrate `BATT_CAL` against a multimeter. TP4056 LED red while charging / blue when full. Then plug USB into the ESP32 with the switch ON: the clip keeps running and nothing gets warm (the diode is doing its job).
@@ -408,7 +442,7 @@ Then look at `docs/images/greeting_1_preview.png`, `greeting_2_preview.png` and 
 ## Build check
 
 There is no Arduino or Android toolchain in the cloud workspace, so `.github/workflows/build.yml` does it on GitHub for every push:
-- **Firmware**, twice: the default Bluetooth-only build and the Wi-Fi mode build (ESP32 core 3.1.1, NimBLE-Arduino 2.1.0, ArduinoJson 7.2.1, TJpg_Decoder 1.1.0, Minimal SPIFFS partition). Each `.bin` is attached.
+- **Firmware**, three times: the default Bluetooth-only build, the Wi-Fi mode build, and a Bluetooth-only build for the 1.3" SH1106 screen (`OLED_TYPE=1`, artifact `bag_clip-firmware-ble-sh1106`). ESP32 core 3.1.1, NimBLE-Arduino 2.1.0, ArduinoJson 7.2.1, TJpg_Decoder 1.1.0, Minimal SPIFFS partition. Each `.bin` is attached.
 - **Android app**: `gradle assembleDebug` (Android Gradle Plugin 8.7, Kotlin 2.0, compileSdk 35, minSdk 26). The debug-signed APK is attached as `bag-clip-app`.
 
 A green check means it compiles; it doesn't test behaviour on real hardware or a real phone.

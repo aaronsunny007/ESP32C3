@@ -17,7 +17,7 @@
  *   1 tap -> play / pause    2 taps -> next    3 taps -> previous
  *   (on the idle panda, 1 tap pets it; a paused song starts again too)
  *   hold 1.5 s -> the menu: Music player, Panda run, Feed panda, Motivation, Show greeting,
- *                 Brightness, Info, Power off, Exit (menu.cpp). In the menu a tap moves
+ *                 Brightness, Sound, Info, Power off, Exit (menu.cpp). In the menu a tap moves
  *                 to the next item, a hold chooses it; inside an item a hold goes back.
  *   tap while asleep -> wake
  *   Sounds (piezo buzzer on GPIO10, sound.cpp): taps, menu, Panda run, the panda's moods,
@@ -274,7 +274,9 @@ void setup() {
   }
 
   batteryBegin();
-  if (batteryPresent() && !batteryOnUsb() && batteryMv() < BATT_CRITICAL_MV) {
+  // Three readings must agree before we refuse to boot: a single low sample used to sleep
+  // a full battery on every switch-on and every tap-wake.
+  if (batteryConfirmCritical()) {
     enterDeepSleep("Battery low", "Charge or switch off");
   }
 

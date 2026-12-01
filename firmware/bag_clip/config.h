@@ -56,7 +56,11 @@
 #define OLED_ADDR     0x3C
 
 // Which OLED is fitted. Both are 128 x 64, so every screen looks the same, the 1.3" one
-// just bigger. Wiring is identical (GND, VCC, SCL, SDA).
+// just bigger.
+// WIRING IS NOT THE SAME: go by the labels printed on YOUR board. The 0.96" boards in this
+// project read GND, VCC, SCL, SDA; the 1.3" SH1106 in hand reads VCC, GND, SCK, SDA -- so
+// the first two pins are swapped and SCL is called SCK. Getting this wrong can kill the
+// board or the screen.
 #define OLED_SSD1306  0            // the 0.96" board (SSD1306 chip)
 #define OLED_SH1106   1            // the 1.3" board (SH1106 chip; needs the "Adafruit SH110X" library)
 #ifndef OLED_TYPE
@@ -74,14 +78,20 @@
 #define BATT_CAL         1.000f
 #define BATT_MISSING_MV  1500      // below this at the pin*ratio: no divider fitted, hide the icon
 #define BATT_USB_MV      4400      // above this we are on USB 5 V (only without the Step B diode)
-#define BATT_CRITICAL_MV 3500      // battery mV; minus ~0.3 V across the diode, the 3.3 V regulator browns out below this
+// Battery mV at which the clip sleeps to protect itself. The real floor is the C3's
+// brownout (~2.95 V) + the regulator's dropout (~0.15 V) + the Schottky drop (0.25-0.35 V)
+// + the cell's own sag under a ~100 mA radio burst, i.e. about 3.4-3.6 V -- so 3500 left no
+// margin and a burst would reset the chip instead of sleeping cleanly.
+// PROVISIONAL: measure the real brownout at pre-flight stage 5 (note the cell voltage where
+// 3V3 drops below 3.0 V) and set this 100 mV above it.
+#define BATT_CRITICAL_MV 3600
 #define BATT_READ_MS     5000UL
 
 // ---------- Timing ----------
 #define POLL_PLAYING_MS    3500UL  // Wi-Fi mode only: Spotify polling
 #define POLL_IDLE_MS      10000UL
 #define TAP_WINDOW_MS       400UL  // gap that ends a tap sequence
-#define LONG_PRESS_MS      1500UL  // hold to show the info screen
+#define LONG_PRESS_MS      1500UL  // hold to open the menu
 #define INFO_SCREEN_MS     6000UL
 #define MENU_TIMEOUT_MS   30000UL  // the menu closes by itself after this long without a touch
 
