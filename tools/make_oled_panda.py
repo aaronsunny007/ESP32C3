@@ -86,41 +86,6 @@ def panda(d, eyes="open", mouth="smile"):
     d.ellipse([122, 202, 134, 214], fill=255)
 
 
-# ---- arms (idle panda and its moods): black fur with a lit outline, like the ears ----
-ARM_REST = {"L": (52, 226), "R": (204, 226)}     # where an arm hangs at the panda's side
-ARM_SHOULDER = {"L": (56, 226), "R": (200, 226)}
-ARM_RX, ARM_RY = 24, 40                           # the hanging arm's size
-
-
-def _ring(d, cx, cy, rx, ry, outline=9, halo=8):
-    """Black ellipse with a lit outline and a black halo outside it (so it shows on white fur)."""
-    d.ellipse([cx - rx - halo, cy - ry - halo, cx + rx + halo, cy + ry + halo], fill=0)
-    d.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=255)
-    d.ellipse([cx - rx + outline, cy - ry + outline, cx + rx - outline, cy + ry - outline], fill=0)
-
-
-def rest_arms(d, sides="LR"):
-    """The arms hanging at the panda's sides. Draw after panda()."""
-    for side in sides:
-        cx, cy = ARM_REST[side]
-        _ring(d, cx, cy, ARM_RX, ARM_RY)
-
-
-def raised_arm(d, side, paw, pad=True):
-    """An arm from the shoulder up to a round paw at `paw`: halo, lit outline, black core,
-    the same black-with-lit-outline look as the ears; the paw has a lit pad."""
-    sx, sy = ARM_SHOULDER[side]
-    px, py = paw
-    for w, fill in ((ARM_RX * 2 + 16, 0), (ARM_RX * 2, 255), (ARM_RX * 2 - 18, 0)):
-        d.line([(sx, sy), (px, py)], fill=fill, width=w)
-        d.ellipse([sx - w / 2, sy - w / 2, sx + w / 2, sy + w / 2], fill=fill)
-    _ring(d, px, py, 32, 32)
-    if pad:
-        d.ellipse([px - 9, py - 4, px + 9, py + 14], fill=255)               # pad
-        for dx in (-14, 0, 14):                                               # toes
-            d.ellipse([px + dx - 5, py - 17 - (dx == 0) * 3, px + dx + 5, py - 8 - (dx == 0) * 3], fill=255)
-
-
 def hat(d, dx=0, dy=0):
     """The cap: clear its outline (so the ears don't show through), then draw it lit."""
     crown = [98 + dx, 4 + dy, 158 + dx, 58 + dy]

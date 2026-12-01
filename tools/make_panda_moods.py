@@ -22,7 +22,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from PIL import Image, ImageDraw
 from png_to_bitmap import to_array
-from make_oled_panda import panda, oled_look, rest_arms
+from make_oled_panda import panda, oled_look
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT_H = ROOT / "firmware" / "bag_clip" / "mood_img.h"
@@ -98,9 +98,7 @@ def eat(d, open_mouth):
 
 def picture(draw):
     im = Image.new("L", (256, 256), 0)
-    d = ImageDraw.Draw(im)
-    draw(d)
-    rest_arms(d)                      # the same arms at its sides as the idle panda
+    draw(ImageDraw.Draw(im))
     return im.resize((64, 64), Image.LANCZOS).point(lambda v: 255 if v >= 128 else 0).convert("1")
 
 

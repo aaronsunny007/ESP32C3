@@ -308,15 +308,15 @@ Defaults live in `config.h`; changes from the app, the phone page or the web pag
 
 ### The idle panda animation
 
-When nothing is playing, the left half of the screen shows a 64×64 panda that loops through a ~34 s routine: looks around and blinks, waves, yawns, stretches, hops, winks, hums, sneezes, gets dizzy, gets heart eyes, then dozes off with floating z's. The text on the right ("Nothing playing", "Paused", ...) stays as before.
+When nothing is playing, the left half of the screen shows a 64×64 panda that loops through a ~35 s routine: looks around and blinks, waves, yawns (paw over its mouth), stretches, hops, winks, hums, sneezes, gets dizzy, gets heart eyes, then dozes off with floating z's. The text on the right ("Nothing playing", "Paused", ...) stays as before.
 
 ![panda animation, 4x size](docs/images/panda_idle_preview.gif)
 
-![the 22 pictures](docs/images/panda_poses.png)
+![the 23 pictures](docs/images/panda_poses.png)
 
 How it runs on the clip:
 
-- **Pictures in flash, not RAM.** `firmware/bag_clip/panda_anim.h` holds each different picture once (22 × 512 bytes = 11.3 KB of flash) plus a play list of (picture, milliseconds). Repeats like "blink, open, blink" reuse the same picture. RAM use is 2 variables.
+- **Pictures in flash, not RAM.** `firmware/bag_clip/panda_anim.h` holds each different picture once (23 × 512 bytes = 11.8 KB of flash) plus a play list of (picture, milliseconds). Repeats like "blink, open, blink" reuse the same picture. RAM use is 2 variables.
 - **Non-blocking.** No `delay()`: each pass of `loop()` checks whether the current step's time is up. The screen is only redrawn when the picture actually changes (at most ~5 times a second, during the wave) or once a second for the battery/status text, so Bluetooth and the touch pad are as responsive as before and the I²C bus is idle most of the time.
 - **Dims and stops.** After the *Dim after* time (default 8 s) the screen dims and the animation freezes on the dozing "zzz" picture, redrawing only every 5 s. Any tap or new song wakes it up and the routine starts again. `SCREEN_OFF_SEC` (60 s, config.h) after dimming, the screen switches off; the first tap only turns it back on. Deep sleep after the *Sleep after* time is unchanged.
 
@@ -333,13 +333,13 @@ That overwrites `firmware/bag_clip/panda_anim.h`; flash the sketch again and it 
 - shrinks the GIF to fit 64×64 (keeps its shape, centred on black) and keeps each frame's own timing;
 - lights up the **bright** parts. For a dark drawing on a white background add `--invert`; for photos or shaded art add `--dither`; if it looks too thin or too blobby, try `--threshold 80` or `--threshold 160`;
 - keeps at most 24 different pictures (`--max-frames`, 512 bytes each) so a long GIF doesn't fill the flash; it picks them evenly and stretches their timing;
-- `--speed 0.5` plays it at half speed, `--rest N` picks the step that's frozen on screen while dimmed (default the first; the default panda uses `--rest 62`, the zzz picture).
+- `--speed 0.5` plays it at half speed, `--rest N` picks the step that's frozen on screen while dimmed (default the first; the default panda uses `--rest 64`, the zzz picture).
 
 Simple, high-contrast GIFs with a plain background look best: on a 1-bit 64×64 screen, cartoon outlines read well and detailed photos turn to noise. To change the default panda itself, edit `tools/draw_panda.py`, then run it and the converter:
 
 ```
 python3 tools/draw_panda.py
-python3 tools/gif_to_frames.py docs/images/panda_idle.gif --rest 62
+python3 tools/gif_to_frames.py docs/images/panda_idle.gif --rest 64
 ```
 
 ## Editing the greeting

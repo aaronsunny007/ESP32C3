@@ -4,7 +4,7 @@
     python3 tools/draw_panda.py                    # -> docs/images/panda_idle.gif (64x64)
                                                    #    docs/images/panda_idle_preview.gif (4x)
                                                    #    docs/images/panda_poses.png
-    python3 tools/gif_to_frames.py docs/images/panda_idle.gif --rest 62
+    python3 tools/gif_to_frames.py docs/images/panda_idle.gif --rest 64
                                                    # -> firmware/bag_clip/panda_anim.h
 
 The panda looks around and blinks, waves, yawns, stretches, hops, winks, hums, sneezes, gets dizzy, gets heart eyes and dozes off. Every pose
@@ -21,10 +21,48 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from PIL import Image, ImageDraw
-from make_oled_panda import panda, rest_arms, raised_arm
+from make_oled_panda import panda
 
 N = 64      # final size
 BIG = 256   # drawing size (make_oled_panda's space)
+
+
+# ---- paws: drawn pixel by pixel on the final 64x64 picture (not big and shrunk), so every edge
+# is exactly one clean pixel. Solid white like the fur, with a black halo that separates them
+# from the face and body, and a black pad.
+def _capsule(d, a, b, w, fill):
+    """A thick line with round ends from a to b, w pixels wide."""
+    r = w / 2
+    d.line([a, b], fill=fill, width=int(w))
+    for x, y in (a, b):
+        d.ellipse([x - r + 0.5, y - r + 0.5, x + r - 0.5, y + r - 0.5], fill=fill)
+
+
+def arm64(im, shoulder, paw, w=7):
+    """An arm from shoulder to paw (64x64 coordinates) with a round paw and a black pad."""
+    d = ImageDraw.Draw(im)
+    for width, fill in ((w + 4, 0), (w, 255)):
+        _capsule(d, shoulder, paw, width, fill)
+    x, y = paw
+    pr = w / 2 + 2                                       # the paw is fatter than the arm
+    for rr, fill in ((pr + 2, 0), (pr, 255)):
+        d.ellipse([x - rr, y - rr, x + rr, y + rr], fill=fill)
+    d.ellipse([x - 2, y - 1, x + 1, y + 2], fill=0)      # pad
+    for dx in (-3, 0, 3):                                # three toes
+        d.point((x + dx - (dx > 0) * 0, y - 3), fill=0)
+
+
+def stick64(im, a, b, w=3):
+    """A bamboo stick from a to b: solid, with a black joint line every few pixels."""
+    d = ImageDraw.Draw(im)
+    for width, fill in ((w + 4, 0), (w, 255)):
+        _capsule(d, a, b, width, fill)
+    n = 2
+    for i in range(1, n + 1):
+        t = i / (n + 1)
+        x, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+        d.rectangle([x - 2, y - 2, x + 1, y + 1], fill=0)
+        d.point((x - 1, y - 1), fill=255); d.point((x, y), fill=255)
 
 
 def zed(d, x, y, s):
@@ -79,15 +117,10 @@ def puffs(d):
 
 
 def pose(eyes="open", mouth="smile", zs=0, left=None, right=None, notes=None, sneeze=False, dy=0,
-         raised=()):
-    """raised: arms held up, [("R", (x, y)), ...]: the paw's place on the 256x256 drawing; the
-    other arms hang at the panda's sides."""
+         arms=(), stick=None):
     im = Image.new("L", (BIG, BIG), 0)
     d = ImageDraw.Draw(im)
     panda(d, eyes=eyes, mouth=mouth)
-    rest_arms(d, "".join(sd for sd in "LR" if sd not in [r[0] for r in raised]))
-    for side, paw in raised:
-        raised_arm(d, side, paw)
     for side, kind in ((-1, left), (1, right)):          # per-eye overrides
         if kind == "happy": happy_eye(d, side)
         elif kind == "closed": closed_eye(d, side)
@@ -105,6 +138,11 @@ def pose(eyes="open", mouth="smile", zs=0, left=None, right=None, notes=None, sn
         shifted.paste(im, (0, dy))
         im = shifted
     small = im.resize((N, N), Image.LANCZOS).point(lambda v: 255 if v >= 128 else 0)
+    if stick:                                  # bamboo from a paw up to the mouth
+        stick64(small, *stick[:2])
+        arm64(small, stick[2], stick[3])
+    for shoulder, paw in arms:                 # arms: (shoulder, paw) in 64x64 coordinates
+        arm64(small, shoulder, paw)
     return small.convert("1")
 
 
@@ -124,9 +162,10 @@ def main():
         "hum_a": pose(left="happy", right="happy", notes=(104, 4)),
         "hum_b": pose(left="happy", right="happy", notes=(124, -8), dy=-6),
         "yawn": pose(eyes="closed", mouth="open"),
-        "wave_out": pose(raised=[("R", (218, 168))]),
-        "wave_up": pose(raised=[("R", (222, 128))]),
-        "stretch": pose(eyes="closed", mouth="open", raised=[("L", (36, 150)), ("R", (220, 150))]),
+        "yawn_paw": pose(eyes="closed", mouth="open", arms=[((50, 64), (36, 47))]),     # paw over the mouth
+        "wave_out": pose(arms=[((50, 64), (55, 46))]),
+        "wave_up": pose(arms=[((50, 64), (56, 36))]),
+        "stretch": pose(eyes="closed", mouth="open", arms=[((14, 64), (8, 40)), ((50, 64), (56, 40))]),
         "head_back": pose(eyes="closed", mouth="open", dy=-10),
         "achoo": pose(eyes="closed", mouth="open", sneeze=True, dy=8),
         "dizzy_a": pose(left=("dizzy", 0), right=("dizzy", 0)),
@@ -139,7 +178,7 @@ def main():
     seq = [("idle", 1600), ("left", 700), ("idle", 300), ("right", 700), ("idle", 400), ("blink", 150), ("idle", 700),
            ("wave_out", 220), ("wave_up", 220), ("wave_out", 220), ("wave_up", 220), ("wave_out", 220), ("idle", 800),   # wave
            ("blink", 150), ("idle", 500), ("blink", 150), ("idle", 400),
-           ("yawn", 1100), ("blink", 250), ("idle", 800),                                      # yawn
+           ("yawn", 500), ("yawn_paw", 900), ("yawn", 300), ("blink", 250), ("idle", 800),      # yawn, paw over the mouth
            ("idle", 600), ("stretch", 1100), ("blink", 250), ("idle", 800),                    # stretch
            ("happy", 300), ("happy_up", 180), ("happy", 300), ("happy_up", 180), ("happy", 300), ("idle", 700),   # happy hop
            ("idle", 400), ("wink", 450), ("idle", 900),                                     # wink
