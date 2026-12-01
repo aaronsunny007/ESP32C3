@@ -59,7 +59,7 @@ def headphones_round(d):
 
 
 STYLES = {"classic": headphones_classic, "round": headphones_round}
-STYLE = "round"      # <- pick one of the names above
+STYLE = "classic"    # <- pick one of the names above
 
 
 def headphones(d):
