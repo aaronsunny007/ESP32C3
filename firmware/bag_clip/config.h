@@ -49,6 +49,7 @@
 #define OLED_SDA      8
 #define OLED_SCL      9
 #define TOUCH_PIN     3            // must be GPIO0-5 to wake the C3 from deep sleep
+#define TOUCH_DEBUG   1            // 1 = print every touch-pin edge to the Serial Monitor
 #define BATT_PIN      4            // ADC1 channel 4. Battery voltage divider midpoint
 #define BUZZER_PIN   10            // passive piezo buzzer: GPIO10 -> 100 ohm -> piezo -> GND
 #define SCREEN_WIDTH  128

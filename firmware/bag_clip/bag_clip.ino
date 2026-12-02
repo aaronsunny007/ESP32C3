@@ -156,6 +156,15 @@ static void handleMenu(MenuAction a) {
 static void handleTouch() {
   bool down = digitalRead(TOUCH_PIN) == HIGH;
   unsigned long now = millis();
+#if TOUCH_DEBUG
+  // Prints every edge the pin actually produces, so a pad that lights its own LED but
+  // never reaches the chip can be told apart from one the firmware is ignoring.
+  static int lastLogged = -1;
+  if ((int)down != lastLogged) {
+    lastLogged = (int)down;
+    Serial.printf("[touch] pin %d is %s\n", TOUCH_PIN, down ? "HIGH (pressed)" : "LOW (released)");
+  }
+#endif
   if (ignoreUntilRelease) {          // the touch that woke us up
     if (!down) ignoreUntilRelease = false;
     lastTouch = down;
