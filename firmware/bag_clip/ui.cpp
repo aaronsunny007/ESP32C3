@@ -44,16 +44,38 @@ static const uint8_t ICON_BT[]    PROGMEM = {0x30, 0x28, 0xA8, 0x70, 0xA8, 0x28,
 static const uint8_t ICON_NOTE[]  PROGMEM = {0x1E, 0x12, 0x12, 0x12, 0x76, 0xF6, 0x60};
 static const uint8_t ICON_HEART[] PROGMEM = {0x6C, 0xFE, 0xFE, 0x7C, 0x38, 0x10, 0x00};
 
+// Try display.begin() once. Split out so the failure path can retry it.
+static bool oledBegin() {
+#if OLED_TYPE == OLED_SH1106
+  return display.begin(OLED_ADDR, true);
+#else
+  return display.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR);
+#endif
+}
+
 bool uiBegin() {
   delay(300);                 // let the panel's own power-on reset finish
   Wire.begin(OLED_SDA, OLED_SCL);
-#if OLED_TYPE == OLED_SH1106
-  if (!display.begin(OLED_ADDR, true)) {
-#else
-  if (!display.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR)) {
-#endif
-    Serial.println("OLED not found: check wiring / address (0x3C or 0x3D) / OLED_TYPE in config.h");
-    return false;
+  if (!oledBegin()) {
+    // Say what is actually on the bus, so "no power / open wire" can be told
+    // apart from "the panel is there but begin() did not take".
+    Serial.printf("OLED not found at 0x%02X. Scanning the bus...\n", OLED_ADDR);
+    int found = 0;
+    for (uint8_t a = 1; a < 127; a++) {
+      Wire.beginTransmission(a);
+      if (Wire.endTransmission() == 0) { Serial.printf("  I2C device at 0x%02X\n", a); found++; }
+    }
+    if (found == 0) {
+      Serial.println("  nothing answered -> no power at the panel, or SDA/SCL/GND open");
+      return false;
+    }
+    Serial.println("  the panel IS on the bus -> retrying begin()");
+    delay(100);
+    if (!oledBegin()) {
+      Serial.println("  second begin() failed too -> check OLED_TYPE in config.h");
+      return false;
+    }
+    Serial.println("  second begin() worked");
   }
   display.setTextColor(SSD1306_WHITE);
   display.setTextWrap(false);
