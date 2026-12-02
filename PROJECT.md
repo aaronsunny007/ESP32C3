@@ -21,7 +21,7 @@ Source of truth for the hardware: *Spotify Bag Clip Complete Guide v6* (in `docs
 | Pre-flight stage 3: install app, pair, song shows on the clip | To do |
 | Pre-flight stage 4: touch, dim & sleep | To do |
 | Pre-flight stage 5: battery smoke test + battery level | To do |
-| Enclosure + final assembly | Panda case designed 29 Nov 2026 (`case/`: white front with black eye patches and nose glued on, black back with ears, paw sound grille). **Not ordered yet.** A quote on iamRapid came to ₹366 incl. delivery (FDM PETG, front white, back black). Assembly to do |
+| Enclosure + final assembly | Panda case designed 29 Nov 2026, re-verified and fixed 1–2 Dec (`case/`: white front with black eye patches and nose glued on, black back with ears, paw sound grille). **Ordered 2 Dec 2026**, ₹300 incl. delivery, FDM **PETG**, front white, back black, 0.12–0.16 mm layers, no supports; a local shop prints it at their KPHB facility and delivers on the morning of 3 Dec. Assembly to do |
 
 **Next step:** buy the missing parts (breadboard, jumper wires, diode, resistors, clip, foam tape, 1.3" OLED; see "Parts → Still to buy"). Meanwhile, install the Android app from the latest GitHub build on the Pixel and check it still shows the song after an hour with the phone locked. When the parts arrive, solder the SuperMini's headers and flash `firmware/bag_clip` for pre-flight stages 1–2.
 
@@ -164,7 +164,7 @@ Stages 1–2 of the pre-flight checklist only need the board, OLED, touch sensor
 | GPIO 9 | SCL | — | I2C clock |
 | GPIO 3 | — | I/O (SIG) | Touch input + deep-sleep wake (must be GPIO 0–5) |
 
-**Piezo buzzer (optional, for sound):** GPIO 10 → 100 Ω resistor → piezo (+, red) → piezo (−, black) → GND. It must be a **passive** piezo (a bare piezo disc, or a "passive buzzer"). An active buzzer only ever makes one tone. Without the 100 Ω it still works, just with no protection for the pin. In the case, a 12 mm disc sits between three nubs on the inside of the left wall (seen from the front), behind a paw-shaped sound grille; glue it round the edge only.
+**Piezo buzzer (optional, for sound):** GPIO 10 → 100 Ω resistor → piezo (+, red) → piezo (−, black) → GND. It must be a **passive** piezo (a bare piezo disc, or a "passive buzzer"). An active buzzer only ever makes one tone. Without the 100 Ω it still works, just with no protection for the pin. In the 1.3" case the buzzer stands upright on the inside of the **front** wall, in the bottom-left corner behind a small paw-shaped sound grille, with its rim dropped into a round seat; it takes a standard **active can, 12 mm across and up to 10 mm tall** (the one already owned), or a flat disc. Glue it round the rim only, never across the face. The 0.96" case is too narrow for a can and takes a flat disc on the side wall between three nubs.
 
 For this bench test leave `BATT_FITTED 0` in `config.h` (the default): with no battery resistors fitted the clip hides the battery icon instead of reading the empty pin as a flat battery.
 
