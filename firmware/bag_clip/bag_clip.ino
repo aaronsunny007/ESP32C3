@@ -23,7 +23,7 @@
  *   Sounds (piezo buzzer on GPIO10, sound.cpp): taps, menu, Panda run, the panda's moods,
  *   the birthday tune, low battery. Menu -> Sound: Off / Low / High. The app's
  *   "Ring my clip" makes it ring until the pad is tapped.
- *   at switch-on: greeting screens ("Hpy bday Kusuma." with the cap on -> the paw takes
+ *   at switch-on: greeting screens ("Happy birthday Kusuma." with the cap on -> the paw takes
  *   the cap off -> "From your lovely panda"); GREETING_ENABLED in config.h
  *   one tap each, then the clip works as above
  */

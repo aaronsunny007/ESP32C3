@@ -146,7 +146,7 @@ void uiMessage(const char *l1, const char *l2, const char *l3) {
   show();
 }
 
-// Power-on greeting: 0 = "Hpy bday Kusuma." (panda in its cap), 1 = "From your lovely panda".
+// Power-on greeting: 0 = "Happy birthday Kusuma." (panda in its cap), 1 = "From your lovely panda".
 // The pictures and the animation come from tools/make_oled_panda.py (greeting_img.h):
 // change the text or the animation there, not here.
 void uiGreeting(uint8_t stage) {

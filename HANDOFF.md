@@ -8,7 +8,7 @@ Paste this into a new chat (or say "read HANDOFF.md and PROJECT.md in aaronsunny
 ESP32-C3 "Now Playing" bag clip: 0.96" OLED shows the song playing on the phone; tap pad = play/pause/skip. **v3 = Bluetooth only** + a small Android app (`phone-app/`). Wi-Fi is an optional build flag (off). Source of truth: `PROJECT.md`. Repo: `aaronsunny007/esp32c3`, default branch `claude/project-thread-q67a4a`. PRs #1-#4 merged (#4 = birthday greeting).
 
 ## Latest work (27 Nov)
-- **Birthday greeting at switch-on** (merged, PR #4): panda in its cap + "Hpy bday Kusuma." -> tap -> the paw takes the cap off -> "From your lovely panda" -> tap -> normal clip. Edit text/animation in `tools/make_oled_panda.py`; `GREETING_ENABLED` in `config.h`.
+- **Birthday greeting at switch-on** (merged, PR #4): panda in its cap + "Happy birthday Kusuma." -> tap -> the paw takes the cap off -> "From your lovely panda" -> tap -> normal clip. Edit text/animation in `tools/make_oled_panda.py`; `GREETING_ENABLED` in `config.h`.
 - **Branch `claude/clip-menu` (NOT merged yet, builds green):**
   - Idle panda redrawn as the birthday panda (`tools/draw_panda.py` -> `gif_to_frames.py --rest 27`).
   - **Menu**: hold 1.5 s opens it; tap = next item, hold = choose, hold inside an item = back; closes after 30 s. Items: Music player, Panda run (was the dino game: panda 20x18 jumping bamboo, leaves +10, day/night every 300, sits and eats at game over, dances on NEW BEST; code still named dino*), Motivation (random line, edit `motivation.h`), Show greeting, Brightness, Sound (Off/Low/High), Info, Power off (deep sleep), Exit. Code: `menu.cpp`, `dino.cpp`, `motivation.h`, drawing in `ui.cpp`.
