@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 800" width="1000" height="800" font-family="DejaVu Sans, Verdana, Arial, sans-serif">
+  <rect x="0" y="0" width="1000" height="800" fill="#ffffff"/>
+
+  <text x="30" y="38" font-size="23" font-weight="bold" fill="#111827">Stage 2 wiring on a breadboard with no power rails</text>
+  <text x="30" y="60" font-size="14" fill="#4b5563">Column 4 carries 3.3 V, column 7 carries ground. In each column, holes A–E are joined inside the board.</text>
+
+  <!-- ================= breadboard ================= -->
+  <rect x="276" y="240" width="412" height="384" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="2.5"/>
+
+  <!-- highlighted groups -->
+  <rect x="371" y="256" width="26" height="134" rx="13" fill="#fee2e2" stroke="#d92d20" stroke-width="2.5"/>
+  <rect x="455" y="256" width="26" height="134" rx="13" fill="#e5e7eb" stroke="#1f2937" stroke-width="2.5"/>
+
+  <!-- column numbers -->
+  <g font-size="10" fill="#94a3b8" text-anchor="middle">
+    <text x="300" y="254">1</text><text x="328" y="254">2</text><text x="356" y="254">3</text>
+    <text x="384" y="254" font-weight="bold" fill="#d92d20">4</text>
+    <text x="412" y="254">5</text><text x="440" y="254">6</text>
+    <text x="468" y="254" font-weight="bold" fill="#1f2937">7</text>
+    <text x="496" y="254">8</text><text x="524" y="254">9</text><text x="552" y="254">10</text>
+    <text x="580" y="254">11</text><text x="608" y="254">12</text><text x="636" y="254">13</text><text x="664" y="254">14</text>
+  </g>
+
+  <!-- row letters -->
+  <g font-size="10" fill="#94a3b8" text-anchor="middle">
+    <text x="288" y="274">A</text><text x="288" y="300">B</text><text x="288" y="326">C</text>
+    <text x="288" y="352">D</text><text x="288" y="378">E</text>
+    <text x="288" y="440">F</text><text x="288" y="466">G</text><text x="288" y="492">H</text>
+    <text x="288" y="518">I</text><text x="288" y="544">J</text>
+  </g>
+
+  <!-- holes: top half A-E -->
+  <g fill="#cbd5e1">
+    <circle cx="300" cy="270" r="4"/><circle cx="328" cy="270" r="4"/><circle cx="356" cy="270" r="4"/><circle cx="412" cy="270" r="4"/><circle cx="440" cy="270" r="4"/><circle cx="496" cy="270" r="4"/><circle cx="524" cy="270" r="4"/><circle cx="552" cy="270" r="4"/><circle cx="580" cy="270" r="4"/><circle cx="608" cy="270" r="4"/><circle cx="636" cy="270" r="4"/><circle cx="664" cy="270" r="4"/>
+    <circle cx="300" cy="296" r="4"/><circle cx="328" cy="296" r="4"/><circle cx="356" cy="296" r="4"/><circle cx="412" cy="296" r="4"/><circle cx="440" cy="296" r="4"/><circle cx="496" cy="296" r="4"/><circle cx="524" cy="296" r="4"/><circle cx="552" cy="296" r="4"/><circle cx="580" cy="296" r="4"/><circle cx="608" cy="296" r="4"/><circle cx="636" cy="296" r="4"/><circle cx="664" cy="296" r="4"/>
+    <circle cx="300" cy="322" r="4"/><circle cx="328" cy="322" r="4"/><circle cx="356" cy="322" r="4"/><circle cx="412" cy="322" r="4"/><circle cx="440" cy="322" r="4"/><circle cx="496" cy="322" r="4"/><circle cx="524" cy="322" r="4"/><circle cx="552" cy="322" r="4"/><circle cx="580" cy="322" r="4"/><circle cx="608" cy="322" r="4"/><circle cx="636" cy="322" r="4"/><circle cx="664" cy="322" r="4"/>
+    <circle cx="300" cy="348" r="4"/><circle cx="328" cy="348" r="4"/><circle cx="356" cy="348" r="4"/><circle cx="412" cy="348" r="4"/><circle cx="440" cy="348" r="4"/><circle cx="496" cy="348" r="4"/><circle cx="524" cy="348" r="4"/><circle cx="552" cy="348" r="4"/><circle cx="580" cy="348" r="4"/><circle cx="608" cy="348" r="4"/><circle cx="636" cy="348" r="4"/><circle cx="664" cy="348" r="4"/>
+    <circle cx="300" cy="374" r="4"/><circle cx="328" cy="374" r="4"/><circle cx="356" cy="374" r="4"/><circle cx="412" cy="374" r="4"/><circle cx="440" cy="374" r="4"/><circle cx="496" cy="374" r="4"/><circle cx="524" cy="374" r="4"/><circle cx="552" cy="374" r="4"/><circle cx="580" cy="374" r="4"/><circle cx="608" cy="374" r="4"/><circle cx="636" cy="374" r="4"/><circle cx="664" cy="374" r="4"/>
+  </g>
+
+  <!-- holes inside the highlighted columns -->
+  <g fill="#9ca3af">
+    <circle cx="384" cy="270" r="4"/><circle cx="384" cy="296" r="4"/><circle cx="384" cy="322" r="4"/><circle cx="384" cy="348" r="4"/><circle cx="384" cy="374" r="4"/>
+    <circle cx="468" cy="270" r="4"/><circle cx="468" cy="296" r="4"/><circle cx="468" cy="322" r="4"/><circle cx="468" cy="348" r="4"/><circle cx="468" cy="374" r="4"/>
+  </g>
+
+  <!-- centre channel -->
+  <rect x="276" y="394" width="412" height="26" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="482" y="411" font-size="10.5" fill="#94a3b8" text-anchor="middle">centre channel — the two halves are separate</text>
+
+  <!-- holes: bottom half F-J -->
+  <g fill="#cbd5e1">
+    <circle cx="300" cy="436" r="4"/><circle cx="328" cy="436" r="4"/><circle cx="356" cy="436" r="4"/><circle cx="384" cy="436" r="4"/><circle cx="412" cy="436" r="4"/><circle cx="440" cy="436" r="4"/><circle cx="468" cy="436" r="4"/><circle cx="496" cy="436" r="4"/><circle cx="524" cy="436" r="4"/><circle cx="552" cy="436" r="4"/><circle cx="580" cy="436" r="4"/><circle cx="608" cy="436" r="4"/><circle cx="636" cy="436" r="4"/><circle cx="664" cy="436" r="4"/>
+    <circle cx="300" cy="462" r="4"/><circle cx="328" cy="462" r="4"/><circle cx="356" cy="462" r="4"/><circle cx="384" cy="462" r="4"/><circle cx="412" cy="462" r="4"/><circle cx="440" cy="462" r="4"/><circle cx="468" cy="462" r="4"/><circle cx="496" cy="462" r="4"/><circle cx="524" cy="462" r="4"/><circle cx="552" cy="462" r="4"/><circle cx="580" cy="462" r="4"/><circle cx="608" cy="462" r="4"/><circle cx="636" cy="462" r="4"/><circle cx="664" cy="462" r="4"/>
+    <circle cx="300" cy="488" r="4"/><circle cx="328" cy="488" r="4"/><circle cx="356" cy="488" r="4"/><circle cx="384" cy="488" r="4"/><circle cx="412" cy="488" r="4"/><circle cx="440" cy="488" r="4"/><circle cx="468" cy="488" r="4"/><circle cx="496" cy="488" r="4"/><circle cx="524" cy="488" r="4"/><circle cx="552" cy="488" r="4"/><circle cx="580" cy="488" r="4"/><circle cx="608" cy="488" r="4"/><circle cx="636" cy="488" r="4"/><circle cx="664" cy="488" r="4"/>
+    <circle cx="300" cy="514" r="4"/><circle cx="328" cy="514" r="4"/><circle cx="356" cy="514" r="4"/><circle cx="384" cy="514" r="4"/><circle cx="412" cy="514" r="4"/><circle cx="440" cy="514" r="4"/><circle cx="468" cy="514" r="4"/><circle cx="496" cy="514" r="4"/><circle cx="524" cy="514" r="4"/><circle cx="552" cy="514" r="4"/><circle cx="580" cy="514" r="4"/><circle cx="608" cy="514" r="4"/><circle cx="636" cy="514" r="4"/><circle cx="664" cy="514" r="4"/>
+    <circle cx="300" cy="540" r="4"/><circle cx="328" cy="540" r="4"/><circle cx="356" cy="540" r="4"/><circle cx="384" cy="540" r="4"/><circle cx="412" cy="540" r="4"/><circle cx="440" cy="540" r="4"/><circle cx="468" cy="540" r="4"/><circle cx="496" cy="540" r="4"/><circle cx="524" cy="540" r="4"/><circle cx="552" cy="540" r="4"/><circle cx="580" cy="540" r="4"/><circle cx="608" cy="540" r="4"/><circle cx="636" cy="540" r="4"/><circle cx="664" cy="540" r="4"/>
+  </g>
+
+  <text x="384" y="604" font-size="12" font-weight="bold" fill="#d92d20" text-anchor="middle">col 4 = +</text>
+  <text x="468" y="604" font-size="12" font-weight="bold" fill="#1f2937" text-anchor="middle">col 7 = −</text>
+
+  <!-- ================= ESP32 ================= -->
+  <rect x="30" y="120" width="210" height="200" rx="10" fill="#f3f4f6" stroke="#374151" stroke-width="2.5"/>
+  <text x="135" y="150" font-size="16" font-weight="bold" fill="#111827" text-anchor="middle">ESP32-C3</text>
+  <text x="135" y="168" font-size="12" fill="#4b5563" text-anchor="middle">SuperMini</text>
+  <circle cx="240" cy="190" r="6" fill="#d92d20"/><text x="228" y="186" font-size="13" font-weight="bold" fill="#d92d20" text-anchor="end">3V3</text>
+  <circle cx="240" cy="218" r="6" fill="#1f2937"/><text x="228" y="214" font-size="13" font-weight="bold" fill="#1f2937" text-anchor="end">GND</text>
+  <circle cx="240" cy="250" r="6" fill="#2563eb"/><text x="228" y="246" font-size="13" font-weight="bold" fill="#2563eb" text-anchor="end">GPIO 8</text>
+  <circle cx="240" cy="278" r="6" fill="#b45309"/><text x="228" y="274" font-size="13" font-weight="bold" fill="#b45309" text-anchor="end">GPIO 9</text>
+  <circle cx="240" cy="306" r="7" fill="#15803d"/><text x="228" y="302" font-size="13.5" font-weight="bold" fill="#15803d" text-anchor="end">GPIO 3</text>
+
+  <!-- ================= OLED ================= -->
+  <rect x="780" y="128" width="190" height="160" rx="10" fill="#f3f4f6" stroke="#374151" stroke-width="2.5"/>
+  <text x="875" y="156" font-size="15" font-weight="bold" fill="#111827" text-anchor="middle">1.3" OLED</text>
+  <text x="875" y="173" font-size="11" fill="#4b5563" text-anchor="middle">SH1106 · 0x3C</text>
+  <circle cx="780" cy="200" r="6" fill="#d92d20"/><text x="794" y="205" font-size="13" font-weight="bold" fill="#d92d20">VCC</text>
+  <circle cx="780" cy="228" r="6" fill="#1f2937"/><text x="794" y="233" font-size="13" font-weight="bold" fill="#1f2937">GND</text>
+  <circle cx="780" cy="256" r="6" fill="#2563eb"/><text x="794" y="261" font-size="13" font-weight="bold" fill="#2563eb">SDA</text>
+  <circle cx="780" cy="280" r="6" fill="#b45309"/><text x="794" y="285" font-size="13" font-weight="bold" fill="#b45309">SCL</text>
+
+  <!-- ================= TTP223 ================= -->
+  <rect x="780" y="556" width="190" height="176" rx="10" fill="#fee2e2" stroke="#b91c1c" stroke-width="2.5"/>
+  <text x="875" y="584" font-size="15" font-weight="bold" fill="#111827" text-anchor="middle">TTP223</text>
+  <text x="875" y="601" font-size="11" fill="#4b5563" text-anchor="middle">pads A and B open</text>
+  <circle cx="780" cy="628" r="6" fill="#1f2937"/><text x="794" y="633" font-size="13" font-weight="bold" fill="#1f2937">GND</text>
+  <text x="840" y="633" font-size="10.5" fill="#6b7280">outer, by pad A</text>
+  <circle cx="780" cy="668" r="7" fill="#15803d"/><text x="794" y="673" font-size="14" font-weight="bold" fill="#15803d">I/O</text>
+  <text x="828" y="673" font-size="10.5" font-weight="bold" fill="#15803d">MIDDLE</text>
+  <circle cx="780" cy="708" r="6" fill="#d92d20"/><text x="794" y="713" font-size="13" font-weight="bold" fill="#d92d20">VCC</text>
+  <text x="840" y="713" font-size="10.5" fill="#6b7280">outer, by pad B</text>
+
+  <!-- ================= power wires ================= -->
+  <g fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M240 190 L384 190 L384 270" stroke="#d92d20"/>
+    <path d="M240 218 L468 218 L468 270" stroke="#1f2937"/>
+    <path d="M780 200 L752 200 L752 296 L384 296" stroke="#d92d20"/>
+    <path d="M780 708 L716 708 L716 322 L384 322" stroke="#d92d20"/>
+    <path d="M780 228 L736 228 L736 348 L468 348" stroke="#1f2937"/>
+    <path d="M780 628 L700 628 L700 374 L468 374" stroke="#1f2937"/>
+  </g>
+
+  <!-- ================= signal wires ================= -->
+  <g fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M240 250 L258 250 L258 100 L758 100 L758 256 L780 256" stroke="#2563eb"/>
+    <path d="M240 278 L270 278 L270 78 L742 78 L742 280 L780 280" stroke="#b45309"/>
+    <path d="M240 306 L258 306 L258 700 L740 700 L740 668 L780 668" stroke="#15803d"/>
+  </g>
+
+  <text x="400" y="692" font-size="12.5" font-weight="bold" fill="#15803d">GPIO 3 → I/O : the wire that has been missing all along</text>
+  <text x="430" y="92" font-size="11.5" fill="#64748b">the three signal wires go straight across — they never touch the breadboard</text>
+
+  <!-- ================= key ================= -->
+  <rect x="30" y="744" width="940" height="44" rx="8" fill="#f9fafb" stroke="#d1d5db" stroke-width="1.5"/>
+  <text x="46" y="762" font-size="12.5" font-weight="bold" fill="#111827">Column 4 (holes A–E, all one connection):  A ← ESP32 3V3   ·   B → OLED VCC   ·   C → TTP223 VCC</text>
+  <text x="46" y="780" font-size="12.5" font-weight="bold" fill="#111827">Column 7 (holes A–E, all one connection):  A ← ESP32 GND   ·   D → OLED GND   ·   E → TTP223 GND</text>
+</svg>
