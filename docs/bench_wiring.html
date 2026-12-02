@@ -129,7 +129,7 @@ footer{color:var(--ink-soft);font-size:.82rem;border-top:1px solid var(--line);p
       <li><b>1.3&quot; SH1106 OLED</b> 4 pins</li>
       <li><b>TTP223</b> touch pad</li>
       <li class="miss"><b>400-point breadboard</b> still to buy</li>
-      <li><b>Jumpers:</b> 2 M&ndash;M, 7 M&ndash;F</li>
+      <li><b>Jumpers:</b> 9, mostly M&ndash;M</li>
       <li><b>USB-C data cable</b> not charge-only</li>
     </ul>
   </section>
@@ -190,6 +190,32 @@ footer{color:var(--ink-soft);font-size:.82rem;border-top:1px solid var(--line);p
     <div class="note">
       <h3>TTP223 pads stay open</h3>
       <p>Leave the A and B solder pads on the red board alone. Untouched means momentary output, which is what the firmware expects.</p>
+    </div>
+    <div class="note care">
+      <h3>Unsoldered headers, no iron</h3>
+      <p>Push the two header strips into the breadboard first, pins up and spaced to match the board, then press the SuperMini down onto them. The breadboard holds the pins square. Friction contact is fine for the bench, not for the finished clip.</p>
+    </div>
+    <div class="note">
+      <h3>Which end of the jumper</h3>
+      <p>Neither the screen nor the touch pad has a header soldered on, so both take a <b>male</b> pin pressed into the hole &mdash; an M&ndash;M wire reaches straight to the breadboard. Need an M&ndash;F? An M&ndash;M plugged into one end of an F&ndash;F makes one.</p>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Checks you can do now, with the multimeter</h2>
+    <p style="color:var(--ink-soft);margin:0 0 .9rem">None of these need the breadboard. They settle the parts that bite later, in Step B.</p>
+    <div class="tscroll">
+      <table>
+        <thead><tr><th>Part</th><th>Meter set to</th><th>What good looks like</th></tr></thead>
+        <tbody>
+          <tr><td>The 5 resistors</td><td>Resistance, 200 k range</td><td>About <b>100</b>, meaning 100 k&Omega;. Bands brown, black, yellow, gold. Anything near 10 or 1000 is the wrong value and the battery gauge would read nonsense.</td></tr>
+          <tr><td>The 5 diodes</td><td>Diode test</td><td><b>0.15&ndash;0.30 V</b> one way round, open circuit the other. Near 0.6&ndash;0.7 V means plain silicon, not the Schottky the 5 V line needs. The body should print 1N5819; the stripe is the cathode.</td></tr>
+          <tr><td>LiPo, 450 mAh</td><td>DC volts, on the two leads</td><td><b>3.7&ndash;4.2 V</b>. Under 3.0 V it has sat flat and wants a slow first charge. Probe the leads only &mdash; never let them touch each other.</td></tr>
+          <tr><td>TP4056 board</td><td>Eyes, then continuity</td><td>Six pads in three pairs: <b>IN+ IN&minus;</b>, <b>B+ B&minus;</b>, <b>OUT+ OUT&minus;</b>. Read the labels now, before anything is soldered.</td></tr>
+          <tr><td>Slide switch</td><td>Continuity</td><td>Centre pin beeps against one outer pin, and flips to the other when you slide it. That tells you which outer pin to use.</td></tr>
+          <tr><td>The buzzer</td><td>3.3 V from the ESP32's <code>3.3</code> pin</td><td>A continuous tone means <b>active</b>: one pitch, no tunes. A faint tick means passive, which is what the firmware wants. Yours sounded, so it is active &mdash; a 12 mm piezo disc is still on the list.</td></tr>
+        </tbody>
+      </table>
     </div>
   </section>
 
