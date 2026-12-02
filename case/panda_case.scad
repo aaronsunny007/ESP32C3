@@ -43,12 +43,19 @@ ttp   = [15.0, 11.0];   // TTP223 touch board
 batt  = [20.0, 42.0];   // 602040 LiPo seen from the front (6 mm thick), with its little circuit board
 sw_y  = 20;             // height of the slide switch (from the inside bottom)
 sw_w  = 7.0;            // slide switch body length (the ribs grip it with slack each side)
-buzz_d = 12;            // buzzer diameter (MEASURE), held inside the left wall seen from the front
-buzz_h = is13 ? 5.0 : 0.6;   // how tall the buzzer is (MEASURE). ~5 for an active can, 0.6 for
-                        // a flat piezo disc. Must leave the screen board clear: see the assert.
-                        // Only the 1.3" body is deep enough for a can; the 0.96" takes a disc.
-buzz_y = is13 ? 32.0 : 30.5;  // its centre: height from the inside bottom (clear of the ESP32)...
-buzz_z = 8.2;           // ...and distance from the front face (clear of front and the back's lip)
+buzz_d = 12;            // buzzer diameter (MEASURE)
+buzz_h = is13 ? 10.0 : 0.6;  // how tall the buzzer is (MEASURE). The common active can is
+                        // 12 x 9.5 mm (some 9.7), so 10 covers it; a flat piezo disc is ~0.6.
+buzz_front = is13;      // where the buzzer lives. A 9.5 mm can cannot stand on the side wall:
+                        // it would reach across onto the screen board. So on the 1.3" it
+                        // stands on the inside of the FRONT wall instead, in the bottom corner
+                        // beside the touch paw, with its grille in the front face. The 0.96"
+                        // body is too narrow for that, so its flat disc stays on the side wall.
+buzz_seat = 0.6;        // how far the can's rim sinks into the inside of the front wall
+buzz_x = 16.75;         // front-mounted: centre across, between the cell's edge and the wall
+buzz_y = is13 ? 7.5 : 30.5;   // centre height from the inside bottom (1.3": level with the paw)
+buzz_z = 8.2;           // side-mounted only: distance from the front face
+brd_stack = 4.4;        // board plus its tallest component, measured forward from the back plate
 rib_z0 = 11.6;          // cell-guard ribs stand from the back plate forward to here
 
 // ---------------- the case ----------------
@@ -108,6 +115,9 @@ function inside(p, w, h, rt, rb) =
     y < rb     ? x <= w / 2 - rb + sqrt(max(0, rb * rb - pow(rb - y, 2))) :
     x <= w / 2;
 function in_case(p) = inside(p, in_w, in_h, r_top - wall, r_bot - wall);
+// a whole disc of radius r centred on (cx, cy) fits inside the cavity, corners included
+function disc_in_case(cx, cy, r) =
+    len([for (a = [0:15:345]) if (!in_case([cx + r * cos(a), cy + r * sin(a)])) 1]) == 0;
 assert(in_case([pcb[0] / 2, in_h - oled_gap]), "screen board hits the top corners");
 assert(in_case([pcb[0] / 2, in_h - oled_gap - pcb[1]]), "screen board too tall");
 assert(in_h - oled_gap - pcb[1] > ttp_cy + ttp[1] / 2 + 1, "screen board overlaps the touch pad");
@@ -122,13 +132,26 @@ assert(!HOOK || sqrt(pow(ear_x, 2) + pow(hook_cy - ear_y, 2)) > ear_r + hook_in 
 assert(!HOOK || HOOK_OPEN || hook_foot + 0.5 < ear_edge_at(hook_y0), "the hook gusset runs into the ears");
 assert(!HOOK || hook_y0 > wall + strap_y1, "a strap slot cuts through the hook root");
 assert(!HOOK || hook_z0 < rim_z - 1.5, "the hook is no thicker than the back plate");
-// the buzzer: its cup must stay on the flat wall, clear of the ESP32 below, clear of the
-// front wall and the back's lip, and a tall can must not reach across onto the screen board
-buzz_cup = buzz_h > 1.5;                   // a can needs a cup; a flat disc just needs nubs
+// the buzzer. Front-mounted (1.3"): the can stands in the bottom corner beside the touch
+// paw, so it must clear the cell, the touch board, the side wall and the bottom corner, stay
+// below the glass pocket, and not reach back onto the boards on the back plate.
+// Side-mounted (0.96"): the holder must stay on the flat wall, clear of the ESP32 below and
+// of the front wall and the back's lip, and must not reach across onto the screen board.
+buzz_cup = !buzz_front && buzz_h > 1.5;    // a can on the wall needs a cup; a disc needs nubs
 buzz_or = buzz_cup ? buzz_d / 2 + slack + 1.2 : buzz_d / 2;   // how far the holder reaches out
-assert(buzz_y - buzz_or > board_y0 + esp[1] && buzz_y + buzz_or < in_h - (r_top - wall), "buzzer cup off the flat part of the wall");
-assert(buzz_z - buzz_d / 2 >= front - 0.2 && buzz_z + buzz_or < rim_z - 2, "buzzer cup hits the front or the back's lip");
-assert(in_w / 2 - buzz_h - slack > pcb[0] / 2, "the buzzer is too deep: it runs into the screen board");
+buzz_r  = buzz_d / 2 + slack;              // the seat the can's rim drops into
+assert(!buzz_front || buzz_x - buzz_d / 2 > batt[0] / 2 + 0.3, "the buzzer runs into the battery");
+assert(!buzz_front || buzz_x - buzz_r > ttp[0] / 2 + slack + 0.3, "the buzzer runs into the touch board");
+assert(!buzz_front || buzz_x + buzz_d / 2 < in_w / 2 - 0.3, "the buzzer runs into the side wall");
+assert(!buzz_front || disc_in_case(buzz_x, buzz_y, buzz_r), "the buzzer seat runs off the inside of the case");
+assert(!buzz_front || wall + buzz_y + buzz_r < (wall + in_h - oled_gap - glass_top - glass[1] - 0.2) - 0.3,
+       "the buzzer runs into the screen's glass pocket");
+assert(!buzz_front || front - buzz_seat + buzz_h < rim_z - brd_stack - 0.3,
+       "the buzzer is too tall: it reaches the boards on the back plate");
+assert(!buzz_front || buzz_seat < front - 0.8, "the buzzer seat leaves too little front wall");
+assert(buzz_front || (buzz_y - buzz_or > board_y0 + esp[1] && buzz_y + buzz_or < in_h - (r_top - wall)), "buzzer cup off the flat part of the wall");
+assert(buzz_front || (buzz_z - buzz_d / 2 >= front - 0.2 && buzz_z + buzz_or < rim_z - 2), "buzzer cup hits the front or the back's lip");
+assert(buzz_front || in_w / 2 - buzz_h - slack > pcb[0] / 2, "the buzzer is too deep: it runs into the screen board");
 
 // ---------------- shapes ----------------
 module rrect4(w, h, rt, rb) {   // rounded rectangle, bottom edge on y = 0
@@ -257,9 +280,18 @@ module front_part() {
         for (x = [chg_x, esp_x]) translate([x - usb_w / 2, -1, usb_z0]) cube([usb_w, wall + 4, rim_z]);
         // a little lightning bolt next to the charging opening
         translate([chg_x - usb_w / 2 - 3, 0.4, usb_z0 + 3.5]) rotate([90, 0, 0]) linear_extrude(1) scale(0.8) bolt2d();
-        // sound grille: a paw print cut through the left wall (seen from the front), over
-        // the buzzer disc. Toes point up.
-        translate([out_w / 2 - wall - 1, wall + buzz_y, buzz_z]) rotate([0, 90, 0])
+        // sound grille: a second, smaller paw print over the buzzer, toes up. On the 1.3" the
+        // can stands on the front wall, so the grille goes through the front face next to the
+        // touch paw; on the 0.96" the disc is on the side wall, so it goes through that.
+        if (buzz_front) {
+            // a seat for the can's rim, sunk into the inside of the front wall
+            translate([buzz_x, wall + buzz_y, front - buzz_seat])
+                cylinder(r = buzz_r, h = buzz_seat + 0.01);
+            translate([0, 0, -0.01]) linear_extrude(front - buzz_seat + 0.02) intersection() {
+                translate([buzz_x, wall + buzz_y]) scale(0.75) paw2d();
+                outline2d(-(round_f + 0.5));   // never runs off the rounded edge of the face
+            }
+        } else translate([out_w / 2 - wall - 1, wall + buzz_y, buzz_z]) rotate([0, 90, 0])
             linear_extrude(wall + 2) scale(0.72) paw2d();
         // slide switch lever slot, right-hand side seen from the front
         translate([-out_w / 2 - 1, wall + sw_y - 2.6, 8.5 - 1.2]) cube([wall + 2, 5.2, 2.4]);
@@ -270,15 +302,17 @@ module front_part() {
         // Without this notch for it to sit in, the two halves do not close at all.
         if (HOOK) translate([0, 0, hook_z0 - 0.01]) linear_extrude(rim_z - hook_z0 + 0.02) offset(r = fit) hook2d();
     }
-    // what holds the buzzer against the wall over the grille. A can drops into an open cup
-    // with slack all round; a flat disc is held by three nubs. Glue round the rim either
-    // way, never across the face, or it cannot vibrate.
+    // what holds the buzzer over the grille. Front-mounted, the can's rim drops into the seat
+    // cut above and is glued there: there is no room for a cup ring between the cell and the
+    // side wall, and none is needed for a 2 g part. On the side wall a can gets an open cup
+    // and a flat disc three nubs. Glue round the rim in every case, never across the face,
+    // or the buzzer cannot vibrate.
     if (buzz_cup) difference() {
         translate([in_w / 2 - buzz_h, wall + buzz_y, buzz_z]) rotate([0, 90, 0])
             cylinder(r = buzz_or, h = buzz_h);
         translate([in_w / 2 - buzz_h - 0.1, wall + buzz_y, buzz_z]) rotate([0, 90, 0])
             cylinder(r = buzz_d / 2 + slack, h = buzz_h + 0.2);
-    } else for (p = [[buzz_d / 2 + 0.9, 0], [-(buzz_d / 2 + 0.9), 0], [0, -(buzz_d / 2 + 0.9)]])
+    } else if (!buzz_front) for (p = [[buzz_d / 2 + 0.9, 0], [-(buzz_d / 2 + 0.9), 0], [0, -(buzz_d / 2 + 0.9)]])
         translate([in_w / 2 - 1.0, wall + buzz_y + p[0], buzz_z + p[1]]) rotate([0, 90, 0]) cylinder(r = 0.8, h = 1.01, $fn = 16);
     // two ribs holding the slide switch (glue it between them), with slack each side
     for (dy = [-(sw_w / 2 + slack) - 1.2, sw_w / 2 + slack])

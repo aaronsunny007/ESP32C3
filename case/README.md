@@ -4,8 +4,10 @@ A panda-shaped case for the Bag Clip that you order from an online 3D printing s
 It's two parts that click together, with no screws:
 
 - **front** (print in white): the screen window and a paw pressed into the front. The paw
-  is the touch spot, because the TTP223 sits right behind it. A second, smaller paw is cut
-  right through the left side (seen from the front): the sound grille for the buzzer.
+  is the touch spot, because the TTP223 sits right behind it. A second, smaller paw sits in
+  the bottom-left corner of the face, and this one is cut right through: it's the sound
+  grille, with the buzzer standing behind it. The two are easy to tell apart — the touch paw
+  is a solid dimple in the middle, the sound paw is a set of holes off to one side.
 - **back** (print in black): the ears, a closed ring above the head for a keyring or a bag
   strap, and the slots for a badge clip's strap. The same
   file also holds the panda's face: two eye patches and a nose, small loose pieces laid
@@ -46,7 +48,7 @@ are off by about 1 mm, so measure yours with a ruler once they arrive:
 | Screen glass | 0.96": 26.7 x 19.3 mm, 1.3": 34.5 x 23.0 mm | `glass` |
 | LiPo (with its little circuit board on the end) | 20 x 42 mm, no thicker than 6.3 mm | `batt` |
 | TP4056 charger board | 17.3 x 28 mm | `chg` |
-| Buzzer | 12 mm across; 1.3": up to 5 mm tall, 0.96": a flat disc only | `buzz_d`, `buzz_h` |
+| Buzzer | 12 mm across; 1.3": up to 10 mm tall, 0.96": a flat disc only | `buzz_d`, `buzz_h` |
 
 **You no longer have to measure `glass_top`** (board top edge down to the top of the glass).
 Nobody publishes it and it is awkward to measure, so the case stops depending on it: the
@@ -93,12 +95,17 @@ Do this after pre-flight stages 1–5 pass (`PROJECT.md`), so you only close a c
    there — it reads a finger through it and never needs pressing.
 4. **Slide switch.** Push its lever out through the slot on the right side (seen from
    the front). Glue the switch between the two ribs.
-5. **Buzzer.** Drop it into the round cup on the inside of the left wall, over the
-   paw-shaped holes, face against the wall. On the 1.3" the cup takes an active can up to
-   12 mm across and 5 mm tall; on the 0.96" only a flat piezo disc fits, held by three
-   nubs. Glue it round the rim only, never across its face, or it cannot vibrate.
+5. **Buzzer.** On the 1.3", the can stands upright on the inside of the **front** wall, in
+   the bottom-left corner behind the small paw-shaped holes. Its rim drops into the round
+   seat cut there; put a ring of glue round the rim to hold it. The seat takes a standard
+   active can, 12 mm across and up to 10 mm tall. On the 0.96" only a flat piezo disc fits,
+   on the side wall, held by three nubs. Either way glue round the rim only, never across
+   the face, or the buzzer cannot vibrate.
 6. **Battery.** Wrap it in Kapton or electrical tape and foam-tape it to the back of the
-   screen board.
+   screen board. **Tape it about 2 mm off-centre, towards the charging side** (the right,
+   seen from the front). The cell hangs below the screen board right beside the buzzer; dead
+   centre still fits, with 0.75 mm to spare, but shifting it over gives the buzzer room to
+   breathe.
 7. **Charger and ESP32.** Stick both, components facing the battery, onto the inside of
    the black back with thin double-sided tape:
    - **Tape at the edges of each board only, never a pad across the middle.** BOOT and
