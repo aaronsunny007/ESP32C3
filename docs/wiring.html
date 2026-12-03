@@ -127,7 +127,7 @@ footer{color:var(--muted);font-size:13px;margin-top:24px}
     <div class="chip later"><b>Later</b><span>Battery, charger, switch, diode, divider</span></div>
   </div>
   <nav class="toc">
-    <a href="#meter">1 · Meter checks</a><a href="#stageA">2 · Breadboard (9 wires)</a><a href="#pins">3 · Pin map</a><a href="#test">4 · Touch test</a><a href="#stepB">5 · Battery</a><a href="#stepB2">6 · Battery level</a><a href="#stepB3">7 · LED &amp; buzzer</a><a href="#order">8 · Build order</a><a href="#trouble">9 · Troubleshooting</a>
+    <a href="#meter">1 · Meter checks</a><a href="#stageA">2 · Breadboard (7 wires)</a><a href="#pins">3 · Pin map</a><a href="#test">4 · Touch test</a><a href="#stepB">5 · Battery</a><a href="#stepB2">6 · Battery level</a><a href="#stepB3">7 · LED &amp; buzzer</a><a href="#order">8 · Build order</a><a href="#trouble">9 · Troubleshooting</a>
   </nav>
 </header>
 
@@ -150,34 +150,26 @@ footer{color:var(--muted);font-size:13px;margin-top:24px}
         <li><b>Each joint:</b> one probe on the pin sticking out below, the other on the round pad on top. It must beep. No beep = cold joint, reheat it.</li>
         <li><b>100 kΩ resistors</b> (20k range): reads 98–102 (k). Bands brown-black-yellow.</li>
         <li><b>1N5819 diode</b> (diode mode ▶|): red probe on the plain end, black on the stripe end reads about 0.15–0.35. Swap probes: reads <code>1</code> / OL. The stripe end goes towards the ESP32.</li>
-        <li><b>Powered</b> (USB in, DC 20 V): <span class="mono">3.3</span> to <span class="mono">G</span> reads 3.2–3.4 V, and so does red rail to blue rail once wires 1–2 are in.</li>
+        <li><b>Powered</b> (USB in, DC 20 V): <span class="mono">3.3</span> to <span class="mono">G</span> reads 3.2–3.4 V.</li>
       </ul>
     </div>
   </div>
 </section>
 
 <section id="stageA">
-  <h2><span class="n">2</span>Stage A · breadboard, 9 wires</h2>
+  <h2><span class="n">2</span>Stage A · breadboard, 7 direct wires</h2>
   <p class="sub">USB powered, no solder. Lay the board flat with the SuperMini's USB-C socket pointing <b>left</b>, then match the picture. Click a wire (or a row in the list) to light it up on its own.</p>
   <div class="stage">
     <div>
       <div class="svgbox">
-<svg id="bb" viewBox="0 0 1100 560" role="img" aria-label="Top-down breadboard: ESP32-C3 SuperMini straddling the centre channel with USB-C on the left, OLED and TTP223 to the right, nine numbered jumper wires.">
+<svg id="bb" viewBox="0 40 1100 510" role="img" aria-label="Top-down breadboard: ESP32-C3 SuperMini straddling the centre channel with USB-C on the left, OLED and TTP223 to the right, seven numbered jumper wires running straight from the ESP32 pins to the modules.">
   <defs>
     <pattern id="mat" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="var(--mat-line)" stroke-width="1"/></pattern>
   </defs>
   <rect width="1100" height="560" fill="url(#mat)"/>
   <!-- breadboard -->
-  <rect x="40" y="140" width="660" height="360" rx="10" fill="var(--board)" stroke="var(--board-edge)" stroke-width="2"/>
+  <rect x="40" y="198" width="660" height="242" rx="10" fill="var(--board)" stroke="var(--board-edge)" stroke-width="2"/>
   <rect x="46" y="310" width="648" height="20" fill="var(--board-edge)" opacity=".55"/>
-  <line x1="60" y1="152" x2="680" y2="152" stroke="var(--rail-red)" stroke-width="2"/>
-  <line x1="60" y1="198" x2="680" y2="198" stroke="var(--rail-blue)" stroke-width="2"/>
-  <line x1="60" y1="440" x2="680" y2="440" stroke="var(--rail-blue)" stroke-width="2"/>
-  <line x1="60" y1="488" x2="680" y2="488" stroke="var(--rail-red)" stroke-width="2"/>
-  <g font-size="16" font-weight="600">
-    <text x="50" y="168" fill="var(--rail-red)">+</text><text x="50" y="191" fill="var(--rail-blue)">−</text>
-    <text x="50" y="457" fill="var(--rail-blue)">−</text><text x="50" y="481" fill="var(--rail-red)">+</text>
-  </g>
   <g id="holes"></g>
   <text x="690" y="326" text-anchor="end" font-size="11" fill="#6f695e">centre channel: nothing connects across it</text>
   <!-- ESP32-C3 SuperMini -->
@@ -221,13 +213,13 @@ footer{color:var(--muted);font-size:13px;margin-top:24px}
     </div>
     <div>
       <ul class="wires" id="wireList"></ul>
-      <div class="wtools"><span id="wcount">0 of 9 in</span><button class="lnk" id="wreset" type="button">Clear ticks</button></div>
+      <div class="wtools"><span id="wcount">0 of 7 in</span><button class="lnk" id="wreset" type="button">Clear ticks</button></div>
     </div>
   </div>
 
   <div class="grid2" style="margin-top:16px">
     <div class="alert bad"><b>Trap 1: “3.3” and “3” are two holes apart</b>Power goes in the <span class="mono">3.3</span> column (third from the USB end). The touch signal goes in <span class="mono">3</span> (fifth from the USB end). Swapping them gives exactly your symptom: the pad's LED lights but taps never reach the chip.</div>
-    <div class="alert warn"><b>Trap 2: each pin owns one short column</b>A pin connects only to the holes in <b>its own column, on its own side</b> of the centre channel. A wire one column over, or on the other side of the channel, is not connected to that pin. Rails are the exception: the long red and blue strips run the whole length.</div>
+    <div class="alert warn"><b>Trap 2: each pin owns one short column</b>A pin connects only to the holes in <b>its own column, on its own side</b> of the centre channel. A wire one column over, or on the other side of the channel, is not connected to that pin. Two wires can share a pin: wires 1 and 5 both go in the <span class="mono">3.3</span> column, wires 2 and 6 both in the <span class="mono">G</span> column. Any free hole in that column works.</div>
   </div>
   <div class="alert warn" style="margin-top:0"><b>Firmware setting for your screen</b>The 1.3" screen is an SH1106. In <code>firmware/bag_clip/config.h</code> set <code>#define OLED_TYPE OLED_SH1106</code> (the file ships with SSD1306) and keep <code>BATT_FITTED 0</code> until Step B2.</div>
 </section>
@@ -253,9 +245,9 @@ footer{color:var(--muted);font-size:13px;margin-top:24px}
   <div class="tbl"><table>
     <tr><th>The screen says</th><th>Means</th><th>Do this</th></tr>
     <tr><td><b>TOUCH YES</b> while touching, <b>rising edges</b> goes up 1 per tap, “Pin is moving. Good.”</td><td>Touch wiring is right.</td><td>Flash <code>bag_clip</code> again. The greeting now advances one step per tap.</td></tr>
-    <tr><td>“Never high yet. Signal wire not in GPIO3?” while the pad's LED lights</td><td>The sensor works but its I/O signal isn't reaching GPIO 3.</td><td>Move wire 9 to the <span class="mono">3</span> column (not <span class="mono">3.3</span>, not <span class="mono">4</span>), same side as the pin. Push the female end fully onto the I/O pin.</td></tr>
-    <tr><td>“Stuck HIGH 3s+ = latched.” / always TOUCH YES</td><td>The sensor is in toggle or inverted mode, or I/O is touching VCC.</td><td>Look at pads A and B on the TTP223: both must be open (no solder blob). Check wire 9 isn't sharing a column with a + wire.</td></tr>
-    <tr><td>Blank screen, Serial says “No screen at 0x3C”</td><td>Screen not found.</td><td>Check wires 3–6. SDA to GPIO 8, SCK to GPIO 9; swapped wires give a blank screen.</td></tr>
+    <tr><td>“Never high yet. Signal wire not in GPIO3?” while the pad's LED lights</td><td>The sensor works but its I/O signal isn't reaching GPIO 3.</td><td>Move wire 7 to the <span class="mono">3</span> column (not <span class="mono">3.3</span>, not <span class="mono">4</span>), same side as the pin. Push the female end fully onto the I/O pin.</td></tr>
+    <tr><td>“Stuck HIGH 3s+ = latched.” / always TOUCH YES</td><td>The sensor is in toggle or inverted mode, or I/O is touching VCC.</td><td>Look at pads A and B on the TTP223: both must be open (no solder blob). Check wire 7 isn't in the <span class="mono">3.3</span> column.</td></tr>
+    <tr><td>Blank screen, Serial says “No screen at 0x3C”</td><td>Screen not found.</td><td>Check wires 1–4. SDA to GPIO 8, SCK to GPIO 9; swapped wires give a blank screen.</td></tr>
   </table></div>
 </section>
 
@@ -348,7 +340,7 @@ footer{color:var(--muted);font-size:13px;margin-top:24px}
   <h2><span class="n">9</span>Troubleshooting</h2>
   <div class="tbl"><table>
     <tr><th>Symptom</th><th>Check</th></tr>
-    <tr><td>Touch LED lights, greeting never moves</td><td>Wire 9 in the <span class="mono">3.3</span> or <span class="mono">4</span> column instead of <span class="mono">3</span>; pad A or B bridged. Run <code>touch_test</code> (section 4).</td></tr>
+    <tr><td>Touch LED lights, greeting never moves</td><td>Wire 7 in the <span class="mono">3.3</span> or <span class="mono">4</span> column instead of <span class="mono">3</span>; pad A or B bridged. Run <code>touch_test</code> (section 4).</td></tr>
     <tr><td>Screen blank</td><td><code>OLED_TYPE</code> must be <code>OLED_SH1106</code> for the 1.3" screen; SDA/SCK swapped; VCC/GND swapped on the OLED pins (some boards print GND first; follow the labels on yours).</td></tr>
     <tr><td>Screen garbled or shifted 2 pixels</td><td>Wrong <code>OLED_TYPE</code>: SSD1306 code on an SH1106 screen.</td></tr>
     <tr><td>Board not on a COM port</td><td>Use a data cable (not charge-only). Hold <b>BOOT</b>, tap <b>RST</b>, release BOOT, then upload. <b>USB CDC On Boot: Enabled</b> for Serial Monitor.</td></tr>
@@ -373,10 +365,7 @@ footer{color:var(--muted);font-size:13px;margin-top:24px}
     var x=70+i*20;
     bankRows.forEach(function(y){el("rect",{x:x-3.5,y:y-3.5,width:7,height:7,rx:1.5,fill:"var(--hole)"},holes);});
   }
-  [162,186,452,476].forEach(function(y){
-    for(var q=0;q<30;q++){if(q%6===5)continue;var x=70+q*20;el("rect",{x:x-3.5,y:y-3.5,width:7,height:7,rx:1.5,fill:"var(--hole)"},holes);}
-  });
-  for(var c=0;c<30;c+=5){var t=el("text",{x:70+c*20,y:214,"font-size":9,fill:"#8a8478","text-anchor":"middle"},holes);t.textContent=c+1;}
+  for(var c=0;c<30;c+=5){var t=el("text",{x:70+c*20,y:211,"font-size":9,fill:"#8a8478","text-anchor":"middle"},holes);t.textContent=c+1;}
 
   // ESP32 pins: USB-C on the left
   var top=["5","6","7","8","9","10","20","21"], bot=["5V","G","3.3","4","3","2","1","0"];
@@ -394,18 +383,16 @@ footer{color:var(--muted);font-size:13px;margin-top:24px}
 
   // wires
   var W=[
-    {n:1,c:"#d7372b",from:"ESP32 3.3",to:"red + rail (bottom)",type:"M-M",d:"M130 398 C130 442 150 440 150 476",a:[130,398],b:[150,476],bub:[150,522]},
-    {n:2,c:"#1e1e1e",from:"ESP32 G",to:"blue − rail (bottom)",type:"M-M",d:"M110 398 C110 432 90 422 90 452",a:[110,398],b:[90,452],bub:[90,522]},
-    {n:3,c:"#d7372b",from:"red + rail",to:"OLED VCC",type:"M-F",d:"M310 476 C310 536 716 536 718 400 C720 280 722 200 770 200",a:[310,476],b:[770,200],bub:[790,200]},
-    {n:4,c:"#1e1e1e",from:"blue − rail",to:"OLED GND",type:"M-F",d:"M330 452 C330 524 704 524 707 400 C709 300 712 225 770 225",a:[330,452],b:[770,225],bub:[790,225]},
-    {n:5,c:"#1f9d55",from:"ESP32 GPIO 8",to:"OLED SDA",type:"M-F",d:"M150 242 C150 88 360 82 520 82 C712 82 754 130 754 220 C754 258 760 275 770 275",a:[150,242],b:[770,275],bub:[790,275]},
-    {n:6,c:"#e3a008",from:"ESP32 GPIO 9",to:"OLED SCK (SCL)",type:"M-F",d:"M170 222 C170 110 360 104 520 104 C700 104 742 140 742 210 C742 238 750 250 770 250",a:[170,222],b:[770,250],bub:[790,250]},
-    {n:7,c:"#d7372b",from:"red + rail",to:"TTP223 VCC",type:"M-F",d:"M390 476 C390 512 738 512 742 450 C745 410 750 390 770 390",a:[390,476],b:[770,390],bub:[790,390]},
-    {n:8,c:"#1e1e1e",from:"blue − rail",to:"TTP223 GND",type:"M-F",d:"M430 452 C430 500 726 500 730 452 C733 425 745 415 770 415",a:[430,452],b:[770,415],bub:[790,415]},
-    {n:9,c:"#7c4dff",from:"ESP32 GPIO 3",to:"TTP223 I/O",type:"M-F",d:"M170 378 C170 548 752 548 756 470 C757 452 760 440 770 440",a:[170,378],b:[770,440],bub:[790,440]}
+    {n:1,c:"#d7372b",from:"ESP32 3.3",to:"OLED VCC",d:"M130 418 L130 462 Q130 470 138 470 L704 470 Q712 470 712 462 L712 208 Q712 200 720 200 L770 200",a:[130,418],b:[770,200],bub:[790,200]},
+    {n:2,c:"#1e1e1e",from:"ESP32 G",to:"OLED GND",d:"M110 418 L110 472 Q110 480 118 480 L714 480 Q722 480 722 472 L722 233 Q722 225 730 225 L770 225",a:[110,418],b:[770,225],bub:[790,225]},
+    {n:3,c:"#1f9d55",from:"ESP32 GPIO 8",to:"OLED SDA",d:"M150 242 C150 88 360 82 520 82 C712 82 754 130 754 220 C754 258 760 275 770 275",a:[150,242],b:[770,275],bub:[790,275]},
+    {n:4,c:"#e3a008",from:"ESP32 GPIO 9",to:"OLED SCK (SCL)",d:"M170 222 C170 110 360 104 520 104 C700 104 742 140 742 210 C742 238 750 250 770 250",a:[170,222],b:[770,250],bub:[790,250]},
+    {n:5,c:"#d7372b",from:"ESP32 3.3 (second hole)",to:"TTP223 VCC",d:"M130 398 C170 400 180 495 220 495 L726 495 Q734 495 734 487 L734 398 Q734 390 742 390 L770 390",a:[130,398],b:[770,390],bub:[790,390]},
+    {n:6,c:"#1e1e1e",from:"ESP32 G (second hole)",to:"TTP223 GND",d:"M110 398 C150 400 160 507 200 507 L736 507 Q744 507 744 499 L744 423 Q744 415 752 415 L770 415",a:[110,398],b:[770,415],bub:[790,415]},
+    {n:7,c:"#7c4dff",from:"ESP32 GPIO 3",to:"TTP223 I/O",d:"M170 378 C210 380 220 520 260 520 L746 520 Q754 520 754 512 L754 448 Q754 440 762 440 L770 440",a:[170,378],b:[770,440],bub:[790,440]}
   ];
   var svg=document.getElementById("bb"), wg=document.getElementById("wires"), list=document.getElementById("wireList");
-  var done=store("bagclip.wires")||{};
+  var done=store("bagclip.wires2")||{};
   var sel=null;
   function select(n){
     sel=(sel===n)?null:n;
@@ -413,7 +400,7 @@ footer{color:var(--muted);font-size:13px;margin-top:24px}
     W.forEach(function(w){w.g.classList.toggle("on",w.n===sel);w.li.classList.toggle("on",w.n===sel);});
     if(sel!==null){var w=W[sel-1];wg.appendChild(w.g);}
   }
-  function count(){var c=0;W.forEach(function(w){if(done[w.n])c++;});document.getElementById("wcount").textContent=c+" of 9 in";}
+  function count(){var c=0;W.forEach(function(w){if(done[w.n])c++;});document.getElementById("wcount").textContent=c+" of 7 in";}
   W.forEach(function(w){
     var g=el("g",{"class":"wire","data-w":w.n},wg);
     el("path",{d:w.d,stroke:"rgba(255,255,255,.92)","stroke-width":9},g);
@@ -424,20 +411,20 @@ footer{color:var(--muted);font-size:13px;margin-top:24px}
     g.addEventListener("click",function(){select(w.n);});
     w.g=g;
     var li=document.createElement("li");
-    li.innerHTML='<span class="num" style="background:'+w.c+'">'+w.n+'</span><span class="what"><b>'+w.from+'</b> → <b>'+w.to+'</b><small>'+w.type+' jumper</small></span><input type="checkbox" aria-label="Wire '+w.n+' connected">';
+    li.innerHTML='<span class="num" style="background:'+w.c+'">'+w.n+'</span><span class="what"><b>'+w.from+'</b> → <b>'+w.to+'</b><small>M-F jumper (male end in the breadboard)</small></span><input type="checkbox" aria-label="Wire '+w.n+' connected">';
     var cb=li.querySelector("input"); cb.checked=!!done[w.n]; li.classList.toggle("done",cb.checked);
     cb.addEventListener("click",function(e){e.stopPropagation();});
-    cb.addEventListener("change",function(){done[w.n]=cb.checked;li.classList.toggle("done",cb.checked);store("bagclip.wires",done);count();});
+    cb.addEventListener("change",function(){done[w.n]=cb.checked;li.classList.toggle("done",cb.checked);store("bagclip.wires2",done);count();});
     li.addEventListener("click",function(){select(w.n);});
     w.li=li; list.appendChild(li);
   });
   // bubbles for OLED/TTP sit on top of the module labels' left gap; keep them above other wires
   count();
-  document.getElementById("wreset").addEventListener("click",function(){done={};store("bagclip.wires",done);W.forEach(function(w){w.li.querySelector("input").checked=false;w.li.classList.remove("done");});count();});
+  document.getElementById("wreset").addEventListener("click",function(){done={};store("bagclip.wires2",done);W.forEach(function(w){w.li.querySelector("input").checked=false;w.li.classList.remove("done");});count();});
 
   // pin map (USB at top)
-  var L=[["5V","Battery via diode (Step B)","later"],["G","Ground: wire 2, OUT−, R2","use"],["3.3","Power: wire 1","use"],["4","Battery level (Step B2)","later"],["3","Touch I/O: wire 9","use"],["2","—",""],["1","—",""],["0","—",""]];
-  var R=[["5","—",""],["6","—",""],["7","—",""],["8","OLED SDA: wire 5 (blue LED)","use"],["9","OLED SCK: wire 6 (BOOT button)","use"],["10","Buzzer (optional)","later"],["20","— (RX)",""],["21","— (TX)",""]];
+  var L=[["5V","Battery via diode (Step B)","later"],["G","Ground: wires 2, 6 (later OUT−, R2)","use"],["3.3","Power: wires 1, 5","use"],["4","Battery level (Step B2)","later"],["3","Touch I/O: wire 7","use"],["2","—",""],["1","—",""],["0","—",""]];
+  var R=[["5","—",""],["6","—",""],["7","—",""],["8","OLED SDA: wire 3 (blue LED)","use"],["9","OLED SCK: wire 4 (BOOT button)","use"],["10","Buzzer (optional)","later"],["20","— (RX)",""],["21","— (TX)",""]];
   function pins(id,arr){var box=document.getElementById(id);arr.forEach(function(p){var d=document.createElement("div");d.className="pin "+p[2];d.style.display="flex";d.style.justifyContent="space-between";d.style.alignItems="center";d.style.padding="7px 10px";d.innerHTML='<span>'+p[0]+'</span><small style="margin:0;text-align:right">'+p[1]+'</small>';box.appendChild(d);});}
   pins("pinsL",L);pins("pinsR",R);
 
@@ -445,9 +432,9 @@ footer{color:var(--muted);font-size:13px;margin-top:24px}
   var B=[
     ["Meter check the headers","14 neighbour pairs: <b>no beep</b>. Every pin to its pad: <b>beep</b>."],
     ["SuperMini alone on the breadboard, USB in","Shows up as a COM port, a blink/serial sketch uploads <b>clean</b>."],
-    ["Wires 1–2 (power rails)","Meter on red and blue rails: <b>3.2–3.4 V</b>."],
-    ["Wires 3–6 (screen), OLED_TYPE = SH1106","Flash <code>touch_test</code>: screen shows <b>TOUCH no</b>."],
-    ["Wires 7–9 (touch pad)","Each tap: <b>TOUCH YES</b> and the rising-edge count goes up by 1."],
+    ["USB in, meter on the 3.3 and G pins","Reads <b>3.2–3.4 V</b>. Unplug again before adding wires."],
+    ["Wires 1–4 (screen), OLED_TYPE = SH1106","Flash <code>touch_test</code>: screen shows <b>TOUCH no</b>."],
+    ["Wires 5–7 (touch pad)","Each tap: <b>TOUCH YES</b> and the rising-edge count goes up by 1."],
     ["Flash bag_clip (BATT_FITTED 0)","Greeting <b>advances</b> one step per tap; hold 1.5 s opens the menu."],
     ["Pair the phone app","Clip shows the <b>song</b> playing on the phone."],
     ["Step B: LiPo, TP4056, switch, diode (USB unplugged)","Boots on battery, <b>nothing warm</b>; TP4056 red → blue when charging."],
