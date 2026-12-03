@@ -51,6 +51,10 @@ using std::min;
 using std::max;
 inline bool isDigit(char c) { return c >= '0' && c <= '9'; }
 #define constrain(v, lo, hi) ((v) < (lo) ? (lo) : ((v) > (hi) ? (hi) : (v)))
+inline bool isAlphaNumeric(char c) {
+  return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+}
+
 inline size_t strlcpy(char *d, const char *s, size_t n) {
   size_t l = strlen(s);
   if (n) { size_t c = l >= n ? n - 1 : l; memcpy(d, s, c); d[c] = 0; }
@@ -87,4 +91,11 @@ class Preferences {
   void putUChar(const char *k, uint8_t v) { nums[k] = v; }
   void putUShort(const char *k, uint16_t v) { nums[k] = v; }
   void putBool(const char *k, bool v) { nums[k] = v; }
+  // Strings live in their own map: the clip's name is the only one so far.
+  std::map<std::string, std::string> strs;
+  String getString(const char *k, const char *d) {
+    auto i = strs.find(k);
+    return String(i == strs.end() ? d : i->second.c_str());
+  }
+  void putString(const char *k, const char *v) { strs[k] = v ? v : ""; }
 };

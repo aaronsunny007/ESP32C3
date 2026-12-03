@@ -63,7 +63,11 @@ int main() {
   CHECK(settings.brightness == 120);
 
   // What the app and the clip read back must round-trip.
-  CHECK(settingsToString() == String("brightness=120;dim=10;sleep=2;scroll=5;art=1;sound=1"));
+  // 3.3.0 added the quiet hours, forgot-bag, clip hello, SOS, busy, step goal and name
+  // fields; the rest of this line is still at its defaults.
+  CHECK(settingsToString() == String("brightness=120;dim=10;sleep=2;scroll=5;art=1;sound=1;"
+                                     "quiet=1;qfrom=22;qto=7;leave=1;peers=0;sos=1;busy=0;"
+                                     "goal=6000;name=BagClip"));
 
   printf("battery curve\n");
   setBatteryMv(4200); batteryBegin();

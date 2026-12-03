@@ -2,7 +2,7 @@
 
 A wearable clip that shows the song playing on your phone on a small OLED screen, with album art, what's playing next and a battery gauge. Tap once to play/pause, twice to skip, three times to go back. When nothing is playing it shows a little animated panda (blinks, waves, eats bamboo, dozes off), dims, and then sleeps (tap to wake). Runs on a rechargeable LiPo.
 
-**Since v3 the clip talks to your phone over Bluetooth only.** No Wi-Fi, no phone hotspot, no Spotify developer keys. A small Android app (`phone-app/`) sends the song to the clip and plays/pauses/skips when you tap the clip. The Wi-Fi code was removed on 1 Dec 2026 (it was never tested and v3 does not need it); the Wi-Fi-first v2 remains in git history.
+**Since v3 the clip talks to your phone over Bluetooth only.** No Wi-Fi, no phone hotspot, no Spotify developer keys. A small Android app, **My petPanda** (`phone-app-rn/`, React Native), sends the song to the clip and plays/pauses/skips when you tap the clip. The Wi-Fi code was removed on 1 Dec 2026 (it was never tested and v3 does not need it); the Wi-Fi-first v2 remains in git history.
 
 Source of truth for the hardware: *Spotify Bag Clip Complete Guide v6* (in `docs/`). This file summarises it, tracks progress, and records where the firmware differs from the PDF.
 
@@ -97,7 +97,7 @@ esp32c3/
 │   ├── battery.cpp/.h        ← battery voltage and %
 │   ├── settings.cpp/.h       ← settings stored in flash
 │   ├── state.cpp/.h          ← shared state between tasks
-├── phone-app/                ← the Bag Clip Android app (Kotlin, no extra libraries)
+├── phone-app-rn/             ← My petPanda, the Android app (React Native + a Kotlin engine)
 │   └── app/src/main/java/com/bagclip/app/
 │       ├── MainActivity.kt   ← setup steps, status, and everything you fill in for the clip
 │       ├── MediaListener.kt  ← reads what's playing, handles taps and events from the clip
@@ -295,8 +295,8 @@ The firmware needs **no `secrets.h`**, no Spotify keys and no passwords. Just op
 
 Your phone: **Google Pixel** (stock Android 13+). No background-killer settings needed; do the *Allow restricted settings* step below.
 
-1. **Get the APK.** On GitHub open **Actions → Build firmware and app**, click the latest green run, and download **bag-clip-app** at the bottom (a zip with `app-debug.apk` inside). On the phone: sign in to GitHub in Chrome first (artifact downloads need it), then **Files → Downloads → tap the zip → Extract**. Each build is kept for 90 days. Or build it yourself: open `phone-app/` in Android Studio and press Run.
-2. **Install it.** Copy the APK to the phone and open it. Android asks to allow installing from that app (Files / Chrome): allow it. Play Protect may warn that it's an unknown app; choose *Install anyway*. **Updating later:** every build is signed with the same key (`phone-app/app/bagclip-debug.keystore`), so a newer APK installs straight over the old one and keeps all the permissions below. No uninstall needed.
+1. **Get the APK.** On GitHub open **Actions → Build firmware and app**, click the latest green run, and download **my-petpanda-app** at the bottom (a zip with `app-release.apk` inside). On the phone: sign in to GitHub in Chrome first (artifact downloads need it), then **Files → Downloads → tap the zip → Extract**. Each build is kept for 90 days. Or build it yourself: see `phone-app-rn/README.md`.
+2. **Install it.** Copy the APK to the phone and open it. Android asks to allow installing from that app (Files / Chrome): allow it. Play Protect may warn that it's an unknown app; choose *Install anyway*. **Updating later:** every build is signed with the same key (`phone-app-rn/bagclip-debug.keystore`), so a newer APK installs straight over the old one and keeps all the permissions below. No uninstall needed.
 3. **Open Bag Clip** and do the three steps on its screen:
    1. **Allow Bluetooth** (Android asks for "Nearby devices").
    2. **Allow reading what's playing**: switch on *Bag Clip* in the *Notification access* list. Android calls it that because media info comes through the same door; the app ignores your notifications' content. **Android 13+:** for apps installed from a file this switch is greyed out at first. Go to *Settings → Apps → Bag Clip → ⋮ (top right) → Allow restricted settings*, then switch it on.
@@ -584,7 +584,7 @@ arduino-cli monitor -p COM7 --config baudrate=115200
 
 There is no Arduino or Android toolchain in the cloud workspace, so `.github/workflows/build.yml` does it on GitHub for every push:
 - **Firmware**, twice: for the 0.96" SSD1306 and for the 1.3" SH1106 (`OLED_TYPE=1`, artifact `bag_clip-firmware-ble-sh1106`). ESP32 core 3.1.1, NimBLE-Arduino 2.1.0, Minimal SPIFFS partition. Each `.bin` is attached.
-- **Android app**: `gradle assembleDebug` (Android Gradle Plugin 8.7, Kotlin 2.0, compileSdk 35, minSdk 26). The debug-signed APK is attached as `bag-clip-app`.
+- **Android app**: built from `phone-app-rn/` (Expo prebuild + Gradle release). The APK is attached as `my-petpanda-app` and published on the `app-latest` pre-release.
 
 A green check means it compiles; it doesn't test behaviour on real hardware or a real phone.
 

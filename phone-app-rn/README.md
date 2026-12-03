@@ -1,7 +1,7 @@
 # My petPanda: the Bag Clip app (React Native)
 
 The phone app for the Bag Clip, rebuilt in React Native (Expo SDK 58). It replaces
-`../phone-app/` (Kotlin) once it has been tested on the phone. It uses the same package
+`../phone-app/` (Kotlin), which was deleted on 3 Dec 2026. It uses the same package
 name and signing key, so it installs over the old app and keeps the pairing and
 "Notification access".
 

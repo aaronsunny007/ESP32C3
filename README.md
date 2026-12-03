@@ -20,7 +20,7 @@ Built on an ESP32-C3 SuperMini with a TTP223 touch sensor, powered by a 450 mAh 
 |---|---|
 | [`PROJECT.md`](PROJECT.md) | Parts, wiring (including the battery divider), safety rules, how the phone link works, app setup, Bluetooth protocol, settings, pre-flight checklist and status |
 | [`firmware/bag_clip/`](firmware/bag_clip/) | The firmware |
-| [`phone-app/`](phone-app/) | The Bag Clip Android app (Kotlin) |
+| [`phone-app-rn/`](phone-app-rn/) | My petPanda, the Android app (React Native, Kotlin engine) |
 | [`case/`](case/) | The panda case to 3D print: OpenSCAD source, ready-to-upload STLs, assembly guide |
 | [`tools/png_to_bitmap.py`](tools/png_to_bitmap.py) | Turn any picture into the idle-screen bitmap |
 | [`tools/preview/`](tools/preview/) | Draw every screen on a PC and save it as a PNG, with no hardware |
@@ -31,7 +31,7 @@ Built on an ESP32-C3 SuperMini with a TTP223 touch sensor, powered by a 450 mAh 
 1. Arduino IDE with the ESP32 core 3.x: board **ESP32C3 Dev Module**, **USB CDC On Boot: Enabled**, Partition Scheme **Minimal SPIFFS (1.9MB APP with OTA)**.
 2. Libraries: Adafruit SSD1306, **Adafruit SH110X**, Adafruit GFX, NimBLE-Arduino 2.x.
 3. Pick your screen in `firmware/bag_clip/config.h`: `OLED_TYPE` is `OLED_SSD1306` (0.96") by default — change it to `OLED_SH1106` for the 1.3" board. Wire by the labels printed on **your** board; the two types do not share a pin order (the 1.3" in this project reads VCC, GND, SCK, SDA). Then open `firmware/bag_clip/bag_clip.ino` and upload. No `secrets.h` needed.
-4. On GitHub, **Actions → Build firmware and app →** latest run → download **bag-clip-app**, and install `app-debug.apk` on your Android phone.
+4. On GitHub, **Actions → Build firmware and app →** latest run → download **my-petpanda-app**, and install `app-release.apk` on your Android phone.
 5. In the app: allow Bluetooth, allow reading what's playing, then **Find my clip** and type the PIN shown on the clip.
 6. Play a song.
 
