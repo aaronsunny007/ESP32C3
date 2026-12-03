@@ -31,11 +31,26 @@ enum Sound : uint8_t {
   SND_POWER_OFF,
   SND_PREVIEW,     // Sound menu: how loud the new level is
   SND_RING,        // Ring my clip
+  SND_REMINDER,    // a reminder is due (water, medicine, stretch, bedtime)
+  SND_BEDTIME,     // the bedtime reminder: softer and slower
+  SND_DONE,        // "done" ticked off a reminder or a habit
+  SND_NOTE_IN,     // a note from the family arrived
+  SND_HELLO,       // another clip came past
+  SND_GOAL,        // the step goal is reached: the panda dances
+  SND_LEAVE,       // "You forgot your bag!": the phone has walked off
+  SND_SOS,         // SOS counting down / going out
+  SND_FIND_PHONE,  // ringing your phone
+  SND_BREATHE_IN,  // breathing exercise: breathe in
+  SND_BREATHE_OUT,
   SND_COUNT
 };
 
 void soundBegin();
-void soundPlay(Sound s);        // nothing when the sound is set to Off
+void soundPlay(Sound s);        // nothing when the sound is set to Off, or during silent hours
+// For alerts: plays the sound, or returns false during silent hours (or with the sound
+// off) so the caller can flash the screen instead (uiFlash()).
+bool soundAlert(Sound s);
+bool soundQuietNow();           // inside the silent hours set in the app
 void soundPreview(uint8_t level);   // plays SND_PREVIEW at this level (0 = silence)
 void soundRing(unsigned long ms);   // Ring my clip: loud, repeats for ms (even when Off)
 void soundRingStop();

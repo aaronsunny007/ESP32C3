@@ -18,7 +18,8 @@ Mood moodNow();                      // MOOD_NORMAL when the time is unknown
 // Feeding. Kept in flash, so it survives sleep and switching off.
 // The panda's hat by time of day, season and week (config.h, table in pet.cpp). 0 = none,
 // else an OUTFIT_ number (outfit_ids.h); the picture is hat number - 1 in outfit_img.h.
-uint8_t outfitNow();
+// Separate from the earned Outfit below: this one is the seasonal headwear.
+uint8_t hatNow();
 
 enum FeedResult : uint8_t { FEED_YUM, FEED_FULL, FEED_NO_CLOCK };
 void       petBegin();
@@ -29,3 +30,11 @@ uint16_t   petStreak();              // days in a row it has been fed
 // Petting.
 void          petPat();
 unsigned long petPatAt();            // millis() of the last pat, 0 = never
+
+// Outfits: the panda earns something to wear as your streaks grow (the longest of the
+// feeding streak and the habit streaks). Drawn over the panda in ui.cpp (drawOutfit).
+enum Outfit : uint8_t { OUTFIT_NONE, OUTFIT_BOW, OUTFIT_CAP, OUTFIT_SCARF, OUTFIT_CROWN, OUTFIT_COUNT };
+Outfit      outfitNow();
+uint16_t    outfitStreak();          // the streak the outfit comes from, in days
+uint16_t    outfitDaysFor(Outfit o); // days in a row needed for that outfit
+const char *outfitName(Outfit o);

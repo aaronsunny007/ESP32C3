@@ -17,16 +17,20 @@ import android.os.Looper
 import android.os.ParcelUuid
 import android.provider.Settings
 import android.text.InputType
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
+import android.widget.Spinner
 import android.widget.TextView
 
 /**
- * One screen: three setup steps, the connection status, and the clip's settings.
+ * One screen, top to bottom: the three setup steps, what the clip is doing, and then
+ * everything you can fill in for it - reminders, habits, flashcards, notes from the
+ * family, the weather, steps, SOS and the clip's own settings.
  * Built in code to keep the project small (no layout files or support libraries).
  */
 @SuppressLint("MissingPermission", "SetTextI18n")
@@ -46,8 +50,39 @@ class MainActivity : Activity() {
     private lateinit var ringButton: Button
     private var scanning = false
 
+    // the things you fill in for the clip
+    private val remOn = arrayOfNulls<CheckBox>(ClipData.REMINDER_SLOTS)
+    private val remLabel = arrayOfNulls<EditText>(ClipData.REMINDER_SLOTS)
+    private val remTime = arrayOfNulls<EditText>(ClipData.REMINDER_SLOTS)
+    private val remEvery = arrayOfNulls<EditText>(ClipData.REMINDER_SLOTS)
+    private val remUntil = arrayOfNulls<EditText>(ClipData.REMINDER_SLOTS)
+    private val habitFields = arrayOfNulls<EditText>(ClipData.HABIT_SLOTS)
+    private lateinit var habitStatus: TextView
+    private lateinit var cardsField: EditText
+    private lateinit var peopleField: EditText
+    private lateinit var noteFrom: Spinner
+    private lateinit var noteText: EditText
+    private lateinit var noteHeart: CheckBox
+    private lateinit var townField: EditText
+    private lateinit var weatherStatus: TextView
+    private lateinit var stepsStatus: TextView
+    private lateinit var goalField: EditText
+    private lateinit var sosNameField: EditText
+    private lateinit var sosNumberField: EditText
+    private lateinit var clipNameField: EditText
+    private lateinit var quietFromField: EditText
+    private lateinit var quietToField: EditText
+    private lateinit var quietBox: CheckBox
+    private lateinit var leaveBox: CheckBox
+    private lateinit var leavePhoneBox: CheckBox
+    private lateinit var peersBox: CheckBox
+    private lateinit var sosBox: CheckBox
+    private lateinit var busyBox: CheckBox
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ClipData.init(applicationContext)
+        Alerts.init(applicationContext)
         ClipLink.init(applicationContext)
         val pad = dp(16)
         val col = LinearLayout(this).apply {
@@ -81,6 +116,113 @@ class MainActivity : Activity() {
         small(col, "The clip plays a loud tune for 20 seconds; tap the clip to stop it. It only works while " +
             "the clip is awake and connected (not asleep or switched off).")
 
+
+        heading(col, "My day")
+        small(col, "Reminders the clip shows by itself, even with the phone in your bag - it wakes up for " +
+            "them. A tap on the clip says \"done\" and ticks the habit off. Columns: on \u00b7 what \u00b7 " +
+            "first time \u00b7 then every N minutes (blank = once a day) \u00b7 until which hour.")
+        val reminders = ClipData.reminders()
+        for (i in 0 until ClipData.REMINDER_SLOTS) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                col.addView(this)
+            }
+            val r = reminders[i]
+            remOn[i] = CheckBox(this).apply { isChecked = r.on; row.addView(this) }
+            remLabel[i] = cell(row, r.label, 0, weight = 1f, hint = "what")
+            remTime[i] = cell(row, "%02d:%02d".format(r.hour, r.minute), 52, hint = "time")
+            remEvery[i] = cell(row, if (r.everyMin > 0) r.everyMin.toString() else "", 44,
+                number = true, hint = "every")
+            remUntil[i] = cell(row, if (r.untilHour > 0) r.untilHour.toString() else "", 40,
+                number = true, hint = "til")
+        }
+        button(col, "Save reminders to clip") { saveReminders() }
+
+        heading(col, "Habits")
+        small(col, "Things to tick off daily on the clip (menu \u2192 My day \u2192 Habits: a tap moves, " +
+            "two taps tick). The panda earns a bow tie at 3 days in a row, a cap at 7, a scarf at 14 and " +
+            "a crown at 30.")
+        val habits = ClipData.habits()
+        for (i in 0 until ClipData.HABIT_SLOTS) habitFields[i] = number(col, "Habit ${i + 1}").apply {
+            inputType = InputType.TYPE_CLASS_TEXT
+            setText(habits[i])
+        }
+        habitStatus = small(col, "")
+        button(col, "Save habits to clip") { saveHabits() }
+
+        heading(col, "Flashcards")
+        small(col, "One card per line, \"question | answer\". Up to 20, about 40 letters a side. " +
+            "Menu \u2192 My day \u2192 Flashcards: a tap shows the answer, another picks a new card.")
+        cardsField = EditText(this).apply {
+            setText(ClipData.cards)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 3
+            hint = "Capital of France | Paris"
+            col.addView(this)
+        }
+        button(col, "Save cards to clip") { saveCards() }
+
+        heading(col, "Notes from the family")
+        small(col, "Who can send a note - one name per line. Hand the phone to whoever wants to send one.")
+        peopleField = EditText(this).apply {
+            setText(ClipData.people)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 2
+            col.addView(this)
+        }
+        button(col, "Save the list") { savePeople() }
+        noteFrom = Spinner(this).apply { col.addView(this) }
+        noteText = EditText(this).apply {
+            hint = "Have a lovely day!"
+            inputType = InputType.TYPE_CLASS_TEXT
+            col.addView(this)
+        }
+        noteHeart = CheckBox(this).apply { text = "Send a heart too"; isChecked = true; col.addView(this) }
+        button(col, "Send to the clip") { sendNote() }
+        small(col, "The clip shows it straight away with hearts floating up, and keeps the last five " +
+            "(menu \u2192 My day \u2192 Notes).")
+
+        heading(col, "Weather panda")
+        small(col, "Your town, so the panda wears sunglasses or holds an umbrella. The town name goes to " +
+            "open-meteo.com (free, no account); nothing is sent until you fill it in, and nothing about " +
+            "you or where you are is ever sent.")
+        townField = EditText(this).apply {
+            setText(ClipData.weatherTown)
+            hint = "Bengaluru"
+            inputType = InputType.TYPE_CLASS_TEXT
+            col.addView(this)
+        }
+        weatherStatus = small(col, "")
+        button(col, "Save town and update now") { saveTown() }
+
+        heading(col, "Steps")
+        stepsStatus = small(col, "")
+        button(col, "Allow step counting") {
+            if (Permissions.steps.isEmpty()) { Steps.start(applicationContext); refresh() }
+            else requestPermissions(Permissions.steps, 3)
+        }
+        small(col, "The clip shows your steps and the panda dances when you reach the goal. (A motion " +
+            "sensor can be wired to the clip instead - see PROJECT.md.)")
+
+        heading(col, "SOS")
+        small(col, "Hold the clip's pad for five seconds: after a countdown you can stop with a tap, the " +
+            "phone texts this contact where you are. Leave the number empty to switch it off.")
+        sosNameField = EditText(this).apply {
+            setText(ClipData.sosName)
+            hint = "Who to text (name)"
+            inputType = InputType.TYPE_CLASS_TEXT
+            col.addView(this)
+        }
+        sosNumberField = EditText(this).apply {
+            setText(ClipData.sosNumber)
+            hint = "Phone number"
+            inputType = InputType.TYPE_CLASS_PHONE
+            col.addView(this)
+        }
+        button(col, "Save contact") { saveSos() }
+        small(col, "The app asks to send texts and to read your last known position only when you save a " +
+            "contact. Without those it opens a ready-made message for you to send yourself.")
+
         heading(col, "Clip settings")
         small(col, "Brightness")
         brightness = seek(col, 255)
@@ -91,6 +233,26 @@ class MainActivity : Activity() {
         art = CheckBox(this).apply { text = "Show album art"; col.addView(this) }
         small(col, "Sound: off · low · high")
         sound = seek(col, 2)
+        quietBox = CheckBox(this).apply { text = "Silent hours: flash, don't beep"; col.addView(this) }
+        small(col, "Silent from and until (hour of the day, 24 h)")
+        val quietRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; col.addView(this) }
+        quietFromField = cell(quietRow, "22", 52, number = true, hint = "from")
+        quietToField = cell(quietRow, "7", 52, number = true, hint = "to")
+        leaveBox = CheckBox(this).apply { text = "Clip beeps if the phone walks off"; col.addView(this) }
+        leavePhoneBox = CheckBox(this).apply {
+            text = "Phone beeps too"
+            isChecked = ClipData.leaveAlertOnPhone
+            col.addView(this)
+        }
+        sosBox = CheckBox(this).apply { text = "Hold the pad 5 s for SOS"; col.addView(this) }
+        peersBox = CheckBox(this).apply { text = "Say hello to a friend's clip"; col.addView(this) }
+        busyBox = CheckBox(this).apply { text = "Busy mode (no reminders or hellos)"; col.addView(this) }
+        goalField = number(col, "Step goal (steps a day, 0 = no goal)")
+        small(col, "The clip's name - your phone and other clips see it (after the clip restarts)")
+        clipNameField = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_TEXT
+            col.addView(this)
+        }
         button(col, "Save to clip") { saveSettings() }
 
         heading(col, "Other")
@@ -106,6 +268,8 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // The alerts (find my phone, SOS, forgotten bag) show a notification.
+        if (!Permissions.granted(this, Permissions.notifications)) requestPermissions(Permissions.notifications, 4)
         ClipLink.onChange = { handler.post { refresh() } }
         ClipLink.connect()
         MediaListener.rebindIfNeeded(this)
@@ -120,6 +284,12 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, results: IntArray) {
         ClipLink.connect()
+        if (code == 3) Steps.start(applicationContext)     // steps: start counting now
+        if (code == 2) {                                   // SOS: tell them how it stands
+            status.text = if (Permissions.granted(this, Permissions.sos))
+                "SOS will text ${ClipData.sosName.ifEmpty { ClipData.sosNumber }}."
+            else "Without those, an SOS opens a ready-made message for you to send."
+        }
         refresh()
     }
 
@@ -135,6 +305,9 @@ class MainActivity : Activity() {
         }
         status.text = "Clip: ${ClipLink.state}"
         song.text = if (mediaOk) Status.nowPlaying else "Step 2 isn't done yet, so the clip can't see the song."
+        weatherStatus.text = Weather.summary()
+        stepsStatus.text = Steps.summary(this)
+        if (noteFrom.adapter == null) fillPeople()
         ClipLink.clipSettings?.let { showSettings(it) }
     }
 
@@ -226,6 +399,16 @@ class MainActivity : Activity() {
         kv["sleep"]?.let { sleep.setText(it) }
         kv["art"]?.let { art.isChecked = it == "1" }
         kv["sound"]?.toIntOrNull()?.let { sound.progress = it }
+        kv["quiet"]?.let { quietBox.isChecked = it == "1" }
+        kv["qfrom"]?.let { quietFromField.setText(it) }
+        kv["qto"]?.let { quietToField.setText(it) }
+        kv["leave"]?.let { leaveBox.isChecked = it == "1" }
+        kv["peers"]?.let { peersBox.isChecked = it == "1" }
+        kv["sos"]?.let { sosBox.isChecked = it == "1" }
+        kv["busy"]?.let { busyBox.isChecked = it == "1" }
+        kv["goal"]?.let { goalField.setText(it) }
+        kv["name"]?.let { clipNameField.setText(it) }
+        if (kv.containsKey("quiet")) askHabits()       // new enough firmware to have the rest
     }
 
     private fun saveSettings() {
@@ -235,9 +418,141 @@ class MainActivity : Activity() {
             "scroll=${scroll.progress + 1};art=${if (art.isChecked) 1 else 0}"
         // Older clip firmware has no sound and would refuse the whole line with it in.
         if (shownSettings?.contains("sound=") == true) text += ";sound=${sound.progress}"
+        // Same again for everything v3.3 added.
+        if (shownSettings?.contains("quiet=") == true) {
+            val from = quietFromField.text.toString().toIntOrNull()?.coerceIn(0, 23) ?: 22
+            val to = quietToField.text.toString().toIntOrNull()?.coerceIn(0, 23) ?: 7
+            val goal = goalField.text.toString().toIntOrNull()?.coerceIn(0, 60000) ?: 6000
+            val name = clipNameField.text.toString().trim()
+                .filter { it.isLetterOrDigit() || it == ' ' || it == '-' || it == '_' }.take(12)
+            text += ";quiet=${if (quietBox.isChecked) 1 else 0};qfrom=$from;qto=$to" +
+                ";leave=${if (leaveBox.isChecked) 1 else 0};peers=${if (peersBox.isChecked) 1 else 0}" +
+                ";sos=${if (sosBox.isChecked) 1 else 0};busy=${if (busyBox.isChecked) 1 else 0};goal=$goal"
+            if (name.isNotEmpty()) text += ";name=$name"
+        }
+        ClipData.leaveAlertOnPhone = leavePhoneBox.isChecked
         if (ClipLink.state != "Connected") { status.text = "Connect to the clip first (tap it to wake it)."; return }
         shownSettings = null
         ClipLink.saveSettings(text)
+    }
+
+
+    // ---------- my day ----------
+
+    private fun saveReminders() {
+        val list = ClipData.reminders()
+        for (i in 0 until ClipData.REMINDER_SLOTS) {
+            val r = list[i]
+            r.on = remOn[i]?.isChecked == true
+            r.label = remLabel[i]?.text?.toString()?.trim() ?: ""
+            val time = remTime[i]?.text?.toString()?.trim() ?: ""
+            val parts = time.split(':', '.')
+            r.hour = parts.getOrNull(0)?.toIntOrNull()?.coerceIn(0, 23) ?: r.hour
+            r.minute = parts.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 59) ?: 0
+            r.everyMin = remEvery[i]?.text?.toString()?.trim()?.toIntOrNull()?.coerceIn(0, 720) ?: 0
+            r.untilHour = remUntil[i]?.text?.toString()?.trim()?.toIntOrNull()?.coerceIn(0, 23) ?: 0
+            if (r.label.isEmpty()) r.on = false
+            // A kind that has no picture of its own gets the bell; the words pick the rest.
+            r.kind = when {
+                r.label.contains("water", true) || r.label.contains("drink", true) -> 0
+                r.label.contains("med", true) || r.label.contains("pill", true) ||
+                    r.label.contains("tablet", true) -> 1
+                r.label.contains("class", true) || r.label.contains("study", true) ||
+                    r.label.contains("read", true) || r.label.contains("home", true) -> 2
+                r.label.contains("stretch", true) || r.label.contains("walk", true) ||
+                    r.label.contains("move", true) -> 3
+                r.label.contains("bed", true) || r.label.contains("sleep", true) -> 4
+                else -> 5
+            }
+            // Tick off a habit with the same name, if there is one.
+            r.habit = ClipData.habits().indexOfFirst { it.isNotEmpty() && it.equals(r.label, true) }
+        }
+        ClipData.saveReminders(list)
+        if (!needClip()) return
+        ClipData.pushReminders()
+        status.text = "Reminders saved to the clip."
+    }
+
+    private fun saveHabits() {
+        val list = (0 until ClipData.HABIT_SLOTS).map { habitFields[it]?.text?.toString()?.trim() ?: "" }
+        ClipData.saveHabits(list)
+        if (!needClip()) return
+        ClipData.pushHabits()
+        ClipData.pushReminders()        // the habit numbers a reminder ticks may have moved
+        status.text = "Habits saved to the clip."
+        askHabits()
+    }
+
+    private fun saveCards() {
+        ClipData.cards = cardsField.text.toString()
+        if (!needClip()) return
+        ClipData.pushCards()
+        val n = ClipData.cards.split('\n').count { it.isNotBlank() }.coerceAtMost(20)
+        status.text = "$n flashcard${if (n == 1) "" else "s"} sent to the clip."
+    }
+
+    private fun savePeople() {
+        ClipData.people = peopleField.text.toString()
+        fillPeople()
+        status.text = "Saved. Pick a name below to send a note."
+    }
+
+    private fun sendNote() {
+        val from = noteFrom.selectedItem?.toString() ?: ""
+        val text = noteText.text.toString().trim()
+        if (text.isEmpty() && !noteHeart.isChecked) { status.text = "Type a note first."; return }
+        if (!needClip()) return
+        ClipData.sendNote(from, text, noteHeart.isChecked)
+        noteText.setText("")
+        status.text = "Note sent to the clip."
+    }
+
+    private fun saveTown() {
+        val town = townField.text.toString().trim()
+        if (town != ClipData.weatherTown) ClipData.weatherPlace = ""      // look the new one up
+        ClipData.weatherTown = town
+        Weather.refreshIfDue(force = true)
+        status.text = if (town.isEmpty()) "Weather off." else "Looking up the weather for $town…"
+        handler.postDelayed({ refresh() }, 3000)
+    }
+
+    private fun saveSos() {
+        ClipData.sosName = sosNameField.text.toString().trim()
+        ClipData.sosNumber = sosNumberField.text.toString().trim()
+        if (ClipData.sosNumber.isEmpty()) {
+            status.text = "SOS contact cleared."
+            return
+        }
+        if (!Permissions.granted(this, Permissions.sos)) {
+            requestPermissions(Permissions.sos, 2)
+            return
+        }
+        status.text = "SOS will text ${ClipData.sosName.ifEmpty { ClipData.sosNumber }}."
+    }
+
+    /** Reads the clip's habit streaks back, to show them under the habit list. */
+    private fun askHabits() {
+        ClipLink.requestData("habits") { reply ->
+            handler.post {
+                val lines = reply.split('\n').mapNotNull { line ->
+                    val f = line.substringAfter('=', "").split(',')
+                    if (f.size < 4 || f[0].isEmpty()) null
+                    else "${f[0]}: ${f[1]} day${if (f[1] == "1") "" else "s"}${if (f[3] == "1") " \u2713" else ""}"
+                }
+                habitStatus.text = if (lines.isEmpty()) "" else "On the clip - " + lines.joinToString(", ")
+            }
+        }
+    }
+
+    private fun fillPeople() {
+        val names = ClipData.peopleList().ifEmpty { listOf("family") }
+        noteFrom.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, names)
+    }
+
+    private fun needClip(): Boolean {
+        if (ClipLink.state == "Connected") return true
+        status.text = "Saved on the phone. Tap the clip to wake it and press save again."
+        return false
     }
 
     // ---------- tiny view helpers ----------
@@ -269,6 +584,20 @@ class MainActivity : Activity() {
     private fun seek(parent: LinearLayout, max: Int) =
         SeekBar(this).apply {
             this.max = max
+            parent.addView(this)
+        }
+
+    /** One small box in a row (the reminder rows and the silent hours). */
+    private fun cell(parent: LinearLayout, value: String, widthDp: Int, weight: Float = 0f,
+                     number: Boolean = false, hint: String = ""): EditText =
+        EditText(this).apply {
+            setText(value)
+            this.hint = hint
+            textSize = 14f
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            inputType = if (number) InputType.TYPE_CLASS_NUMBER else InputType.TYPE_CLASS_TEXT
+            layoutParams = LinearLayout.LayoutParams(
+                if (widthDp > 0) dp(widthDp) else 0, LinearLayout.LayoutParams.WRAP_CONTENT, weight)
             parent.addView(this)
         }
 

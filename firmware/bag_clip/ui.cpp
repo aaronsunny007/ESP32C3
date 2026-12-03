@@ -1,4 +1,5 @@
 #include "ui.h"
+#include <time.h>
 #include <Wire.h>
 #include <Adafruit_GFX.h>
 #include "config.h"
@@ -17,6 +18,13 @@
 #include "mood_img.h"
 #include "outfit_img.h"
 #include "pet.h"
+#include "reminders.h"
+#include "habits.h"
+#include "cards.h"
+#include "notes.h"
+#include "steps.h"
+#include "stack.h"
+#include "sound.h"
 #define STR_(x) #x
 #define STR(x) STR_(x)
 #include "ble_link.h"
@@ -44,6 +52,22 @@ static const uint8_t ICON_PAUSE[] PROGMEM = {0x6C, 0x6C, 0x6C, 0x6C, 0x6C, 0x6C,
 static const uint8_t ICON_BT[]    PROGMEM = {0x30, 0x28, 0xA8, 0x70, 0xA8, 0x28, 0x30};
 static const uint8_t ICON_NOTE[]  PROGMEM = {0x1E, 0x12, 0x12, 0x12, 0x76, 0xF6, 0x60};
 static const uint8_t ICON_HEART[] PROGMEM = {0x6C, 0xFE, 0xFE, 0x7C, 0x38, 0x10, 0x00};
+static const uint8_t ICON_DROP[]  PROGMEM = {0x10, 0x10, 0x38, 0x7C, 0x7C, 0x7C, 0x38};   // water
+static const uint8_t ICON_PILL[]  PROGMEM = {0x00, 0x3C, 0x7E, 0x7E, 0x7E, 0x3C, 0x00};   // medicine
+static const uint8_t ICON_BOOK[]  PROGMEM = {0x7C, 0x44, 0x7C, 0x44, 0x7C, 0x44, 0x7C};   // class / revision
+static const uint8_t ICON_BODY[]  PROGMEM = {0x38, 0x38, 0xFE, 0x38, 0x38, 0x6C, 0x44};   // stretch
+static const uint8_t ICON_MOON[]  PROGMEM = {0x3C, 0x7E, 0x1E, 0x0E, 0x1E, 0x7E, 0x3C};   // bedtime
+static const uint8_t ICON_BELL[]  PROGMEM = {0x10, 0x38, 0x7C, 0x7C, 0xFE, 0x00, 0x10};   // any other reminder
+static const uint8_t ICON_FOOT[]  PROGMEM = {0x38, 0x7C, 0x7C, 0x38, 0x00, 0x6C, 0x6C};   // steps
+static const uint8_t ICON_TICK[]  PROGMEM = {0x00, 0x02, 0x06, 0x8C, 0xD8, 0x70, 0x20};   // done
+
+// Drawn in code over the panda picture; the pictures themselves are at the end of this file.
+static void drawOutfit(int x0, int y0, Outfit o);
+static void drawHeadphones(int x0, int y0);
+static void drawSunglasses(int x0, int y0);
+static void drawUmbrella(int x0, int y0);
+static bool weatherFresh(const AppState &st);
+static bool weatherWet(const AppState &st);
 
 // Try display.begin() once. Split out so the failure path can retry it.
 static bool oledBegin() {
@@ -374,13 +398,26 @@ static void drawPanda(const AppState &st) {
   if (pic) display.drawBitmap(0, py, pic, PANDA_ANIM_W, PANDA_ANIM_H, SSD1306_WHITE);
   else display.drawBitmap(0, py, PANDA_ANIM_FRAMES_DATA[pgm_read_byte(&PANDA_ANIM_SEQ[pandaStep].frame)],
                           PANDA_ANIM_W, PANDA_ANIM_H, SSD1306_WHITE);
-  // The hat for this time of day. Not while the panda is asleep (its z's sit where the hat
-  // goes): the dimmed picture, or the last steps of the animation, which are the nap.
-  uint8_t hat = outfitNow();
-  bool napping = !pic && (pandaResting || pandaStep + 3 >= PANDA_ANIM_REST);   // sleep starts 3 steps before the zzz rest step
-  if (hat && hat <= OUTFIT_HATS && !napping) {
-    display.drawBitmap(OUTFIT_X, py + OUTFIT_Y, OUTFIT_CLEAR[hat - 1], OUTFIT_W, OUTFIT_H, SSD1306_BLACK);
-    display.drawBitmap(OUTFIT_X, py + OUTFIT_Y, OUTFIT_LIT[hat - 1], OUTFIT_W, OUTFIT_H, SSD1306_WHITE);
+  // What the panda is wearing. Headphones in Busy mode; otherwise the outfit your streaks
+  // have earned, the hat for this time of day and season, and sunglasses or an umbrella
+  // when the app has sent weather. The seasonal hat is skipped when the earned outfit is
+  // already a head item (cap, crown), and while the panda is asleep, because its z's sit
+  // where the hat goes.
+  bool napping = !pic && (pandaResting || pandaStep + 3 >= PANDA_ANIM_REST);  // sleep starts 3 steps before the zzz rest step
+  if (settings.busy) {
+    drawHeadphones(0, py);
+  } else {
+    Outfit earned = outfitNow();
+    drawOutfit(0, py, earned);
+    uint8_t hat = hatNow();
+    if (hat && hat <= OUTFIT_HATS && !napping && earned != OUTFIT_CAP && earned != OUTFIT_CROWN) {
+      display.drawBitmap(OUTFIT_X, py + OUTFIT_Y, OUTFIT_CLEAR[hat - 1], OUTFIT_W, OUTFIT_H, SSD1306_BLACK);
+      display.drawBitmap(OUTFIT_X, py + OUTFIT_Y, OUTFIT_LIT[hat - 1], OUTFIT_W, OUTFIT_H, SSD1306_WHITE);
+    }
+    if (weatherFresh(st) && moodNow() != MOOD_NIGHT) {
+      if (weatherWet(st)) drawUmbrella(0, py);
+      else if (strcmp(st.wxCond, "sun") == 0) drawSunglasses(0, py);
+    }
   }
   int x = PANDA_ANIM_W + 4;   // text to the right of the panda
   Mood mood = moodNow();
@@ -391,6 +428,10 @@ static void drawPanda(const AppState &st) {
       long hy = 40 - (long)(t / 40) + k * 12;
       if (hy > 14 && hy < 42) display.drawBitmap(x + 4 + k * 17, (int)hy, ICON_HEART, 7, 7, SSD1306_WHITE);
     }
+  } else if (settings.busy) {
+    display.setCursor(x, 6);  display.print("Busy");
+    display.setCursor(x, 18); display.print("do not");
+    display.setCursor(x, 28); display.print("disturb");
   } else if (!st.bleConnected && !st.spotifyDirect) {
     display.setCursor(x, 6);  display.print("Phone not");
     display.setCursor(x, 16); display.print("connected");
@@ -399,6 +440,11 @@ static void drawPanda(const AppState &st) {
     display.setCursor(x, 6);  display.print("Open the");
     display.setCursor(x, 16); display.print("Bag Clip");
     display.setCursor(x, 26); display.print("app");
+  } else if (notesUnread() > 0) {   // (after the connection warnings: those matter more)
+    display.setCursor(x, 6);  display.print("A note for");
+    display.setCursor(x, 16); display.print("you! menu");
+    display.setCursor(x, 26); display.print("-> Notes");
+    display.drawBitmap(x + 46, 6, ICON_HEART, 7, 7, SSD1306_WHITE);
   } else if (st.hasTrack && !st.playing) {
     display.setCursor(x, 6);  display.print("Paused");
     display.setCursor(x, 18); display.print("tap to");
@@ -425,8 +471,21 @@ static void drawPanda(const AppState &st) {
   } else {
     display.setCursor(x, 6);  display.print("Nothing");
     display.setCursor(x, 16); display.print("playing");
-    display.drawBitmap(x + 46, 26, ICON_NOTE, 7, 7, SSD1306_WHITE);
-    display.setCursor(x, 28); display.print("zzz");
+    char line[16];
+    if (weatherFresh(st) && st.wxTemp > -100) {
+      snprintf(line, sizeof(line), "%d%c %.7s", st.wxTemp, (char)248, st.wxCond);
+      display.setCursor(x, 28);
+      display.print(line);
+    } else {
+      display.drawBitmap(x + 46, 26, ICON_NOTE, 7, 7, SSD1306_WHITE);
+      display.setCursor(x, 28); display.print("zzz");
+    }
+    if (stepsHaveCount()) {
+      snprintf(line, sizeof(line), "%lu", (unsigned long)stepsToday());
+      display.drawBitmap(x, 36, ICON_FOOT, 7, 7, SSD1306_WHITE);
+      display.setCursor(x + 10, 36);
+      display.print(line);
+    }
   }
   drawBt(x, 44, st.bleConnected);
 #if WIFI_MODE
@@ -573,9 +632,9 @@ static void drawToast(const AppState &st) {
   }
 }
 
-void uiMenuList(const char *const *labels, int count, int selected) {
+void uiMenuList(const char *const *labels, int count, int selected, const char *title) {
   display.clearDisplay();
-  menuHeader("Menu", "hold = OK");
+  menuHeader(title, "hold = OK");
   const int rows = 4, rowH = 13, top = 13;
   int first = constrain(selected - 1, 0, max(0, count - rows));
   for (int r = 0; r < rows && first + r < count; r++) {
@@ -908,24 +967,7 @@ void uiMotivation(const char *text, int number, int count) {
 }
 
 void uiChoice(const char *title, const char *const *names, int count, int selected) {
-  display.clearDisplay();
-  menuHeader(title, nullptr);
-  int w = 38, gap = 4, x0 = (SCREEN_WIDTH - count * w - (count - 1) * gap) / 2;
-  for (int i = 0; i < count; i++) {
-    int x = x0 + i * (w + gap);
-    if (i == selected) {
-      display.fillRoundRect(x, 20, w, 18, 3, SSD1306_WHITE);
-      display.setTextColor(SSD1306_BLACK);
-    } else {
-      display.drawRoundRect(x, 20, w, 18, 3, SSD1306_WHITE);
-    }
-    display.setCursor(x + (w - strlen(names[i]) * 6) / 2, 25);
-    display.print(names[i]);
-    display.setTextColor(SSD1306_WHITE);
-  }
-  display.setCursor(1, 52);
-  display.print("tap change  hold save");
-  show();
+  uiChoiceHint(title, names, count, selected, nullptr);
 }
 
 // Ring my clip (the app's button): the giggling panda waves "Here I am!" with notes
@@ -942,3 +984,716 @@ void uiRing(unsigned long ms) {
   display.setCursor(x, 56); display.print("tap: stop");
   show();
 }
+
+// ---------- things the panda wears or holds ----------
+// The panda picture is 64x64 (panda_anim.h): ears at the top corners, eye patches around
+// x 20-25 and x 38-43, chin at about y 48, chest below that. Everything here is drawn in
+// code on top of the picture, so no extra flash is needed for a new outfit.
+// Light things (bow, crown) are drawn white with a black halo so they also show against
+// the white fur; dark things (cap, scarf, headphones) are filled black with a white edge.
+
+static void drawOutfit(int x0, int y0, Outfit o) {
+  switch (o) {
+    case OUTFIT_BOW: {                                   // a bow tie under the chin
+      display.fillTriangle(x0 + 24, y0 + 47, x0 + 24, y0 + 57, x0 + 32, y0 + 52, SSD1306_BLACK);
+      display.fillTriangle(x0 + 40, y0 + 47, x0 + 40, y0 + 57, x0 + 32, y0 + 52, SSD1306_BLACK);
+      display.fillTriangle(x0 + 25, y0 + 48, x0 + 25, y0 + 56, x0 + 31, y0 + 52, SSD1306_WHITE);
+      display.fillTriangle(x0 + 39, y0 + 48, x0 + 39, y0 + 56, x0 + 33, y0 + 52, SSD1306_WHITE);
+      display.fillRect(x0 + 30, y0 + 50, 5, 5, SSD1306_BLACK);
+      display.drawRect(x0 + 30, y0 + 50, 5, 5, SSD1306_WHITE);
+      break;
+    }
+    case OUTFIT_CAP: {                                   // a cap over the forehead
+      display.fillRoundRect(x0 + 18, y0 + 8, 28, 12, 5, SSD1306_BLACK);
+      display.drawRoundRect(x0 + 18, y0 + 8, 28, 12, 5, SSD1306_WHITE);
+      display.fillRect(x0 + 44, y0 + 17, 12, 3, SSD1306_BLACK);     // the peak
+      display.drawRect(x0 + 44, y0 + 17, 12, 3, SSD1306_WHITE);
+      display.drawPixel(x0 + 32, y0 + 6, SSD1306_WHITE);            // the button on top
+      display.drawPixel(x0 + 32, y0 + 7, SSD1306_WHITE);
+      break;
+    }
+    case OUTFIT_SCARF: {                                 // a scarf round the neck
+      display.fillRect(x0 + 20, y0 + 48, 24, 7, SSD1306_BLACK);
+      display.drawRect(x0 + 20, y0 + 48, 24, 7, SSD1306_WHITE);
+      display.fillRect(x0 + 40, y0 + 53, 6, 11, SSD1306_BLACK);     // the end hanging down
+      display.drawRect(x0 + 40, y0 + 53, 6, 11, SSD1306_WHITE);
+      for (int y = y0 + 50; y < y0 + 54; y += 2) display.drawPixel(x0 + 26, y, SSD1306_WHITE);
+      break;
+    }
+    case OUTFIT_CROWN: {                                 // a little crown above the ears
+      display.fillRect(x0 + 23, y0 + 1, 18, 9, SSD1306_BLACK);      // halo, so it shows on fur
+      for (int i = 0; i < 3; i++) {
+        int cx = x0 + 26 + i * 6;
+        display.fillTriangle(cx - 3, y0 + 8, cx + 3, y0 + 8, cx, y0 + 2, SSD1306_WHITE);
+      }
+      display.fillRect(x0 + 23, y0 + 7, 18, 3, SSD1306_WHITE);
+      display.drawFastHLine(x0 + 24, y0 + 8, 16, SSD1306_BLACK);
+      break;
+    }
+    default: break;
+  }
+}
+
+// "Busy" panda: headphones on, the ear cups right over its ears.
+static void drawHeadphones(int x0, int y0) {
+  for (int r = 0; r < 3; r++)                             // the band over the head
+    display.drawCircleHelper(x0 + 32, y0 + 20, 25 - r, 1 | 2, r == 0 ? SSD1306_BLACK : SSD1306_WHITE);
+  for (int side = 0; side < 2; side++) {
+    int cx = side ? x0 + 50 : x0 + 8;
+    display.fillRoundRect(cx, y0 + 16, 7, 14, 3, SSD1306_BLACK);
+    display.drawRoundRect(cx, y0 + 16, 7, 14, 3, SSD1306_WHITE);
+  }
+}
+
+// Weather panda: sunglasses when it's sunny, an umbrella when it isn't.
+static void drawSunglasses(int x0, int y0) {
+  display.fillRect(x0 + 15, y0 + 25, 34, 9, SSD1306_BLACK);
+  display.drawRect(x0 + 15, y0 + 25, 34, 9, SSD1306_WHITE);
+  display.drawFastVLine(x0 + 32, y0 + 25, 9, SSD1306_WHITE);        // the bridge
+  display.drawFastHLine(x0 + 17, y0 + 27, 5, SSD1306_WHITE);        // a glint
+}
+
+static void drawUmbrella(int x0, int y0) {
+  const int cx = x0 + 13, cy = y0 + 13;
+  display.fillCircle(cx, cy, 13, SSD1306_BLACK);                    // halo
+  for (int r = 12; r > 0; r--)
+    display.drawCircleHelper(cx, cy, r, 1 | 2, SSD1306_WHITE);      // the dome, filled
+  display.fillRect(cx - 13, cy + 1, 27, 2, SSD1306_BLACK);
+  display.drawFastHLine(cx - 12, cy, 25, SSD1306_WHITE);
+  display.drawFastVLine(cx, cy, 24, SSD1306_WHITE);                 // the stick
+  display.drawFastVLine(cx + 1, cy, 24, SSD1306_BLACK);
+  display.drawCircleHelper(cx + 3, cy + 22, 3, 8, SSD1306_WHITE);   // the handle
+}
+
+// true when the weather we were sent is recent enough to show (the app refreshes it).
+static bool weatherFresh(const AppState &st) {
+  return st.wxCond[0] && clockValid() && (uint32_t)time(nullptr) - st.wxAt < 4UL * 3600UL;
+}
+
+static bool weatherWet(const AppState &st) {
+  return strcmp(st.wxCond, "rain") == 0 || strcmp(st.wxCond, "storm") == 0 || strcmp(st.wxCond, "snow") == 0;
+}
+
+// ---------- alerts the main loop draws over everything ----------
+
+// Silent hours: no beep, so blink the screen instead. Takes about half a second; the
+// caller then redraws whatever was underneath.
+void uiFlash() {
+  for (int k = 0; k < 3; k++) {
+    display.fillScreen(SSD1306_WHITE);
+    uiSetContrast(255);
+    show();
+    delay(90);
+    display.fillScreen(SSD1306_BLACK);
+    show();
+    delay(110);
+  }
+  shownValid = false;
+}
+
+// The hold meter: hold the pad and the screen says what letting go will do.
+void uiHold(unsigned long heldMs) {
+  display.clearDisplay();
+  const char *what = heldMs < HOLD_PHONE_MS ? "Menu" : heldMs < HOLD_SOS_MS ? "Ring phone" : "SOS";
+  centered("Keep holding...", 2);
+  centered(what, 18, 2);
+  // the bar, with a mark where each thing starts
+  const int x = 6, y = 40, w = SCREEN_WIDTH - 12;
+  display.drawRoundRect(x, y, w, 9, 3, SSD1306_WHITE);
+  unsigned long full = HOLD_SOS_MS;
+  int fill = (int)(min(heldMs, full) * (w - 4) / full);
+  display.fillRect(x + 2, y + 2, fill, 5, SSD1306_WHITE);
+  static const unsigned long MARKS[] = {HOLD_PHONE_MS, HOLD_SOS_MS};
+  for (unsigned long mark : MARKS) {
+    int mx = x + 2 + (int)(mark * (w - 4) / full);
+    display.drawFastVLine(min(mx, x + w - 2), y - 3, 3, SSD1306_WHITE);
+  }
+  display.setCursor(x, 52);
+  display.print("menu");
+  display.setCursor(x + 40, 52);
+  display.print("phone");
+  display.setCursor(SCREEN_WIDTH - 24, 52);
+  display.print("SOS");
+  show();
+}
+
+void uiFindPhone(unsigned long ms, bool linked) {
+  display.clearDisplay();
+  display.drawBitmap(0, (ms / 250) % 2 ? 1 : 0, MOOD_HAPPY, PANDA_ANIM_W, PANDA_ANIM_H, SSD1306_WHITE);
+  int x = PANDA_ANIM_W + 4;
+  if (!linked) {
+    display.setCursor(x, 10); display.print("Phone not");
+    display.setCursor(x, 20); display.print("connected");
+    display.setCursor(x, 40); display.print("Open the");
+    display.setCursor(x, 50); display.print("app");
+  } else {
+    display.setCursor(x, 6);  display.print("Ringing");
+    display.setCursor(x, 16); display.print("your phone");
+    // a little phone with sound coming out of it
+    int px = x + 12, py = 30;
+    display.drawRoundRect(px, py, 12, 20, 2, SSD1306_WHITE);
+    display.drawFastHLine(px + 4, py + 17, 4, SSD1306_WHITE);
+    for (int k = 0; k < 3; k++)
+      if ((ms / 200 + k) % 3) display.drawCircleHelper(px + 12, py + 9, 4 + k * 4, 2 | 4, SSD1306_WHITE);
+    display.setCursor(x, 56); display.print("tap: stop");
+  }
+  show();
+}
+
+void uiSos(int secsLeft, int stage) {
+  display.clearDisplay();
+  bool flash = (millis() / 300) % 2;
+  if (stage == 0 && flash) {
+    display.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, SSD1306_WHITE);
+    display.setTextColor(SSD1306_BLACK);
+  }
+  char buf[22];
+  centered("SOS", 2, 2);
+  if (stage == 0) {
+    snprintf(buf, sizeof(buf), "sending in %d", max(0, secsLeft));
+    centered(buf, 26);
+    centered("your place goes to", 38);
+    centered("your contact", 48);
+    centered("tap: stop", 56);
+  } else if (stage == 1) {
+    centered("Sent", 26, 2);
+    centered("your contact has", 46);
+    centered("your location", 55);
+  } else if (stage == 2) {
+    centered("Phone not", 26);
+    centered("connected", 36);
+    centered("open the app", 50);
+  } else {
+    centered("Called off", 30);
+    centered("all good", 44);
+  }
+  display.setTextColor(SSD1306_WHITE);
+  show();
+}
+
+void uiLeaveAlert(unsigned long ms) {
+  display.clearDisplay();
+  bool flash = (ms / 400) % 2;
+  if (flash) {
+    display.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, SSD1306_WHITE);
+    display.setTextColor(SSD1306_BLACK);
+  }
+  centered("You forgot", 6, 2);
+  centered("your bag!", 24, 2);
+  centered("your phone walked off", 46);
+  centered("tap: I've got it", 56);
+  display.setTextColor(SSD1306_WHITE);
+  show();
+}
+
+void uiNightLight(unsigned long ms) {
+  display.fillScreen(SSD1306_WHITE);
+  display.setTextColor(SSD1306_BLACK);
+  unsigned long left = ms < NIGHT_LIGHT_MS ? (NIGHT_LIGHT_MS - ms) / 1000 : 0;
+  char buf[22];
+  snprintf(buf, sizeof(buf), "tap: off  %lus", left);
+  display.setCursor((SCREEN_WIDTH - (int)strlen(buf) * 6) / 2, 56);
+  display.print(buf);
+  display.setTextColor(SSD1306_WHITE);
+  show();
+}
+
+static const uint8_t *reminderIcon(uint8_t kind) {
+  switch (kind) {
+    case RK_WATER:   return ICON_DROP;
+    case RK_PILL:    return ICON_PILL;
+    case RK_CLASS:   return ICON_BOOK;
+    case RK_STRETCH: return ICON_BODY;
+    case RK_BED:     return ICON_MOON;
+    default:         return ICON_BELL;
+  }
+}
+
+void uiReminder(const char *label, uint8_t kind, unsigned long ms, bool done) {
+  display.clearDisplay();
+  // the icon, drawn big (each pixel as a 4x4 block) so it reads at arm's length
+  const uint8_t *icon = reminderIcon(kind);
+  int bob = (int)((ms / 350) % 2);
+  for (int r = 0; r < 7; r++) {
+    uint8_t row = pgm_read_byte(&icon[r]);
+    for (int c = 0; c < 8; c++)
+      if (row & (0x80 >> c)) display.fillRect(6 + c * 4, 14 + r * 4 + bob, 4, 4, SSD1306_WHITE);
+  }
+  int x = 44;
+  if (done) {
+    display.setCursor(x, 18); display.print("Done!");
+    display.drawBitmap(x + 40, 17, ICON_TICK, 7, 7, SSD1306_WHITE);
+    display.setCursor(x, 32); display.print("nice one");
+  } else {
+    char lines[2][22];
+    int n = wrapLines(label, lines, 2);
+    for (int i = 0; i < n; i++) { display.setCursor(x, 14 + i * 11); display.print(lines[i]); }
+    if (clockValid()) {
+      char t[8];
+      snprintf(t, sizeof(t), "%02d:%02d", clockHour(), clockMinute());
+      display.setCursor(x, 38);
+      display.print(t);
+    }
+    display.setCursor(0, 56);
+    display.print("tap: done  hold: menu");
+  }
+  show();
+}
+
+void uiNote(const char *from, const char *text, bool heart, unsigned long ms) {
+  display.clearDisplay();
+  char head[22];
+  snprintf(head, sizeof(head), "Note from %s", from[0] ? from : "family");
+  menuHeader(head, nullptr);
+  char lines[3][22];
+  int n = wrapLines(text, lines, 3);
+  for (int i = 0; i < n; i++) centered(lines[i], 16 + i * 10);
+  for (int k = 0; heart && k < 3; k++) {     // hearts floating up
+    int hy = 52 - (int)((ms / 45 + k * 12) % 36);
+    display.drawBitmap(8 + k * 48, hy, ICON_HEART, 7, 7, SSD1306_WHITE);
+  }
+  display.setCursor(0, 56);
+  display.print("tap: thanks!");
+  show();
+}
+
+void uiHello(const char *name, unsigned long ms) {
+  display.clearDisplay();
+  // our panda on the left waving, the other clip's panda on the right
+  bool wave = (ms / 300) % 2;
+  display.drawBitmap(-6, 0, MOOD_HAPPY, PANDA_ANIM_W, PANDA_ANIM_H, SSD1306_WHITE);
+  display.drawBitmap(70, wave ? 1 : 0, MOOD_HAPPY, PANDA_ANIM_W, PANDA_ANIM_H, SSD1306_WHITE);
+  display.fillRect(56, 0, 14, SCREEN_HEIGHT, SSD1306_BLACK);
+  display.fillRect(28, 2, 72, 12, SSD1306_BLACK);
+  centered("Hello!", 4);
+  char buf[16];
+  snprintf(buf, sizeof(buf), "%.14s", name);
+  display.fillRect(30, 43, 68, 13, SSD1306_BLACK);   // the name below the two faces
+  display.setCursor(30 + (68 - (int)strlen(buf) * 6) / 2, 46);
+  display.print(buf);
+  if (wave) display.drawBitmap(60, 30, ICON_HEART, 7, 7, SSD1306_WHITE);
+  show();
+}
+
+void uiCelebrate(uint32_t steps, unsigned long ms) {
+  display.clearDisplay();
+  int hop = (int)((ms / 250) % 2) * 3;
+  display.drawBitmap(0, 2 - hop, MOOD_HAPPY, PANDA_ANIM_W, PANDA_ANIM_H, SSD1306_WHITE);
+  int x = PANDA_ANIM_W + 4;
+  char buf[16];
+  display.setCursor(x, 8);  display.print("Goal!");
+  snprintf(buf, sizeof(buf), "%lu", (unsigned long)steps);
+  display.setCursor(x, 22); display.print(buf);
+  display.setCursor(x, 32); display.print("steps");
+  for (int k = 0; k < 4; k++)                    // sparkles
+    if ((ms / 180 + k) % 3 == 0) {
+      int sx = x + 4 + k * 13, sy = 46 + (k % 2) * 6;
+      display.drawFastHLine(sx - 2, sy, 5, SSD1306_WHITE);
+      display.drawFastVLine(sx, sy - 2, 5, SSD1306_WHITE);
+    }
+  show();
+}
+
+// ---------- menu screens: the day ----------
+
+void uiClock(const AppState &st) {
+  display.clearDisplay();
+  if (!clockValid()) {
+    centered("No clock yet", 18);
+    centered("open the Bag Clip", 34);
+    centered("app on your phone", 44);
+    show();
+    return;
+  }
+  char buf[24];
+  time_t t = time(nullptr);
+  struct tm tm;
+  gmtime_r(&t, &tm);                                  // the clock holds local time
+  snprintf(buf, sizeof(buf), "%02d:%02d", tm.tm_hour, tm.tm_min);
+  centered(buf, 12, 3);
+  // the seconds creep along under the time
+  display.drawFastHLine(10, 40, SCREEN_WIDTH - 20, SSD1306_WHITE);
+  display.fillRect(10, 38, (SCREEN_WIDTH - 20) * tm.tm_sec / 60, 4, SSD1306_WHITE);
+  static const char *const DAYS[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+  static const char *const MONTHS[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                       "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+  snprintf(buf, sizeof(buf), "%s %d %s", DAYS[tm.tm_wday % 7], tm.tm_mday, MONTHS[tm.tm_mon % 12]);
+  centered(buf, 46);
+  if (soundQuietNow()) { display.setCursor(0, 56); display.print("silent hours"); }
+  drawBattery(SCREEN_WIDTH, 56);
+  display.setCursor(0, 0);
+  display.print(st.playing ? "playing" : "");
+  show();
+}
+
+void uiSteps(uint32_t steps, uint16_t goal, bool haveCount, bool onClip) {
+  display.clearDisplay();
+  menuHeader("Steps", onClip ? "clip" : "phone");
+  if (!haveCount) {
+    centered("No step count yet", 24);
+    centered("switch it on in the app", 38);
+    show();
+    return;
+  }
+  char buf[16];
+  snprintf(buf, sizeof(buf), "%lu", (unsigned long)steps);
+  display.drawBitmap(4, 22, ICON_FOOT, 7, 7, SSD1306_WHITE);
+  display.setTextSize(2);
+  display.setCursor(16, 18);
+  display.print(buf);
+  display.setTextSize(1);
+  bool done = goal && steps >= goal;
+  if (goal) {
+    snprintf(buf, sizeof(buf), "of %u", goal);
+    display.setCursor(16, 36);
+    display.print(buf);
+    int w = SCREEN_WIDTH - 8;
+    display.drawRoundRect(4, 46, w, 8, 3, SSD1306_WHITE);
+    display.fillRect(6, 48, (int)min((uint32_t)(w - 4), (uint32_t)((uint64_t)steps * (w - 4) / goal)), 4, SSD1306_WHITE);
+  }
+  if (done) {                                        // the panda dances in the corner
+    int hop = (int)((millis() / 250) % 2);
+    display.fillRect(SCREEN_WIDTH - 34, 12, 34, 32, SSD1306_BLACK);
+    display.drawBitmap(SCREEN_WIDTH - 33, 12 - hop, MUSIC_PANDA_VIBE, MUSIC_PANDA_VIBE_W,
+                       MUSIC_PANDA_VIBE_H, SSD1306_WHITE);
+    display.setCursor(64, 36);     // between "of 6000" and the dancing panda
+    display.print("Goal!");
+  }
+  display.setCursor(0, 56);
+  display.print("hold: back");
+  show();
+}
+
+// A little weather picture: the sun, a cloud, rain, snow or a storm.
+static void drawWeatherArt(int cx, int cy, const char *cond, unsigned long ms) {
+  bool sun = strcmp(cond, "sun") == 0, cloud = strcmp(cond, "cloud") == 0;
+  bool rain = strcmp(cond, "rain") == 0, storm = strcmp(cond, "storm") == 0;
+  bool snow = strcmp(cond, "snow") == 0, fog = strcmp(cond, "fog") == 0;
+  if (sun || cloud) {
+    int sx = cloud ? cx - 7 : cx, sy = cloud ? cy - 6 : cy;
+    display.fillCircle(sx, sy, 7, SSD1306_WHITE);
+    for (int k = 0; k < 8 && !cloud; k++) {
+      float a = k * PI / 4 + (ms % 4000) / 4000.0f * PI / 4;
+      display.drawLine(sx + cos(a) * 9, sy + sin(a) * 9, sx + cos(a) * 12, sy + sin(a) * 12, SSD1306_WHITE);
+    }
+  }
+  if (cloud || rain || storm || snow || fog) {
+    int y = cy - 2;
+    display.fillRoundRect(cx - 14, y, 28, 9, 4, SSD1306_WHITE);
+    display.fillCircle(cx - 6, y, 6, SSD1306_WHITE);
+    display.fillCircle(cx + 4, y - 2, 7, SSD1306_WHITE);
+    if (fog) for (int k = 0; k < 3; k++) display.drawFastHLine(cx - 12 + (k % 2) * 4, y + 12 + k * 4, 20, SSD1306_WHITE);
+    for (int k = 0; (rain || storm) && k < 4; k++) {   // falling drops
+      int dx = cx - 10 + k * 7;
+      int dy = y + 11 + (int)((ms / 70 + k * 5) % 14);
+      display.drawLine(dx, dy, dx - 1, dy + 3, SSD1306_WHITE);
+    }
+    for (int k = 0; snow && k < 4; k++) {
+      int dx = cx - 10 + k * 7;
+      int dy = y + 11 + (int)((ms / 110 + k * 5) % 14);
+      display.drawPixel(dx, dy, SSD1306_WHITE);
+      display.drawFastHLine(dx - 1, dy, 3, SSD1306_WHITE);
+      display.drawFastVLine(dx, dy - 1, 3, SSD1306_WHITE);
+    }
+    if (storm && (ms / 400) % 2) {                     // a flash of lightning
+      display.drawLine(cx + 2, y + 10, cx - 2, y + 16, SSD1306_WHITE);
+      display.drawLine(cx - 2, y + 16, cx + 3, y + 16, SSD1306_WHITE);
+      display.drawLine(cx + 3, y + 16, cx - 2, y + 23, SSD1306_WHITE);
+    }
+  }
+}
+
+void uiWeather(const AppState &st) {
+  display.clearDisplay();
+  menuHeader("Weather", st.wxCond[0] ? st.wxCond : nullptr);
+  if (!weatherFresh(st)) {
+    centered("No weather yet", 22);
+    centered("add your town in", 36);
+    centered("the Bag Clip app", 46);
+    show();
+    return;
+  }
+  unsigned long ms = millis();
+  drawWeatherArt(28, 28, st.wxCond, ms);
+  char buf[16];
+  if (st.wxTemp > -100) {
+    snprintf(buf, sizeof(buf), "%d%c", st.wxTemp, (char)248);     // cp437 degree sign
+    display.setTextSize(2);
+    display.setCursor(60, 16);
+    display.print(buf);
+    display.setTextSize(1);
+  }
+  if (st.wxMax > -100) {
+    snprintf(buf, sizeof(buf), "high %d", st.wxMax);
+    display.setCursor(60, 34);
+    display.print(buf);
+  }
+  char lines[1][22];
+  const char *tip = st.wxTip[0] ? st.wxTip : (weatherWet(st) ? "Take an umbrella" : "Have a lovely day");
+  if (wrapLines(tip, lines, 1) > 0) centered(lines[0], 46);
+  display.setCursor(0, 56);
+  display.print("hold: back");
+  show();
+}
+
+void uiRemindersList(const int *slots, int count, int selected) {
+  display.clearDisplay();
+  menuHeader("Reminders", "2tap=ok");
+  if (count == 0) {
+    centered("Nothing set", 24);
+    centered("add some in the app", 38);
+    show();
+    return;
+  }
+  const int rows = 4, rowH = 11, top = 12;
+  int first = constrain(selected - 1, 0, max(0, count - rows));
+  for (int r = 0; r < rows && first + r < count; r++) {
+    int i = first + r, slot = slots[i], y = top + r * rowH;
+    Reminder rem;
+    if (!reminderGet(slot, rem)) continue;
+    bool sel = i == selected;
+    if (sel) {
+      display.fillRoundRect(0, y, SCREEN_WIDTH, rowH - 1, 2, SSD1306_WHITE);
+      display.setTextColor(SSD1306_BLACK);
+    }
+    char line[22];
+    snprintf(line, sizeof(line), "%02d:%02d %-10.10s", rem.hour, rem.minute, rem.label);
+    display.setCursor(2, y + 2);
+    display.print(line);
+    if (!rem.on) display.print("off");
+    else if (reminderDoneToday(slot)) display.drawBitmap(SCREEN_WIDTH - 10, y + 1, ICON_TICK, 7, 7,
+                                                        sel ? SSD1306_BLACK : SSD1306_WHITE);
+    display.setTextColor(SSD1306_WHITE);
+  }
+  display.setCursor(0, 56);
+  display.print("tap: next  hold: back");
+  show();
+}
+
+void uiHabitsList(int selected, bool justTicked) {
+  display.clearDisplay();
+  menuHeader("Habits", "2tap=tick");
+  int shown = 0;
+  for (int i = 0; i < HABIT_SLOTS && shown < 4; i++) {
+    Habit h;
+    if (!habitGet(i, h)) continue;
+    int y = 12 + shown * 11;
+    bool sel = i == selected;
+    if (sel) {
+      display.fillRoundRect(0, y, SCREEN_WIDTH, 10, 2, SSD1306_WHITE);
+      display.setTextColor(SSD1306_BLACK);
+    }
+    char line[22];
+    snprintf(line, sizeof(line), "%-9.9s %3u day%s", h.label, h.streak, h.streak == 1 ? "" : "s");
+    display.setCursor(2, y + 2);
+    display.print(line);
+    if (habitDoneToday(i)) display.drawBitmap(SCREEN_WIDTH - 10, y + 1, ICON_TICK, 7, 7,
+                                              sel ? SSD1306_BLACK : SSD1306_WHITE);
+    display.setTextColor(SSD1306_WHITE);
+    shown++;
+  }
+  if (shown == 0) {
+    centered("No habits yet", 24);
+    centered("add some in the app", 38);
+  }
+  display.setCursor(0, 56);
+  display.print(justTicked ? "Ticked off! nice one" : "tap: next  hold: back");
+  show();
+}
+
+// Breathing exercise: the panda's head stays put and its belly grows and shrinks with
+// your breath. phase 0 = in, 1 = hold, 2 = out.
+void uiBreathe(uint8_t phase, unsigned long inPhase, unsigned long phaseLen, int cycles) {
+  display.clearDisplay();
+  float part = phaseLen ? (float)min(inPhase, phaseLen) / (float)phaseLen : 0;
+  float size = phase == 0 ? part : phase == 1 ? 1.0f : 1.0f - part;     // 0 = small, 1 = full
+  // the panda's head, with the picture's own body rubbed out
+  display.drawBitmap(0, 0, MOOD_HAPPY, PANDA_ANIM_W, PANDA_ANIM_H, SSD1306_WHITE);
+  display.fillRect(0, 49, PANDA_ANIM_W, SCREEN_HEIGHT - 49, SSD1306_BLACK);
+  int r = 5 + (int)(size * 8);
+  display.fillCircle(32, 50 + r / 2, r, SSD1306_WHITE);                 // the belly
+  display.drawCircle(32, 50 + r / 2, r, SSD1306_BLACK);
+  display.drawFastHLine(32 - r + 2, 50 + r / 2, 2 * r - 4, SSD1306_BLACK);
+  int x = PANDA_ANIM_W + 2;
+  display.setCursor(x, 8);
+  display.print(phase == 0 ? "Breathe in" : phase == 1 ? "Hold it" : "Breathe out");
+  // a bar that fills with the phase
+  display.drawRect(x, 22, 60, 7, SSD1306_WHITE);
+  display.fillRect(x + 1, 23, (int)(part * 58), 5, SSD1306_WHITE);
+  char buf[16];
+  snprintf(buf, sizeof(buf), "%d round%s", cycles, cycles == 1 ? "" : "s");
+  display.setCursor(x, 36);
+  display.print(buf);
+  display.setCursor(x, 56);
+  display.print("hold:back");
+  show();
+}
+
+void uiCard(int index, int count, bool showAnswer) {
+  display.clearDisplay();
+  char right[10];
+  snprintf(right, sizeof(right), "%d/%d", count ? index + 1 : 0, count);
+  menuHeader("Flashcards", right);
+  if (count == 0) {
+    centered("No cards yet", 24);
+    centered("type them in the app", 38);
+    show();
+    return;
+  }
+  char lines[2][22];
+  int n = wrapLines(cardQuestion(index), lines, 2);
+  for (int i = 0; i < n; i++) centered(lines[i], 14 + i * 10);
+  if (showAnswer) {
+    display.drawFastHLine(8, 35, SCREEN_WIDTH - 16, SSD1306_WHITE);
+    int m = wrapLines(cardAnswer(index), lines, 2);
+    for (int i = 0; i < m; i++) centered(lines[i], 39 + i * 10);
+  }
+  display.setCursor(0, 56);
+  display.print(showAnswer ? "tap: next card" : "tap: show the answer");
+  show();
+}
+
+void uiNotesList(int index) {
+  display.clearDisplay();
+  int count = noteCount();
+  char right[10];
+  snprintf(right, sizeof(right), "%d/%d", count ? index + 1 : 0, count);
+  menuHeader("Notes", right);
+  Note n;
+  if (!noteGet(index, n)) {
+    centered("No notes yet", 24);
+    centered("the family can send", 36);
+    centered("one from the app", 46);
+    show();
+    return;
+  }
+  display.setCursor(2, 13);
+  display.print(n.from[0] ? n.from : "family");
+  if (n.heart) display.drawBitmap(SCREEN_WIDTH - 10, 13, ICON_HEART, 7, 7, SSD1306_WHITE);
+  char lines[3][22];
+  int lineCount = wrapLines(n.text, lines, 3);
+  for (int i = 0; i < lineCount; i++) { display.setCursor(2, 24 + i * 10); display.print(lines[i]); }
+  display.setCursor(0, 56);
+  display.print("tap: next  hold: back");
+  show();
+}
+
+void uiBusy(bool on) {
+  display.clearDisplay();
+  display.drawBitmap(0, 0, MOOD_HAPPY, PANDA_ANIM_W, PANDA_ANIM_H, SSD1306_WHITE);
+  if (on) drawHeadphones(0, 0);
+  menuHeader("Busy mode", on ? "ON" : "off");   // over the picture, so the title stays clear
+  int x = PANDA_ANIM_W + 4;
+  if (on) {
+    display.setCursor(x, 16); display.print("Busy");
+    display.setCursor(x, 28); display.print("do not");
+    display.setCursor(x, 38); display.print("disturb");
+  } else {
+    display.setCursor(x, 20); display.print("Reminders");
+    display.setCursor(x, 30); display.print("and hellos");
+    display.setCursor(x, 40); display.print("are on");
+  }
+  display.fillRect(0, 53, SCREEN_WIDTH, 11, SSD1306_BLACK);   // clear a line for the hint
+  display.setCursor(0, 56);
+  display.print("tap change  hold save");
+  show();
+}
+
+void uiOutfits() {
+  display.clearDisplay();
+  Outfit o = outfitNow();
+  uint16_t days = outfitStreak();
+  display.drawBitmap(0, 0, MOOD_HAPPY, PANDA_ANIM_W, PANDA_ANIM_H, SSD1306_WHITE);
+  drawOutfit(0, 0, o);
+  menuHeader("Outfits", nullptr);               // over the picture, so the title stays clear
+  int x = PANDA_ANIM_W + 4;
+  char buf[24];
+  display.setCursor(x, 16);
+  display.print(outfitName(o));
+  snprintf(buf, sizeof(buf), "%u day%s", days, days == 1 ? "" : "s");
+  display.setCursor(x, 28);
+  display.print(buf);
+  display.setCursor(x, 38);
+  display.print("in a row");
+  // The next outfit goes across the bottom, where there is room for the whole line.
+  display.fillRect(0, 46, SCREEN_WIDTH, 18, SSD1306_BLACK);
+  if (o + 1 < OUTFIT_COUNT) {
+    Outfit next = (Outfit)(o + 1);
+    snprintf(buf, sizeof(buf), "next: %s at %u", outfitName(next), outfitDaysFor(next));
+    centered(buf, 48);
+  } else {
+    centered("the whole wardrobe!", 48);
+  }
+  display.setCursor(0, 56);
+  display.print("hold: back");
+  show();
+}
+
+void uiChoiceHint(const char *title, const char *const *names, int count, int selected, const char *hint) {
+  display.clearDisplay();
+  menuHeader(title, nullptr);
+  int w = count > 3 ? 28 : 38, gap = 4;
+  int x0 = (SCREEN_WIDTH - count * w - (count - 1) * gap) / 2;
+  for (int i = 0; i < count; i++) {
+    int x = x0 + i * (w + gap);
+    if (i == selected) {
+      display.fillRoundRect(x, 18, w, 18, 3, SSD1306_WHITE);
+      display.setTextColor(SSD1306_BLACK);
+    } else {
+      display.drawRoundRect(x, 18, w, 18, 3, SSD1306_WHITE);
+    }
+    display.setCursor(x + (w - (int)strlen(names[i]) * 6) / 2, 23);
+    display.print(names[i]);
+    display.setTextColor(SSD1306_WHITE);
+  }
+  if (hint) centered(hint, 42);
+  display.setCursor(1, 52);
+  display.print("tap change  hold save");
+  show();
+}
+
+// ---------- Bamboo stack ----------
+void uiStack(const StackGame &g) {
+  display.clearDisplay();
+  const int ground = SCREEN_HEIGHT - 2;
+  for (int i = 0; i < g.kept; i++) {                   // the pile, lowest first
+    int y = ground - (i + 1) * STACK_BLOCK_H;
+    display.fillRect(g.pile[i].x, y, g.pile[i].w, STACK_BLOCK_H - 1, SSD1306_WHITE);
+    display.drawFastHLine(g.pile[i].x + 1, y + 2, max(0, g.pile[i].w - 2), SSD1306_BLACK);   // bamboo joint
+  }
+  display.drawFastHLine(0, ground, SCREEN_WIDTH, SSD1306_WHITE);
+  if (g.phase == StackGame::RUNNING) {                 // the piece sliding across
+    int y = ground - (g.kept + 1) * STACK_BLOCK_H - 2;
+    display.fillRect((int)g.x, y, g.w, STACK_BLOCK_H - 1, SSD1306_WHITE);
+    display.drawFastHLine((int)g.x + 1, y + 2, max(0, g.w - 2), SSD1306_BLACK);
+  }
+  char buf[22];
+  snprintf(buf, sizeof(buf), "HI %03u  %03u", stackHighScore, g.score());
+  display.fillRect(SCREEN_WIDTH - (int)strlen(buf) * 6 - 1, 0, strlen(buf) * 6 + 1, 8, SSD1306_BLACK);
+  display.setCursor(SCREEN_WIDTH - strlen(buf) * 6, 0);
+  display.print(buf);
+  if (g.phase == StackGame::READY) {
+    centered("Bamboo stack", 12);
+    centered("tap: drop it", 24);
+    centered("hold: back", 34);
+  } else if (g.phase == StackGame::OVER) {
+    display.fillRoundRect(16, 14, SCREEN_WIDTH - 32, 28, 4, SSD1306_BLACK);
+    display.drawRoundRect(16, 14, SCREEN_WIDTH - 32, 28, 4, SSD1306_WHITE);
+    const char *top = g.newBest ? "NEW BEST!" : "Toppled!";
+    display.setCursor(16 + (SCREEN_WIDTH - 32 - (int)strlen(top) * 6) / 2, 18);
+    display.print(top);
+    snprintf(buf, sizeof(buf), "%u high  tap", g.score());
+    display.setCursor(16 + (SCREEN_WIDTH - 32 - (int)strlen(buf) * 6) / 2, 30);
+    display.print(buf);
+  } else if (g.lastPerfect && g.perfects) {
+    snprintf(buf, sizeof(buf), "perfect x%u", g.perfects);
+    centered(buf, 12);
+  }
+  show();
+}
+
+#ifdef UI_PREVIEW
+// tools/preview builds this file on a PC to check the screens without the hardware; this
+// hands it the finished picture. It is never compiled into the firmware.
+extern "C" uint8_t *previewBuffer() { return display.getBuffer(); }
+#endif

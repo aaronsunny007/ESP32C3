@@ -22,3 +22,10 @@ __pycache__/
 
 # Claude Code personal settings
 .claude/settings.local.json
+
+# tools/preview builds a PC program and its pictures; both are easy to make again
+tools/preview/preview
+tools/preview/out/
+
+# Kotlin build cache
+phone-app/.kotlin/

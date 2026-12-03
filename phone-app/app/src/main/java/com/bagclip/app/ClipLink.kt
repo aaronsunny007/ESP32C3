@@ -38,6 +38,8 @@ object ClipLink {
     private val NOW = uuid(5)
     private val ART = uuid(6)
     private val BUTTONS = uuid(7)
+    private val DATA = uuid(8)
+    private val EVENT = uuid(9)
     private val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
 
     private lateinit var app: Context
@@ -55,6 +57,13 @@ object ClipLink {
 
     /** Taps on the clip: "toggle", "play", "pause", "next", "prev", "refresh". */
     var onButton: ((String) -> Unit)? = null
+    /** Things that happened on the clip: "findphone", "findphonestop", "sos", "sleeping". */
+    var onEvent: ((String) -> Unit)? = null
+    /** Answer to [requestData]: the list the clip sent back. */
+    private var dataWaiting: ((String) -> Unit)? = null
+    /** True while the clip is asleep on purpose, so a lost link isn't a forgotten bag. */
+    var clipSleeping = false
+        private set
     /** Called whenever [state] or [clipSettings] changes, for the screen. */
     var onChange: (() -> Unit)? = null
     var state = "Not set up"
@@ -192,6 +201,33 @@ object ClipLink {
         if (!queued) enqueue { artPending?.let { artPending = null; write(ART, it) } ?: false }
     }
 
+    /**
+     * Sends a list or a message to the clip: kind is "reminders", "habits", "cards",
+     * "cards+", "note", "weather" or "steps"; body is the lines for it (see PROJECT.md,
+     * "Bluetooth protocol"). One write holds about 500 characters.
+     */
+    fun sendData(kind: String, body: String): Boolean {
+        if (!ready) return false
+        enqueue { write(DATA, "kind=$kind\n$body".toByteArray()) }
+        return true
+    }
+
+    /** Asks the clip for one of its lists ("reminders", "habits", "cards", "notes", "settings"). */
+    fun requestData(what: String, then: (String) -> Unit): Boolean {
+        if (!ready) return false
+        dataWaiting = then
+        enqueue { write(DATA, "kind=get\nwhat=$what".toByteArray()) }
+        enqueue { read(DATA) }
+        return true
+    }
+
+    /** Sends a control word the clip acts on itself: "nightlight", "sosok", "sosfail". */
+    fun control(word: String): Boolean {
+        if (!ready) return false
+        enqueue { write(CONTROL, word.toByteArray()) }
+        return true
+    }
+
     /** Ring my clip: it beeps loudly (even with its sound off) until tapped, or [on] = false stops it. */
     fun ring(on: Boolean): Boolean {
         if (!ready) return false
@@ -261,9 +297,9 @@ object ClipLink {
     }
 
     @Suppress("DEPRECATION")
-    private fun enableTapNotifications(): Boolean {
+    private fun enableNotifications(id: UUID): Boolean {
         val g = gatt ?: return false
-        val c = char(BUTTONS) ?: return false
+        val c = char(id) ?: return false
         g.setCharacteristicNotification(c, true)
         val d = c.getDescriptor(CCCD) ?: return false
         val v = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
@@ -283,10 +319,13 @@ object ClipLink {
             g.device.createBond()
             return   // continues from the BOND_BONDED broadcast
         }
-        enqueue { enableTapNotifications() }
+        enqueue { enableNotifications(BUTTONS) }
+        // Older clip firmware has no event characteristic; then this one is simply skipped.
+        if (char(EVENT) != null) enqueue { enableNotifications(EVENT) }
         enqueue { read(SETTINGS) }
         enqueue {
             ready = true
+            clipSleeping = false
             setState("Connected")
             // No requestConnectionPriority here: the clip asks for its own slow, low-power
             // connection after pairing, and a request from the phone would override it.
@@ -307,7 +346,11 @@ object ClipLink {
                     main.postDelayed(mtuTimeout, 5_000)
                     if (!g.requestMtu(247)) { main.removeCallbacks(mtuTimeout); busy = false; g.discoverServices() }
                 } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                    val wasReady = ready
                     setState(if (address == null) "Not set up" else "Clip asleep or out of range")
+                    // The clip has gone. If it didn't say it was going to sleep, your phone
+                    // and your bag have parted company: Alerts decides whether to shout.
+                    if (wasReady) onEvent?.invoke(if (clipSleeping) "gone-asleep" else "gone")
                     reconnectSoon()
                 }
             }
@@ -369,14 +412,30 @@ object ClipLink {
     }
 
     private fun gotRead(id: UUID, value: ByteArray, status: Int) {
-        if (status == BluetoothGatt.GATT_SUCCESS && id == SETTINGS) {
-            clipSettings = String(value)
-            onChange?.invoke()
+        if (status == BluetoothGatt.GATT_SUCCESS) {
+            when (id) {
+                SETTINGS -> {
+                    clipSettings = String(value)
+                    onChange?.invoke()
+                }
+                DATA -> {
+                    val cb = dataWaiting
+                    dataWaiting = null
+                    cb?.invoke(String(value))
+                }
+            }
         }
         opDone()
     }
 
     private fun gotNotify(id: UUID, value: ByteArray) {
-        if (id == BUTTONS) onButton?.invoke(String(value).trim())
+        val text = String(value).trim()
+        when (id) {
+            BUTTONS -> onButton?.invoke(text)
+            EVENT -> {
+                if (text == "sleeping") clipSleeping = true
+                onEvent?.invoke(text)
+            }
+        }
     }
 }

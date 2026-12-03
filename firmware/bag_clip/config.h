@@ -2,7 +2,7 @@
 #pragma once
 #include <Arduino.h>
 
-#define FW_VERSION   "3.2.0"
+#define FW_VERSION   "3.3.0"
 
 // Birthday greeting at switch-on (pictures, text and animation: tools/make_oled_panda.py).
 // 1 = show it, 0 = skip it and start straight on the normal screens.
@@ -46,12 +46,39 @@
 #define BLE_TX_POWER_DBM         3
 
 // ---------- Pins (ESP32-C3 SuperMini) ----------
+// ---------- Bench test without a breadboard ----------
+// The board has only one 3.3 V pin and one G pin, and the screen needs both, so the touch
+// pad normally has to share them through a breadboard. If you haven't got one, the pad can
+// be powered from two spare pins instead: it draws a couple of milliamps, which a GPIO
+// supplies easily. Wire TTP223 VCC to TOUCH_VCC_PIN, its GND to TOUCH_GND_PIN and its I/O
+// to TOUCH_PIN, and nothing has to share anything.
+//   -1 = off (the normal wiring: VCC to 3.3 V, GND to G)
+// Use pins 0-5 only: those keep their level through deep sleep, so a tap can still wake
+// the clip. Don't touch the pad for the first half second after switching on - the TTP223
+// calibrates itself then, and a finger on it at that moment makes it ignore your taps.
+#ifndef TOUCH_VCC_PIN              // (or pass -DTOUCH_VCC_PIN=5 to the compiler)
+#define TOUCH_VCC_PIN   -1         // -1 = off: the pad is powered from the board's 3V3/G (what the
+                                   // bench proved on 2 Dec, and the pad then stays alive in deep sleep).
+                                   // Set to 5 (with TOUCH_GND_PIN 1) for the no-breadboard bench trick.
+#endif
+#ifndef TOUCH_GND_PIN
+#define TOUCH_GND_PIN   -1         // -1 = off (see TOUCH_VCC_PIN)
+#endif
+#define TOUCH_WARMUP_MS 500        // the TTP223's own calibration time after power-up
+
 #define OLED_SDA      8
 #define OLED_SCL      9
 #define TOUCH_PIN     3            // must be GPIO0-5 to wake the C3 from deep sleep
 #define TOUCH_DEBUG   1            // 1 = print every touch-pin edge to the Serial Monitor
 #define BATT_PIN      4            // ADC1 channel 4. Battery voltage divider midpoint
 #define BUZZER_PIN   10            // passive piezo buzzer: GPIO10 -> 100 ohm -> piezo -> GND
+// 1 = the buzzer you have is an ACTIVE one (a sealed module that makes its own tone, so it
+// only knows on and off). The tunes still play, but as their rhythm on that one note, and
+// Low and High sound the same. 0 = a passive piezo disc or "passive buzzer", which plays
+// the tunes properly. Either way the wiring is the same.
+#ifndef BUZZER_ACTIVE
+#define BUZZER_ACTIVE 0
+#endif
 #define SCREEN_WIDTH  128
 #define SCREEN_HEIGHT 64
 #define OLED_ADDR     0x3C
@@ -95,7 +122,7 @@
 #define LUNCH_TO_HOUR     14
 #define NIGHT_FROM_HOUR   22    // sleeps in its sleep cap, "Good night"
 #define NIGHT_TO_HOUR      6
-// The panda's hat depends on the time of day, the season and the week (outfitNow() in pet.cpp,
+// The panda's hat depends on the time of day, the season and the week (hatNow() in pet.cpp,
 // hats in outfit_img.h made by tools/make_panda_outfits.py). The day has five slots, each
 // starting at the hour below; at night it wears the sleep cap instead. The table in pet.cpp
 // says which hat goes with which slot in each season, and every other week it swaps to a
@@ -131,6 +158,59 @@
 
 #define MAX_WIFI_NETWORKS 5
 
+// ---------- Touch pad gestures ----------
+// On the normal screens a hold shows a meter and does what it says when you let go:
+//   1.5 s -> the menu     3 s -> ring my phone     5 s -> SOS (a 5 s countdown you can cancel)
+// Inside the menu a hold still chooses / goes back at LONG_PRESS_MS, as before.
+#define HOLD_MENU_MS      1500UL
+#define HOLD_PHONE_MS     3000UL
+#define HOLD_SOS_MS       5000UL
+#define SOS_COUNTDOWN_S      5     // tap during this to call it off
+#define FIND_PHONE_MS    30000UL   // how long the clip shows "Ringing your phone"
+// Triple-tap on the idle panda: the night light (a white screen to find things in the dark).
+// A white OLED draws about 30 mA, so it switches itself off after this long.
+#define NIGHT_LIGHT_MS  120000UL
+
+// ---------- Reminders (water, medicine, stretch, bedtime; edit them in the app) ----------
+#define REMINDER_SLOTS       8
+#define REMINDER_SHOW_MS 30000UL   // on screen this long, then it counts as missed
+#define REMINDER_WAKE_MAX_S (6UL * 3600UL)   // the clip wakes from sleep for a reminder up to this far ahead
+#define HABIT_SLOTS          6     // things to tick off daily (read, water, ...)
+#define CARD_SLOTS          20     // flashcards sent from the app
+#define NOTE_SLOTS           5     // notes from family, newest first
+#define NOTE_SHOW_MS     20000UL   // a new note stays on the screen this long
+
+// ---------- "You forgot your bag!" ----------
+// The clip beeps (or flashes, in silent hours) when the phone walks away, and the app
+// beeps on the phone. Only while the clip is awake: asleep its Bluetooth is off, so set
+// "Sleep after" to 0 (never) in the app if you want the alert all the time.
+#define LEAVE_ALERT_MS   15000UL   // how long the clip calls for you
+#define LEAVE_GRACE_MS    3000UL   // a blip in the link this short doesn't count
+
+// ---------- Steps ----------
+#define DEFAULT_STEP_GOAL 6000     // the panda dances when you reach it
+// 1 = an MPU6050 motion sensor is wired to the same I2C pins (see PROJECT.md "Step
+// counter on the clip"); 0 = the step count comes from the phone.
+#ifndef STEP_SENSOR
+#define STEP_SENSOR 0
+#endif
+#define MPU_ADDR          0x68
+#define STEP_MIN_MS        250     // at most 4 steps a second
+#define STEP_THRESHOLD    1.18f    // g, above this on the way up counts as a step
+
+// ---------- Clip-to-clip hello ----------
+// Two clips that pass each other say hello. The clip keeps advertising while this is on
+// (a little more battery) and looks around for PEER_SCAN_S every PEER_SCAN_EVERY_S.
+#define PEER_SCAN_EVERY_S  120
+#define PEER_SCAN_S          3
+#define PEER_QUIET_MIN      15     // don't say hello to the same clip again for this long
+#define PEER_SHOW_MS    8000UL
+
+// ---------- Breathing exercise (menu -> Breathe) ----------
+#define BREATHE_IN_MS    4000UL
+#define BREATHE_HOLD_MS  2000UL
+#define BREATHE_OUT_MS   6000UL
+
 // ---------- Defaults for the settings page (stored in flash once changed) ----------
 #define DEFAULT_BRIGHTNESS  200    // OLED contrast 1-255
 #define DEFAULT_DIM_SEC       8    // dim the idle panda after this many seconds (0 = never)
@@ -139,6 +219,13 @@
 #define DEFAULT_SHOW_ART   true    // black-and-white album art thumbnail
 #define DEFAULT_SOUND         2    // 0 off, 1 low, 2 high
 #define DIM_BRIGHTNESS        1    // contrast used when dimmed
+#define DEFAULT_QUIET      true    // silent hours: alerts flash the screen instead of beeping
+#define DEFAULT_QUIET_FROM   22    // from this hour (24 h)
+#define DEFAULT_QUIET_TO      7    // until this hour
+#define DEFAULT_LEAVE_ALERT true   // "You forgot your bag!" when the phone walks off
+#define DEFAULT_PEER_HELLO false   // clip-to-clip hello (keeps the radio advertising)
+#define DEFAULT_SOS        true    // hold 5 s for SOS
+#define DEFAULT_CLIP_NAME  DEVICE_NAME   // the name other clips (and your phone) see
 // Saving power while idle (bag_clip.ino):
 #define SCREEN_OFF_SEC       60    // seconds after dimming that the screen switches off (0 = stay dim).
                                    // Still connected: a tap turns it back on at once (that tap does

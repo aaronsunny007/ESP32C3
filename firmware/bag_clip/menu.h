@@ -1,5 +1,7 @@
-// The menu: hold the pad 1.5 s to open it. In the list, a tap moves to the next item and
-// a hold chooses it; inside an item, a hold goes back to the list. Untouched for
+// The menu: hold the pad 1.5 s and let go to open it. In a list, a tap moves to the next
+// item and a hold chooses it; inside an item, a hold goes back to the list it came from.
+// The list has pages: Music player, Games, My panda, My day, Settings, Info, Power off,
+// Exit; choosing "Back" in a page returns to the main list. Untouched for
 // MENU_TIMEOUT_MS it closes by itself. Drawing is in ui.cpp; this file is the behaviour.
 #pragma once
 #include <Arduino.h>
@@ -13,6 +15,8 @@ enum MenuAction : uint8_t {
   MENU_GREETING,      // show the birthday greeting again
   MENU_INFO,          // show the info screen
   MENU_POWER_OFF,     // go to deep sleep (tap to wake)
+  MENU_NIGHT_LIGHT,   // switch the night light on (a white screen)
+  MENU_FIND_PHONE,    // ring the phone
 };
 
 void menuOpen();

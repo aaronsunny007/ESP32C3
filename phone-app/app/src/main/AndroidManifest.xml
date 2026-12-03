@@ -5,14 +5,31 @@
     <!-- Android 11 and older: Bluetooth scanning needs location permission -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
+    <!-- Location: for Bluetooth scanning on Android 11 and older, and for the place in an
+         SOS text. Only read when the clip sends an SOS, and only the last known position. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Android 12 and newer -->
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN"
         android:usesPermissionFlags="neverForLocation"
         tools:targetApi="s" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
+    <!-- SOS (hold the clip's pad for 5 s): the app texts your contact where you are. Only
+         asked for when you add a contact; without it the app opens a ready-made message
+         for you to send yourself. -->
+    <uses-permission android:name="android.permission.SEND_SMS" />
+    <!-- Find my phone, SOS and "you forgot your bag": a loud alert and a notification. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Steps: the phone's own step counter, for the clip's step screen and goal. -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <!-- The weather panda: the town you type goes to open-meteo.com. Nothing is sent
+         until you fill a town in. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
+    <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false" />
 
     <application
         android:allowBackup="false"
