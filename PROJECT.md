@@ -440,14 +440,14 @@ The TTP223 is wired to GPIO 3 through the breadboard and **touch is confirmed wo
 - **The blue onboard LED is the best instrument on this board** — far more reliable than the IDE's serial monitor, which swallowed output repeatedly. It's **active-low**: steady-on means "nothing on the pin", and it goes **out** on a touch.
 - **Still to confirm for stage 2:** the OLED dropped off the bus during the rewiring (`nothing answered` on the I2C scan — usually `VCC` and the `3V3` feed landing in different breadboard columns, since each column of five is its own island). Reconnect it, flash `firmware/bag_clip` **from this repo**, and check the greeting plus hold-1.5 s for the menu.
 
-**Diagnostic sketch:** `firmware/touch_test/touch_test.ino`. The onboard LED mirrors GPIO 3 (it's **active-low**, so steady-on means "nothing here" and it goes **out** on a touch), it prints a heartbeat every 500 ms whether or not anything changed, counts rising edges, and scans the other candidate GPIOs.
+**Diagnostic sketches:** `firmware/touch_test_serial/touch_test_serial.ino` for the serial-and-LED version used in this session, and `firmware/touch_test/touch_test.ino` for one that shows the reading on the OLED instead (handy now that the screen works). In the serial one the onboard LED mirrors GPIO 3 (it's **active-low**, so steady-on means "nothing here" and it goes **out** on a touch), it prints a heartbeat every 500 ms whether or not anything changed, counts rising edges, and scans the other candidate GPIOs.
 
 **Wiring diagrams:** `docs/images/stage2_wiring.svg` (with power rails), `docs/images/stage2_wiring_rows.svg` (breadboard with no rails, using two columns as the 3.3 V and ground nodes), `docs/images/breadboard_rails.svg` (what's joined to what inside a breadboard).
 
 **Build from the command line** (avoids the Arduino IDE's serial monitor, which was unreliable all session):
 
 ```
-arduino-cli compile --upload -p COM7 -b esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs firmware/touch_test
+arduino-cli compile --upload -p COM7 -b esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs firmware/touch_test_serial
 arduino-cli monitor -p COM7 --config baudrate=115200
 ```
 
