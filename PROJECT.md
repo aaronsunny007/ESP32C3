@@ -21,7 +21,7 @@ Source of truth for the hardware: *Spotify Bag Clip Complete Guide v6* (in `docs
 | Pre-flight stage 3: install app, pair, song shows on the clip | To do |
 | Pre-flight stage 4: touch, dim & sleep | To do |
 | Pre-flight stage 5: battery smoke test + battery level | To do |
-| Enclosure + final assembly | Panda case designed 29 Nov 2026, re-verified and fixed 1–2 Dec (`case/`: white front with black eye patches and nose glued on, black back with ears, paw sound grille). **Ordered 2 Dec 2026**, ₹300 incl. delivery, FDM **PETG**, front white, back black, 0.12–0.16 mm layers, no supports; a local shop prints it at their KPHB facility and delivers on the morning of 3 Dec. Assembly to do |
+| Enclosure + final assembly | Panda case designed 29 Nov 2026, re-verified and fixed 1–2 Dec (`case/`: white front with black eye patches and nose glued on, black back with ears, paw sound grille). Ordered 2 Dec 2026 and **printed and delivered 3 Dec 2026**, ₹300 incl. delivery, FDM **PETG**, front white, back black, 0.12–0.16 mm layers, no supports, printed at the shop's KPHB facility. All five pieces arrived: white front, black back, two eye patches and the nose. Photo: `docs/images/case_printed.jpg`. Assembly to do, after pre-flight stages 1–5 pass |
 
 **Next step:** buy the missing parts (breadboard, jumper wires, diode, resistors, clip, foam tape, 1.3" OLED; see "Parts → Still to buy"). Meanwhile, install the Android app from the latest GitHub build on the Pixel and check it still shows the song after an hour with the phone locked. When the parts arrive, solder the SuperMini's headers and flash `firmware/bag_clip` for pre-flight stages 1–2.
 

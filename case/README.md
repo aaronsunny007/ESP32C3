@@ -17,6 +17,11 @@ It's two parts that click together, with no screws:
 
 ![panda case](../docs/images/panda_case_preview.png)
 
+Printed for real on 3 Dec 2026 — FDM PETG, white front and black back, 0.12–0.16 mm
+layers, no supports, ₹300 including delivery from a local shop in Hyderabad:
+
+![the printed case](../docs/images/case_printed.jpg)
+
 | | 0.96" screen | 1.3" screen |
 |---|---|---|
 | Body (width x height x thickness) | 42 x 47 x 20 mm | 50 x 55 x 20 mm |
