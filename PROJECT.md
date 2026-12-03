@@ -139,7 +139,7 @@ Ordered so far: **₹868**.
 | Flux paste | "soldering flux paste" | 1 | Only if the soldering kit has none | 30–60 |
 | 100 nF capacitor (optional) | "104 ceramic capacitor" | 1 | Steadier battery reading | 2 |
 | Passive piezo buzzer (for sound) | "12mm piezo disc" or "passive piezo buzzer" (not "active buzzer") | 1 | Sounds, tunes and Ring my clip (GPIO 10). A thin disc fits the case; plus one 100 Ω resistor | 10–20 |
-| **1.3" OLED** (bigger screen, upgrade for the 0.96") | "1.3 inch OLED I2C SH1106 128x64 4 pin" (white or blue) | 1 | Same 128 × 64 pixels as the 0.96", just physically bigger, so every screen stays the same, only larger. Must be **I2C, 4 pins** (GND, VCC, SCL, SDA) and **SH1106** (most 1.3" boards are). Wires exactly like the 0.96". Firmware: set `#define OLED_TYPE OLED_SH1106` in `config.h` (and install the Adafruit SH110X library), or flash the `bag_clip-firmware-ble-sh1106` file from the GitHub build, which is made that way. The module is about 35 × 33 mm (the 0.96" is about 27 × 27 mm), so the case gets a few mm bigger; it uses a little more battery | 250–350 |
+| **1.3" OLED** (bigger screen, upgrade for the 0.96") | "1.3 inch OLED I2C SH1106 128x64 4 pin" (white or blue) | 1 | Same 128 × 64 pixels as the 0.96", just physically bigger, so every screen stays the same, only larger. Must be **I2C, 4 pins** (GND, VCC, SCL, SDA) and **SH1106** (most 1.3" boards are). Wires exactly like the 0.96". Firmware: this is now the **default** (`#define OLED_TYPE OLED_SH1106` in `config.h`, so just install the Adafruit SH110X library), or flash `bag_clip-firmware-ble` / `bag_clip-firmware-ble-sh1106` from the GitHub build (same binary). For the 0.96" board set `OLED_TYPE OLED_SSD1306`, or use `bag_clip-firmware-ble-ssd1306`. The module is about 35 × 33 mm (the 0.96" is about 27 × 27 mm), so the case gets a few mm bigger; it uses a little more battery | 250–350 |
 | Multimeter (optional, recommended) | "digital multimeter DT830" | 1 | Battery calibration (`BATT_CAL`) and checking sleep current after removing the power LED (Step B3) | 150–250 |
 
 Stages 1–2 of the pre-flight checklist only need the board, OLED, touch sensor, breadboard and jumper wires. Step-by-step 3D build guide (bench test, soldered wiring, assembly, soldering basics): https://claude.ai/artifact/6hmrLLUdS83oHmUgmjvU4m (private to the repo owner unless shared). The diode and resistors aren't needed until stage 5.
@@ -244,7 +244,7 @@ The SuperMini's red power LED is on whenever the board has power, **including de
 | Library | Version | Needed for |
 |---|---|---|
 | Adafruit SSD1306 + Adafruit GFX Library | latest | always |
-| Adafruit SH110X | latest | only for the 1.3" OLED (`OLED_TYPE OLED_SH1106` in `config.h`) |
+| Adafruit SH110X | latest | for the 1.3" OLED, which is the default (`OLED_TYPE OLED_SH1106` in `config.h`) |
 | NimBLE-Arduino (h2zero) | **2.x** | always |
 | ArduinoJson (Benoit Blanchon) | **7.x** | Wi-Fi mode only |
 | TJpg_Decoder (Bodmer) | latest (1.1.x) | Wi-Fi mode only |

@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [ble, wifi, ble-sh1106]   # ble-sh1106: the 1.3" OLED build
+        mode: [ble, wifi, ble-sh1106, ble-ssd1306]   # ble/ble-sh1106: the 1.3" OLED (the default); ble-ssd1306: the 0.96" board
     steps:
       - uses: actions/checkout@v4
 
@@ -41,6 +41,9 @@ jobs:
           fi
           if [ "${{ matrix.mode }}" = "ble-sh1106" ]; then
             EXTRA="--build-property compiler.cpp.extra_flags=-DOLED_TYPE=1"
+          fi
+          if [ "${{ matrix.mode }}" = "ble-ssd1306" ]; then
+            EXTRA="--build-property compiler.cpp.extra_flags=-DOLED_TYPE=0"
           fi
           arduino-cli compile \
             --fqbn esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs \
