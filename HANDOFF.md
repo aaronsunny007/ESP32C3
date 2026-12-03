@@ -28,6 +28,8 @@ App update stall after disconnect; PIN-only BLE pairing (unpaired links dropped 
 ## Parts
 **Ordered (₹868):** ESP32-C3 SuperMini HW-466AB (headers loose, must solder), blue 0.96" I2C OLED, red TTP223 (leave A/B pads open), TP4056 Type-C (check 6 pads), 450 mAh 602040 LiPo (40 mm long), SPDT slide switch, 4 mm heat-shrink, Walkers 10-in-1 soldering kit.
 
+**Status 3 Dec 2026:** soldering done — the ESP32-C3 headers and the OLED wires are soldered and the 1.3" screen turns on with the firmware running. Stage 1 passed (Blink), stage 2 half done (screen yes, touch pad not wired). Next: 3 wires to the TTP223 (VCC->3.3, GND->G, I/O->GPIO 3), then the app/pairing test.
+
 **Status 29 Nov 2026:** stage 1 passed (Blink). User has the **1.3" SH1106** screen (pin order VCC, GND, SCK, SDA), so build with `OLED_TYPE OLED_SH1106` and order the **1.3" case**. The buzzer they bought is **active** (needs a passive one for tunes; or add an active-buzzer mode). No soldering iron yet: ESP32 header pins and OLED wires still to solder. Windows laptop: COM3–6 are Bluetooth, the ESP32 shows as COM7; Arduino IDE tends to auto-pick "ESP32 Family Device"/S3, so reselect ESP32C3 Dev Module.
 
 **Still to buy (older list):** 400-point breadboard; jumper wire set with M-M, M-F, F-F; 1N5819 diodes; 2 × 100 kΩ resistors; metal badge clip; double-sided foam tape; Kapton/electrical tape (if kit has none); flux (if kit has none); optional 100 nF cap and multimeter; **passive piezo buzzer** (12 mm disc) + 100 Ω resistor for sound (GPIO 10); **1.3" SH1106 I2C 4-pin OLED** (bigger screen, same 128x64: firmware ready: `OLED_TYPE OLED_SH1106` in config.h, CI builds `bag_clip-firmware-ble-sh1106`; case a few mm bigger).
@@ -62,4 +64,4 @@ Then flash `firmware/bag_clip` (ESP32C3 Dev Module, USB CDC On Boot Enabled, Min
 ## Open / next
 1. User still finds the wiring confusing: last offer was a **simple flat top-down 2D drawing** (photo-like breadboard view, big labels) added to the guide. Ask which part is unclear (pin names, breadboard strips, or how wires plug in).
 2. User to buy the missing parts and do the **one-hour app test** on the Pixel (song still shown after an hour locked).
-3. When parts arrive: solder ESP32 headers → Stage A bench test → pre-flight stages in `PROJECT.md`.
+3. Soldering done 3 Dec 2026 (headers + OLED, screen lights up). Remaining: wire and test the touch pad, then pre-flight stages 3–5 in `PROJECT.md`.
