@@ -10,17 +10,6 @@
 #define DEVICE_NAME  "BagClip"     // Bluetooth name, and http://bagclip.local on Wi-Fi
 #define MDNS_NAME    "bagclip"
 
-// ---------- Connection mode ----------
-// 0 (default): Bluetooth only. The Bag Clip app on your Android phone sends the song,
-//              album art and progress; taps on the clip go back to the phone. No Wi-Fi,
-//              no hotspot, no Spotify keys, no secrets.h.
-// 1:           also turn on Wi-Fi for over-the-air updates, the settings web page and
-//              (if Spotify keys are in secrets.h) reading Spotify directly when the app
-//              isn't connected. Uses much more battery on the clip and needs secrets.h.
-#ifndef WIFI_MODE
-#define WIFI_MODE 0
-#endif
-
 // ---------- Bluetooth power ----------
 // After pairing, the clip asks the phone for a slow connection: one radio exchange every
 // 100-150 ms, and the clip may skip up to 4 of them when it has nothing to say.
@@ -40,6 +29,13 @@
 #define BLE_IDLE_MIN_INTERVAL  400   // x 1.25 ms = 500 ms
 #define BLE_IDLE_MAX_INTERVAL  400
 #define BLE_IDLE_LATENCY         2
+// A third, slowest tier for when the screen is off: a tap with the screen off does nothing
+// but turn it back on, so a slower link costs nothing noticeable.
+#define BLE_OFF_MIN_INTERVAL   800   // x 1.25 ms = 1 s
+#define BLE_OFF_MAX_INTERVAL   800
+#define BLE_OFF_LATENCY          4   // may skip 4 -> ~5 s between exchanges
+// Serial duty-cycle report, for working out where the battery actually goes (0 = off).
+#define DUTY_REPORT_MS     10000UL
 // Radio transmit power in dBm (-12 to +9 on the C3; the chip's default is +9). The phone
 // is usually within a metre or two, so +3 is plenty and saves a little on every packet.
 // If the clip drops the connection when the phone is in a pocket, try 6 or 9.
@@ -84,7 +80,11 @@
 #define OLED_ADDR     0x3C
 
 // Which OLED is fitted. Both are 128 x 64, so every screen looks the same, the 1.3" one
-// just bigger. Wiring is identical (GND, VCC, SCL, SDA).
+// just bigger.
+// WIRING IS NOT THE SAME: go by the labels printed on YOUR board. The 0.96" boards in this
+// project read GND, VCC, SCL, SDA; the 1.3" SH1106 in hand reads VCC, GND, SCK, SDA -- so
+// the first two pins are swapped and SCL is called SCK. Getting this wrong can kill the
+// board or the screen.
 #define OLED_SSD1306  0            // the 0.96" board (SSD1306 chip)
 #define OLED_SH1106   1            // the 1.3" board (SH1106 chip; needs the "Adafruit SH110X" library)
 #ifndef OLED_TYPE
@@ -95,21 +95,27 @@
 // 0 until the two 100k resistors (Step B2) are soldered on. Without them GPIO4 floats and
 // can read as a flat battery, so the clip would say "Battery low" and sleep on the bench.
 // Set to 1 at pre-flight stage 5, together with BATT_CAL.
+#ifndef BATT_FITTED            // -DBATT_FITTED=1 lets the host tests exercise the battery code
 #define BATT_FITTED      0
+#endif
 // 100k from battery+ to GPIO4, 100k from GPIO4 to GND  ->  ratio (100k+100k)/100k = 2.
 #define BATT_DIVIDER     2.0f
 // Multiply the reading by this after comparing with a multimeter (e.g. 4.02 V real / 3.95 V shown = 1.018).
 #define BATT_CAL         1.000f
 #define BATT_MISSING_MV  1500      // below this at the pin*ratio: no divider fitted, hide the icon
 #define BATT_USB_MV      4400      // above this we are on USB 5 V (only without the Step B diode)
-#define BATT_CRITICAL_MV 3500      // battery mV; minus ~0.3 V across the diode, the 3.3 V regulator browns out below this
+// Battery mV at which the clip sleeps to protect itself. The real floor is the C3's
+// brownout (~2.95 V) + the regulator's dropout (~0.15 V) + the Schottky drop (0.25-0.35 V)
+// + the cell's own sag under a ~100 mA radio burst, i.e. about 3.4-3.6 V -- so 3500 left no
+// margin and a burst would reset the chip instead of sleeping cleanly.
+// PROVISIONAL: measure the real brownout at pre-flight stage 5 (note the cell voltage where
+// 3V3 drops below 3.0 V) and set this 100 mV above it.
+#define BATT_CRITICAL_MV 3600
 #define BATT_READ_MS     5000UL
 
 // ---------- Timing ----------
-#define POLL_PLAYING_MS    3500UL  // Wi-Fi mode only: Spotify polling
-#define POLL_IDLE_MS      10000UL
 #define TAP_WINDOW_MS       400UL  // gap that ends a tap sequence
-#define LONG_PRESS_MS      1500UL  // hold to show the info screen
+#define LONG_PRESS_MS      1500UL  // hold to open the menu
 #define INFO_SCREEN_MS     6000UL
 #define MENU_TIMEOUT_MS   30000UL  // the menu closes by itself after this long without a touch
 
@@ -156,7 +162,6 @@
 #define STUCK_PAD_RECHECK_S   60   // pad still pressed at sleep time: check again this often
 #define SETUP_SLEEP_MS (10UL * 60UL * 1000UL) // never paired (or no Wi-Fi saved in Wi-Fi mode): sleep after 10 min
 
-#define MAX_WIFI_NETWORKS 5
 
 // ---------- Touch pad gestures ----------
 // On the normal screens a hold shows a meter and does what it says when you let go:
@@ -213,8 +218,12 @@
 
 // ---------- Defaults for the settings page (stored in flash once changed) ----------
 #define DEFAULT_BRIGHTNESS  200    // OLED contrast 1-255
-#define DEFAULT_DIM_SEC       8    // dim the idle panda after this many seconds (0 = never)
-#define DEFAULT_SLEEP_MIN     5    // deep sleep after this many minutes with nothing playing (0 = never), even with the phone connected
+#define DEFAULT_DIM_SEC       5    // dim the idle panda after this many seconds (0 = never)
+// Deep sleep after this many minutes with nothing playing (0 = never), even with the phone
+// connected. 1 rather than 5: deep sleep costs roughly 200x less than sitting idle, and the
+// app reconnects a second or two after a tap, so this is the biggest single battery win
+// available without leaving the stock Arduino core.
+#define DEFAULT_SLEEP_MIN     1
 #define DEFAULT_SCROLL        3    // title scroll speed 1 (slow) - 5 (fast)
 #define DEFAULT_SHOW_ART   true    // black-and-white album art thumbnail
 #define DEFAULT_SOUND         2    // 0 off, 1 low, 2 high
@@ -227,8 +236,16 @@
 #define DEFAULT_SOS        true    // hold 5 s for SOS
 #define DEFAULT_CLIP_NAME  DEVICE_NAME   // the name other clips (and your phone) see
 // Saving power while idle (bag_clip.ino):
-#define SCREEN_OFF_SEC       60    // seconds after dimming that the screen switches off (0 = stay dim).
+#define SCREEN_OFF_SEC       20    // seconds after dimming that the screen switches off (0 = stay dim).
                                    // Still connected: a tap turns it back on at once (that tap does
                                    // nothing else), unlike deep sleep, which needs a reconnect.
 #define LOOP_IDLE_MS        100    // dimmed or off, the main loop wakes this often (a touch wakes it
                                    // at once through an interrupt), instead of every 5 ms
+
+// ---------- Build-time sanity checks ----------
+// GPIO0-5 are the only pins that can wake the C3 from deep sleep.
+static_assert(TOUCH_PIN >= 0 && TOUCH_PIN <= 5, "TOUCH_PIN must be GPIO0-5 to wake from deep sleep");
+// The screen dims first and switches off later, so the off delay must be the longer one.
+static_assert(DEFAULT_DIM_SEC < DEFAULT_DIM_SEC + SCREEN_OFF_SEC, "SCREEN_OFF_SEC must be positive");
+static_assert(DIM_BRIGHTNESS < DEFAULT_BRIGHTNESS, "dimmed must be dimmer than normal");
+static_assert(BATT_CRITICAL_MV > BATT_MISSING_MV, "a critical battery must still read as present");

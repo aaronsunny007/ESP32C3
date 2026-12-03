@@ -8,7 +8,6 @@
 #include "state.h"
 
 #define BLE_SVC_UUID      "b4c1a000-6f1a-4a8e-9c3e-2f5d7a0e1c00"
-#define BLE_WIFI_UUID     "b4c1a001-6f1a-4a8e-9c3e-2f5d7a0e1c00"  // Wi-Fi mode only: write "add\nSSID\nPASS" / "del\nSSID"; read = saved SSIDs
 #define BLE_SETTINGS_UUID "b4c1a002-6f1a-4a8e-9c3e-2f5d7a0e1c00"  // read/write "brightness=200;dim=8;sleep=5;scroll=3;art=1;sound=2"
 #define BLE_CONTROL_UUID  "b4c1a003-6f1a-4a8e-9c3e-2f5d7a0e1c00"  // write toggle | play | pause | next | prev | refresh | ring | ringstop
 #define BLE_STATUS_UUID   "b4c1a004-6f1a-4a8e-9c3e-2f5d7a0e1c00"  // read/notify key=value lines
@@ -25,7 +24,10 @@ void bleUpdate();                    // call from loop(): refreshes the status c
 // half-rewritten while a screen is reading it.
 void bleProcessData();
 bool bleHasBonds();                  // a phone has paired before
-void bleSetIdle(bool idle);          // idle: ask the phone for the slower connection (config.h BLE_IDLE_*)
+// How often the clip and phone exchange packets. Slower = less battery, slower taps.
+enum BleTier : uint8_t { BLE_TIER_FAST, BLE_TIER_IDLE, BLE_TIER_OFF };   // config.h BLE_*_INTERVAL
+void bleSetTier(BleTier tier);
+const char *bleTierName();           // for the duty report
 bool bleSendToPhone(Command c);      // tell the app to play/pause/skip; false if the app isn't listening
 // Tell the app something happened on the clip: "findphone", "findphonestop", "sos"
 // (ring the phone / send my place to my contact) or "sleeping" (the clip is going to

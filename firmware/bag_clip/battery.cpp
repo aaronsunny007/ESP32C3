@@ -21,8 +21,29 @@ void batteryBegin() {
   if (!BATT_FITTED) return;   // no divider: nothing to read, the icon stays hidden
   pinMode(BATT_PIN, INPUT);
   analogSetPinAttenuation(BATT_PIN, ADC_11db);   // C3 measures up to ~2.5 V at the pin
-  smoothedMv = readOnceMv();
+  // The divider is 100k/100k, so the ADC sees a 50 kOhm source where it wants under 10k.
+  // Straight after setting the attenuation the first conversions read low, which used to
+  // be enough to sleep a full battery (see docs/review-2026-12-01.md). Throw the first two
+  // away and seed from the average of three. The 100 nF cap across the lower resistor is
+  // required, not optional: without it these readings stay noisy.
+  readOnceMv();
+  readOnceMv();
+  int sum = 0;
+  for (int i = 0; i < 3; i++) { sum += readOnceMv(); delay(5); }
+  smoothedMv = sum / 3;
   lastRead = millis();
+}
+
+bool batteryConfirmCritical() {
+  if (!BATT_FITTED) return false;
+  // Same rule as batteryCritical(): three in a row, so one sag (a radio burst, a cold
+  // ADC) can't shut the clip down. Used at boot, where there is no history to smooth.
+  for (int i = 0; i < 3; i++) {
+    if (i) delay(50);
+    int mv = readOnceMv();
+    if (mv < BATT_MISSING_MV || mv >= BATT_USB_MV || mv >= BATT_CRITICAL_MV) return false;
+  }
+  return true;
 }
 
 void batteryUpdate() {

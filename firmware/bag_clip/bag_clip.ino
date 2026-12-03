@@ -7,7 +7,6 @@
  * which plays/pauses/skips on the phone. The app also sends the time, the weather, your
  * steps, your reminders, your habits, flashcards and notes from the family. No Wi-Fi, no
  * hotspot, no Spotify keys.
- * Optional Wi-Fi mode (WIFI_MODE 1 in config.h) adds OTA updates and a web page.
  * See PROJECT.md for wiring, libraries and the app.
  *
  * Board:     ESP32C3 Dev Module, USB CDC On Boot: Enabled,
@@ -42,7 +41,6 @@
 #include "battery.h"
 #include "ui.h"
 #include "ble_link.h"
-#include "wifi_link.h"
 #include "menu.h"
 #include "pet.h"
 #include "sound.h"
@@ -192,26 +190,19 @@ static void enterDeepSleep(const char *line1, const char *line2) {
   unsigned long t0 = millis();
   while (digitalRead(TOUCH_PIN) == HIGH && millis() - t0 < 3000) delay(10);
 
-  wifiLinkOff();
   sleepNow();
 }
 
-// A play control from the touch pad, the phone page or the web page.
+// A play control from the touch pad or the app.
 static void dispatchCommand(Command c) {
   AppState st = stateGet();
   bool viaPhone = bleSendToPhone(c);
-#if WIFI_MODE
-  bool viaSpotify = !viaPhone && st.spotifyDirect && st.wifi == NET_CONNECTED;
-  if (viaSpotify) sendNetCommand(c == CMD_TOGGLE ? (st.playing ? CMD_PAUSE : CMD_PLAY) : c);
-#else
-  const bool viaSpotify = false;
-#endif
-  if (!viaPhone && !viaSpotify) {
+  if (!viaPhone) {
     stateToast(st.bleConnected ? "Open the Bag Clip app" : "Phone not connected");
     return;
   }
   if (c == CMD_TOGGLE || c == CMD_PLAY || c == CMD_PAUSE) {
-    // Flip the icon straight away; the phone (or Spotify) confirms it a moment later.
+    // Flip the icon straight away; the phone confirms it a moment later.
     bool wantPlay = (c == CMD_PLAY) || (c == CMD_TOGGLE && !st.playing);
     stateLock();
     AppState &s = stateRef();
@@ -417,20 +408,10 @@ static void handleTouch() {
 
 static Screen pickScreen(const AppState &st) {
   unsigned long now = millis();
-  if (st.otaActive) return SCR_OTA;
   if (st.blePasskey) return SCR_PASSKEY;
   if ((long)(infoUntil - now) > 0) return SCR_INFO;
   if (st.playing) return SCR_NOW_PLAYING;
   if (st.hasTrack && lastPlayingAt && now - lastPlayingAt < PAUSED_TO_PANDA_MS) return SCR_NOW_PLAYING;
-#if WIFI_MODE
-  // Reading Spotify directly (the app isn't linked): show Wi-Fi / Spotify trouble.
-  if (st.spotifyDirect && !st.appLinked && !st.hasTrack) {
-    if (st.wifi == NET_NEED_SETUP) return SCR_SETUP;
-    if (st.wifi == NET_FAILED) return SCR_NO_WIFI;
-    if (st.wifi == NET_CONNECTING) return SCR_CONNECTING;
-    if (st.spotify == SPOT_AUTH_FAILED || st.spotify == SPOT_ERROR) return SCR_SPOTIFY_ERROR;
-  }
-#endif
   if (!st.bleConnected && !bleHasBonds()) return SCR_SETUP;   // never paired: show how
   return SCR_PANDA;
 }
@@ -555,9 +536,7 @@ static void checkLeftBehind(const AppState &st) {
 }
 
 void setup() {
-#if !WIFI_MODE
   setCpuFrequencyMhz(CPU_MHZ_BLE_ONLY);
-#endif
   Serial.begin(115200);
   pinMode(TOUCH_PIN, INPUT_PULLDOWN);   // reads "not touched" if the TTP223 isn't wired yet
   touchPadPowerOn();                    // only does anything with TOUCH_VCC_PIN set
@@ -597,16 +576,47 @@ void setup() {
   }
 
   batteryBegin();
-  if (batteryPresent() && !batteryOnUsb() && batteryMv() < BATT_CRITICAL_MV) {
+  // Three readings must agree before we refuse to boot: a single low sample used to sleep
+  // a full battery on every switch-on and every tap-wake.
+  if (batteryConfirmCritical()) {
     enterDeepSleep("Battery low", "Charge or switch off");
   }
 
   bleBegin();
   peersBegin();
-  wifiLinkBegin();
   loopTask = xTaskGetCurrentTaskHandle();
   attachInterrupt(TOUCH_PIN, touchIsr, RISING);
   markActivity();
+}
+
+// Where the battery actually goes. A multimeter in series at the switch gives the current
+// for one state; this gives the share of time spent in each, so the two together predict
+// mAh per day. Printed over USB only -- it costs nothing when nothing is listening.
+// Set DUTY_REPORT_MS 0 in config.h to switch it off.
+static void dutyReport(unsigned long now, Screen screen, const AppState &st,
+                       bool dim, bool off, unsigned long dozed) {
+#if DUTY_REPORT_MS
+  static unsigned long bright = 0, dimmed = 0, dark = 0, playing = 0, doze = 0;
+  static unsigned long lastTick = 0, lastPrint = 0, drawsAt = 0;
+  if (lastTick == 0) { lastTick = lastPrint = now; return; }
+  unsigned long slice = now - lastTick;
+  lastTick = now;
+  if (off) dark += slice; else if (dim) dimmed += slice; else bright += slice;
+  if (st.playing) playing += slice;
+  doze += dozed;
+
+  if (now - lastPrint < DUTY_REPORT_MS) return;
+  unsigned long span = now - lastPrint;
+  if (span == 0) return;
+  unsigned long draws = uiDrawCount();
+  Serial.printf("[duty] up=%lus on=%lu%% dim=%lu%% off=%lu%% play=%lu%% draws=%lu doze=%lu%% ble=%s scr=%d\n",
+                now / 1000, bright * 100 / span, dimmed * 100 / span, dark * 100 / span,
+                playing * 100 / span, draws - drawsAt, doze * 100 / span,
+                bleTierName(), (int)screen);
+  bright = dimmed = dark = playing = doze = 0;
+  drawsAt = draws;
+  lastPrint = now;
+#endif
 }
 
 void loop() {
@@ -614,7 +624,6 @@ void loop() {
   batteryUpdate();
   bleUpdate();
   bleProcessData();   // lists the phone sent, applied here rather than on the radio task
-  wifiLinkLoop();
   stepsUpdate();
 
   AppState st = stateGet();
@@ -645,10 +654,11 @@ void loop() {
     greetShown = -1;
     menuRedraw();
   }
-  if (st.playing || st.otaActive || st.blePasskey) lastActivity = now;
+  if (st.playing || st.blePasskey) lastActivity = now;
   if (st.playing) lastPlayingAt = now;
   // Nothing playing and no touch for a while: a slower Bluetooth connection (config.h).
-  bleSetIdle(now - lastActivity > BLE_IDLE_AFTER_MS);
+  bleSetTier(screenIsOff ? BLE_TIER_OFF
+                         : (now - lastActivity > BLE_IDLE_AFTER_MS ? BLE_TIER_IDLE : BLE_TIER_FAST));
   // Clip-to-clip hello: have a look around now and then while nothing else is going on.
   peersUpdate(!st.playing && !menuActive() && alert == AL_NONE && !holdShowing);
   checkLeftBehind(st);
@@ -682,7 +692,7 @@ void loop() {
     }
     if (batteryCritical()) enterDeepSleep("Battery low", "Charge or switch off");
     unsigned long greetSleepMs = settings.sleepAfterMin * 60000UL;
-    if (greetSleepMs > 0 && !st.playing && !st.otaActive && now - lastActivity > greetSleepMs) {
+    if (greetSleepMs > 0 && !st.playing && now - lastActivity > greetSleepMs) {
       enterDeepSleep("Sleeping...", "Tap to wake");
     }
     delay(5);
@@ -691,7 +701,7 @@ void loop() {
   greetShown = -1;   // a PIN covered the greeting: draw it again afterwards
 
   // The menu draws its own screens. A pairing PIN or a firmware update still shows over it.
-  if (menuActive() && !st.blePasskey && !st.otaActive) {
+  if (menuActive() && !st.blePasskey) {
     uiSetContrast(settings.brightness);
     handleMenu(menuLoop(st));
     lastActivity = now;   // no sleep while the menu is open; it closes itself after MENU_TIMEOUT_MS
@@ -719,9 +729,14 @@ void loop() {
     else if (pct > BATT_WARN_PERCENT + 5) battWarned = false;
   }
 
-  // Dim the idle panda after a few seconds, and switch the screen off SCREEN_OFF_SEC
-  // later; anything else is shown at full brightness.
-  bool dim = screen == SCR_PANDA && settings.dimAfterSec > 0 && now - idleScreenSince > settings.dimAfterSec * 1000UL;
+  // Dim a screen that has sat still for a while, and switch it off SCREEN_OFF_SEC later.
+  // This used to apply to the idle panda only, so an unpaired clip sat on "Set me up!" at
+  // full brightness with a 200 Hz loop for ten minutes. A screen is "still" unless a song
+  // is actually playing (progress bar, scrolling) or the clip is ringing; the pairing PIN
+  // stays bright because you are reading it off the screen.
+  bool animating = (screen == SCR_NOW_PLAYING && st.playing) || soundRinging();
+  bool dimmable = !animating && screen != SCR_PASSKEY;
+  bool dim = dimmable && settings.dimAfterSec > 0 && now - idleScreenSince > settings.dimAfterSec * 1000UL;
   bool off = dim && SCREEN_OFF_SEC > 0 &&
              now - idleScreenSince > (settings.dimAfterSec + SCREEN_OFF_SEC) * 1000UL;
   if (off) {
@@ -740,11 +755,19 @@ void loop() {
   // Sleep when nothing has played for a while, even with the phone connected: the app
   // reconnects by itself a second or two after a tap wakes the clip.
   unsigned long sleepMs = (screen == SCR_SETUP) ? SETUP_SLEEP_MS : settings.sleepAfterMin * 60000UL;
-  if (sleepMs > 0 && !st.playing && !st.otaActive && !st.blePasskey && now - lastActivity > sleepMs) {
+  if (sleepMs > 0 && !st.playing && !st.blePasskey && now - lastActivity > sleepMs) {
     enterDeepSleep("Sleeping...", "Tap to wake");
   }
-  // Leave the CPU to the Bluetooth (and network) tasks. Dimmed or off, nothing on the
-  // screen moves, so the loop dozes longer: a touch (interrupt) or LOOP_IDLE_MS wakes it.
-  if (dim && !st.playing && !soundRinging()) ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(LOOP_IDLE_MS));
-  else delay(5);
+  // Leave the CPU to the Bluetooth task. Dimmed or off, nothing on the screen moves, so
+  // the loop dozes longer: a touch (interrupt) or LOOP_IDLE_MS wakes it. `dim` already
+  // excludes a playing song and a ringing clip.
+  unsigned long waited = 5;
+  if (dim) {
+    unsigned long t0 = millis();
+    ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(LOOP_IDLE_MS));
+    waited = millis() - t0;
+  } else {
+    delay(5);
+  }
+  dutyReport(now, screen, st, dim, off, waited);
 }

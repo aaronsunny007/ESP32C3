@@ -1,11 +1,23 @@
-# Handoff: where we left off (30 Nov 2026)
+# Handoff: where we left off (3 Dec 2026)
 
 Paste this into a new chat (or say "read HANDOFF.md and PROJECT.md in aaronsunny007/esp32c3") to continue.
-**Scope: the clip and its 0.96" 128x64 one-colour OLED only.** No web pages unless the user asks for one.
+**Scope: the clip and its 128x64 one-colour OLED only.** No web pages unless the user asks for one.
 **Never remove or delete anything (skills, files, features, branches, artifacts) without asking the user first.**
 
-## Project
-ESP32-C3 "Now Playing" bag clip: 0.96" OLED shows the song playing on the phone; tap pad = play/pause/skip. **v3 = Bluetooth only** + a small Android app (`phone-app/`). Wi-Fi is an optional build flag (off). Source of truth: `PROJECT.md`. Repo: `aaronsunny007/esp32c3`, default branch `claude/project-thread-q67a4a`. PRs #1-#4 merged (#4 = birthday greeting).
+## State right now (read these three lines first)
+- **Git:** everything through PR #10 is merged into the default branch `claude/project-thread-q67a4a`. **Nothing is pending** — don't go looking for a branch to merge.
+- **Firmware version: 3.2.0** (`FW_VERSION` in `config.h`). The screen shows "Bag Clip v3.2.0" — that is a *successful* flash, not a stale one.
+- **Hardware:** pre-flight stage 1 passed; the **1.3" SH1106** screen works on press-fitted wires (0x3C). The touch pad is **not wired** and nothing past the screen has ever run. **Blocked on buying a soldering iron** → no headers → no breadboard → no pad → stages 2-5.
+
+## Known defects (full list and reasoning in `docs/review-2026-12-01.md`)
+A five-seat review on 1 Dec found ~60 issues. Fixed so far: the first-pairing race and the reconnect storm in `ClipLink.kt`, the stale-GATT callbacks, the boot battery false-sleep, `BATT_CRITICAL_MV`. **Still open and worth reading before bench work:** the now-playing payload can exceed one ATT write; status notifications go to any subscriber; `settings` is written from the BLE task with no lock. The review doc lists them in the order to tackle them, keyed to pre-flight stages.
+
+**Safety, before any battery work:** a stock TP4056 module charges at ~1000 mA, which is 2.2C into the 450 mAh cell. Change R3 to 4.7 kOhm *before* the cell is ever connected. Solder the cell leads last, one at a time, and meter them first (3.6-4.0 V).
+
+**Sound can't run on the buzzer in hand.** `sound.cpp` drives a *passive* piezo with LEDC tones; the buzzer bought on 29 Nov is **active** (one fixed tone). Everything under Menu → Sound, the tunes, and "Ring my clip" need a passive disc, or an active-buzzer mode adding to `sound.cpp`.
+
+## Removed 1 Dec 2026 (on request, to cut the feature count)
+The Wi-Fi half (`wifi_link`, `spotify`, `web_portal`, `art.cpp`, `certs.h`, `secrets.example.h`, the `WIFI_MODE` flag, the Wi-Fi BLE characteristic and the Wi-Fi network list in `settings.cpp`) and the browser settings page (`phone/index.html`). The music player, taps, album art and pairing are untouched: they all run over Bluetooth. What is gone is Wi-Fi OTA (flash over USB), the `bagclip.local` page and the no-app Spotify fallback. v2 is in git history. **Kept, on request:** the menu and every item in it, Sound, the music player screen, the feeding streak, album art, Next up, Ring my clip, the greeting, the idle animation and the `tools/` generators.
 
 ## Latest work (30 Nov): the app rebuilt in React Native ("My petPanda")
 - **Branch `claude/rn-app`.** New app in `phone-app-rn/` (Expo SDK 58, TypeScript, expo-router). The old Kotlin app in `phone-app/` stays untouched. The user chose "replace once it works", so **ask again before deleting `phone-app/`** after they've tested the new app on the Pixel.
@@ -64,15 +76,15 @@ and the APK compile; every screen was checked with the new `tools/preview` (see
   - **Sound** (`sound.cpp`, passive piezo on GPIO 10, background FreeRTOS task, LEDC tones): tap clicks, menu blips, Happy Birthday at the greeting, Panda run sounds, feed/giggle/hungry, battery warnings, power-off. App button **Ring my clip** → control `ring`/`ringstop` → 20 s loud ring + "Here I am!" screen, tap stops (ignores mute; only while awake/connected). Setting `sound=0..2` (NVS key `snd`); the app only sends it if the clip's settings already contain `sound=`.
   - **Panda's life** (`pet.cpp`, `mood_img.h` from `tools/make_panda_moods.py`): 1 tap on the idle panda pets it; morning/lunch/night moods from the phone's clock (app sends `time=` local seconds); Feed panda menu item with a daily streak, hungry face if not fed; Now Playing shows the headphone panda dancing in the cover's place every 15 s.
   - **Music player screen** (redesigned): title + artist on top, panda with headphones (`music_img.h` from `tools/make_music_panda.py`, eyes closed and nodding while playing), spinning record, big buttons, progress line, hint alternating with "hold: back to menu".
-  - Next step: user says "merge" -> open PR into `claude/project-thread-q67a4a` and merge when CI is green.
+  - All of this is on the default branch. None of it has ever run on hardware: the menu, Panda run, Feed, the moods and every sound need the touch pad, which isn't wired.
 - **Screen previews without hardware:** compile `firmware/bag_clip/ui.cpp` (+ menu/dino) on Linux against Adafruit-GFX with stub Arduino/SSD1306 headers that dump the 128x64 buffer (rebuild the stubs if needed; min/max stubs must return by value).
 
 ## Decisions made
 - **v3 (Bluetooth-only)** chosen over v2 (Wi-Fi) after a council review. User's phone: **Google Pixel** (stock Android 13+), so v3 works and no background-killer settings are needed.
 - **Bench test with a breadboard** (option 1), not the one-part-at-a-time workaround.
 
-## Fixes done (firmware 3.0.1, all pushed)
-App update stall after disconnect; PIN-only BLE pairing (unpaired links dropped after 45 s); listener `requestRebind`; `BATT_FITTED` flag (0 until the resistors are fitted); Wi-Fi characteristic created last; stuck-pad sleep loop; settings validation; unknown track length; app connection/MTU/Location fixes; **1N5819 diode** between switch and ESP32 5V (stops USB back-feeding the LiPo); **fixed app signing key** (updates install over the old app); power-LED removal step in docs. Both firmware builds compile (core 3.1.1, NimBLE 2.1.0); GitHub Actions builds firmware + APK green.
+## Fixes done (all pushed; firmware is now 3.2.0)
+App update stall after disconnect; PIN-only BLE pairing (unpaired links dropped after 45 s); listener `requestRebind`; `BATT_FITTED` flag (0 until the resistors are fitted); stuck-pad sleep loop; settings validation; unknown track length; app connection/MTU/Location fixes; **1N5819 diode** between switch and ESP32 5V (stops USB back-feeding the LiPo); **fixed app signing key** (updates install over the old app); power-LED removal step in docs. Both firmware builds compile (core 3.1.1, NimBLE 2.1.0); GitHub Actions builds firmware + APK green.
 
 ## Parts
 **Ordered (₹868):** ESP32-C3 SuperMini HW-466AB (headers loose, must solder), blue 0.96" I2C OLED, red TTP223 (leave A/B pads open), TP4056 Type-C (check 6 pads), 450 mAh 602040 LiPo (40 mm long), SPDT slide switch, 4 mm heat-shrink, Walkers 10-in-1 soldering kit.
@@ -108,7 +120,7 @@ ESP32 pins (USB-C at top) — left: 5V, G, 3.3, 4, 3, 2, 1, 0 · right: 5, 6, 7,
 | 8 | blue − strip | TTP223 GND | M-F |
 | 9 | next to ESP32 3 | TTP223 I/O | M-F |
 
-Then flash `firmware/bag_clip` (ESP32C3 Dev Module, USB CDC On Boot Enabled, Minimal SPIFFS, `BATT_FITTED 0`): expect "Bag Clip v3.0.1" → "Set me up!".
+Then flash `firmware/bag_clip` (ESP32C3 Dev Module, USB CDC On Boot Enabled, Minimal SPIFFS, `BATT_FITTED 0`, and `OLED_TYPE OLED_SH1106` for the 1.3" screen): expect "Bag Clip v3.2.0" → "Set me up!".
 
 ## Open / next
 1. User still finds the wiring confusing: last offer was a **simple flat top-down 2D drawing** (photo-like breadboard view, big labels) added to the guide. Ask which part is unclear (pin names, breadboard strips, or how wires plug in).

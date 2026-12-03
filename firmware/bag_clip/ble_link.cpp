@@ -44,7 +44,7 @@ static String lastStatusText;
 static int connections = 0;
 static const uint16_t NO_CONN = 0xFFFF;
 static volatile uint16_t phoneConn = NO_CONN;   // the connection paired with the PIN
-static volatile bool slowParams = false;        // it's on the idle (slower) connection settings
+static BleTier tier = BLE_TIER_FAST;            // which connection speed the link is on
 
 // Connections that haven't finished PIN pairing yet. Anything still unpaired after
 // UNPAIRED_KICK_MS is dropped, so a stray device can't sit on the clip and lock the phone out.
@@ -81,7 +81,7 @@ class ServerCallbacks : public NimBLEServerCallbacks {
   void onDisconnect(NimBLEServer *, NimBLEConnInfo &info, int) override {
     stateLock();
     pendingRemove(info.getConnHandle());
-    if (info.getConnHandle() == phoneConn) { phoneConn = NO_CONN; slowParams = false; }
+    if (info.getConnHandle() == phoneConn) { phoneConn = NO_CONN; tier = BLE_TIER_FAST; }
     AppState &s = stateRef();
     s.blePasskey = 0;
     connections = max(0, connections - 1);
@@ -117,35 +117,12 @@ class ServerCallbacks : public NimBLEServerCallbacks {
     if (!settings.peerHello) NimBLEDevice::stopAdvertising();
     // Paired with the PIN: switch to a slow, low-power connection.
     phoneConn = info.getConnHandle();
-    slowParams = false;
+    tier = BLE_TIER_FAST;   // a new link starts on the fast settings
     server->updateConnParams(info.getConnHandle(), BLE_CONN_MIN_INTERVAL, BLE_CONN_MAX_INTERVAL,
                              BLE_CONN_LATENCY, BLE_CONN_TIMEOUT);
   }
 };
 
-#if WIFI_MODE
-class WifiCallbacks : public NimBLECharacteristicCallbacks {
-  void onRead(NimBLECharacteristic *c, NimBLEConnInfo &) override { setText(c, wifiListSsids('\n')); }
-  void onWrite(NimBLECharacteristic *c, NimBLEConnInfo &) override {
-    String v = charText(c);
-    int a = v.indexOf('\n');
-    String cmd = a < 0 ? v : v.substring(0, a);
-    String rest = a < 0 ? String() : v.substring(a + 1);
-    bool ok = false;
-    if (cmd == "add") {
-      int b = rest.indexOf('\n');
-      String ssid = b < 0 ? rest : rest.substring(0, b);
-      String pass = b < 0 ? String() : rest.substring(b + 1);
-      ok = wifiAdd(ssid.c_str(), pass.c_str());
-    } else if (cmd == "del") {
-      ok = wifiRemove(rest.c_str());
-    }
-    Serial.printf("[ble] wifi %s -> %s\n", cmd.c_str(), ok ? "ok" : "rejected");
-    setText(c, wifiListSsids('\n'));   // don't leave the password sitting in the value
-    if (ok) sendNetCommand(CMD_WIFI_CHANGED);
-  }
-};
-#endif
 
 class SettingsCallbacks : public NimBLECharacteristicCallbacks {
   void onRead(NimBLECharacteristic *c, NimBLEConnInfo &) override { setText(c, settingsToString()); }
@@ -333,18 +310,10 @@ static String statusText() {
   String s;
   s.reserve(512);
   s += "fw=" FW_VERSION "\n";
-  s += "mode=" + String(WIFI_MODE ? "wifi" : "ble") + "\n";
+  s += "mode=ble\n";
   s += "bat=" + String(batteryPercent()) + "\n";
   s += "mv=" + String(batteryMv()) + "\n";
   s += "usb=" + String(batteryOnUsb() ? 1 : 0) + "\n";
-#if WIFI_MODE
-  static const char *wifiNames[] = {"setup", "connecting", "connected", "failed"};
-  static const char *spotNames[] = {"idle", "ok", "auth_failed", "error"};
-  s += "wifi=" + String(wifiNames[st.wifi]) + "\n";
-  s += "ssid=" + String(st.ssid) + "\n";
-  s += "ip=" + String(st.ip) + "\n";
-  s += "spotify=" + String(spotNames[st.spotify]) + "\n";
-#endif
   s += "name=" + String(settings.clipName) + "\n";
   s += "steps=" + String(stepsToday()) + "\n";
   s += "goal=" + String(settings.stepGoal) + "\n";
@@ -393,9 +362,6 @@ void bleBegin() {
   svc->createCharacteristic(BLE_DATA_UUID, secureRW, 512)->setCallbacks(new DataCallbacks());
   eventChar = svc->createCharacteristic(BLE_EVENT_UUID, secureRN, 32);
   eventChar->setCallbacks(new EventCallbacks());
-#if WIFI_MODE
-  svc->createCharacteristic(BLE_WIFI_UUID, secureRW, 256)->setCallbacks(new WifiCallbacks());
-#endif
   svc->start();
 
   NimBLEAdvertising *adv = NimBLEDevice::getAdvertising();
@@ -410,13 +376,22 @@ void bleBegin() {
 
 bool bleHasBonds() { return NimBLEDevice::getNumBonds() > 0; }
 
-void bleSetIdle(bool idle) {
+static const char *TIER_NAMES[] = {"fast", "idle", "off"};
+
+const char *bleTierName() { return TIER_NAMES[tier]; }
+
+void bleSetTier(BleTier want) {
   uint16_t h = phoneConn;
-  if (h == NO_CONN || idle == slowParams) return;
-  slowParams = idle;
-  if (idle) NimBLEDevice::getServer()->updateConnParams(h, BLE_IDLE_MIN_INTERVAL, BLE_IDLE_MAX_INTERVAL, BLE_IDLE_LATENCY, BLE_CONN_TIMEOUT);
-  else      NimBLEDevice::getServer()->updateConnParams(h, BLE_CONN_MIN_INTERVAL, BLE_CONN_MAX_INTERVAL, BLE_CONN_LATENCY, BLE_CONN_TIMEOUT);
-  Serial.printf("[ble] %s connection\n", idle ? "idle (slow)" : "fast");
+  if (h == NO_CONN || want == tier) return;
+  tier = want;
+  uint16_t mn, mx, lat;
+  switch (want) {
+    case BLE_TIER_OFF:  mn = BLE_OFF_MIN_INTERVAL;  mx = BLE_OFF_MAX_INTERVAL;  lat = BLE_OFF_LATENCY;  break;
+    case BLE_TIER_IDLE: mn = BLE_IDLE_MIN_INTERVAL; mx = BLE_IDLE_MAX_INTERVAL; lat = BLE_IDLE_LATENCY; break;
+    default:            mn = BLE_CONN_MIN_INTERVAL; mx = BLE_CONN_MAX_INTERVAL; lat = BLE_CONN_LATENCY; break;
+  }
+  NimBLEDevice::getServer()->updateConnParams(h, mn, mx, lat, BLE_CONN_TIMEOUT);
+  Serial.printf("[ble] %s connection\n", TIER_NAMES[want]);
 }
 
 bool bleSendEvent(const char *event) {

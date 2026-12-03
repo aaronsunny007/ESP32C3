@@ -15,6 +15,7 @@
 #include "../../firmware/bag_clip/reminders.h"
 #include "../../firmware/bag_clip/habits.h"
 #include "../../firmware/bag_clip/cards.h"
+#include "../../firmware/bag_clip/outfit_ids.h"
 #include "../../firmware/bag_clip/notes.h"
 #include "../../firmware/bag_clip/steps.h"
 #include "../../firmware/bag_clip/sound.h"
@@ -57,6 +58,9 @@ bool petHungry() { return false; }
 uint16_t petStreak() { return fakeStreak; }
 void petPat() {}
 unsigned long petPatAt() { return 0; }
+// The seasonal hat (hatNow) is separate from the earned outfit (outfitNow): the preview
+// shows the cowboy hat, which is what most of the week lands on.
+uint8_t hatNow() { return OUTFIT_COWBOY; }
 static const uint16_t OUTFIT_DAYS_[] = {0, 3, 7, 14, 30};
 static const char *const OUTFIT_NAMES_[] = {"nothing yet", "bow tie", "cap", "scarf", "crown"};
 uint16_t outfitStreak() { return fakeStreak; }

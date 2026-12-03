@@ -23,11 +23,6 @@ struct Settings {
   char     clipName[13];   // the name your phone and other clips see
 };
 
-struct WifiNet {
-  char ssid[33];
-  char pass[65];
-};
-
 extern Settings settings;
 
 void   settingsBegin();
@@ -38,14 +33,4 @@ void   settingsSave();
 bool   settingsApply(const String &kv);
 String settingsToString();
 
-// Saved Wi-Fi networks (thread-safe: used from the Bluetooth, web and network tasks).
-int    wifiCount();
-bool   wifiGet(int index, WifiNet &out);
-bool   wifiAdd(const char *ssid, const char *pass);   // updates the password if the SSID exists
-bool   wifiRemove(const char *ssid);
-String wifiListSsids(char sep = '\n');
-uint32_t wifiListVersion();                           // bumps on every change
 
-// Spotify may hand out a new refresh token; it is kept here.
-String storedRefreshToken(const char *fromSecrets);
-void   storeRefreshToken(const char *fromSecrets, const String &token);

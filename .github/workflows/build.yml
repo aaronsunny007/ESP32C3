@@ -1,4 +1,4 @@
-# Compiles the firmware (Bluetooth-only default, and the optional Wi-Fi mode) and builds
+# Compiles the firmware (Bluetooth-only, for both OLED types) and builds
 # the Android app on every push and pull request, so errors show up on GitHub before you
 # flash or install anything. The .bin files and the APK are attached to each run.
 name: Build firmware and app
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [ble, wifi, ble-sh1106, ble-ssd1306]   # ble/ble-sh1106: the 1.3" OLED (the default); ble-ssd1306: the 0.96" board
+        mode: [ble, ble-sh1106, ble-ssd1306]   # ble/ble-sh1106: the 1.3" OLED (the default); ble-ssd1306: the 0.96" board
     steps:
       - uses: actions/checkout@v4
 
@@ -27,18 +27,10 @@ jobs:
           arduino-cli core update-index
           arduino-cli core install esp32:esp32@3.1.1
           arduino-cli lib install "Adafruit SSD1306" "Adafruit SH110X" "Adafruit GFX Library" "NimBLE-Arduino@2.1.0"
-          if [ "${{ matrix.mode }}" = "wifi" ]; then
-            arduino-cli lib install "ArduinoJson@7.2.1" "TJpg_Decoder@1.1.0"
-          fi
 
       - name: Compile (${{ matrix.mode }})
         run: |
           EXTRA=""
-          if [ "${{ matrix.mode }}" = "wifi" ]; then
-            # Wi-Fi mode needs secrets.h; the placeholder file is enough to compile.
-            cp firmware/bag_clip/secrets.example.h firmware/bag_clip/secrets.h
-            EXTRA="--build-property compiler.cpp.extra_flags=-DWIFI_MODE=1"
-          fi
           if [ "${{ matrix.mode }}" = "ble-sh1106" ]; then
             EXTRA="--build-property compiler.cpp.extra_flags=-DOLED_TYPE=1"
           fi
@@ -56,6 +48,24 @@ jobs:
         with:
           name: bag_clip-firmware-${{ matrix.mode }}
           path: build/bag_clip.ino.bin
+
+  host-tests:
+    # Compiles the firmware's pure logic (settings validation, the battery maths) against
+    # small stubs in tests/host and runs the assertions. The only test in the project that
+    # actually executes firmware code -- everything else just proves it compiles.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and run
+        run: |
+          g++ -std=c++17 -Wall -Werror \
+            -I tests/host -I firmware/bag_clip -DBATT_FITTED=1 \
+            tests/host/test_logic.cpp \
+            firmware/bag_clip/battery.cpp \
+            firmware/bag_clip/settings.cpp \
+            -o host-tests
+          ./host-tests
 
   android-app:
     runs-on: ubuntu-latest
