@@ -98,6 +98,7 @@ esp32c3/
 │       ├── MainActivity.kt   ← setup steps, status, clip settings
 │       ├── MediaListener.kt  ← reads what's playing, handles taps from the clip
 │       ├── ClipLink.kt       ← Bluetooth connection to the clip
+│       ├── Permissions.kt    ← checks for Bluetooth and notification access
 │       └── ArtDither.kt      ← cover → 32×32 black-and-white thumbnail
 ├── case/                     ← panda case to 3D print: panda_case.scad (OpenSCAD), stl/ (ready to upload), README.md
 ├── phone/index.html          ← optional settings page in the browser (Web Bluetooth)
@@ -257,9 +258,9 @@ The default Bluetooth-only build needs **no `secrets.h`**, no Spotify keys and n
 Your phone: **Google Pixel** (stock Android 13+). No background-killer settings needed; do the *Allow restricted settings* step below.
 
 1. **Get the APK.** On GitHub open **Actions → Build firmware and app**, click the latest green run, and download **bag-clip-app** at the bottom (a zip with `app-debug.apk` inside). On the phone: sign in to GitHub in Chrome first (artifact downloads need it), then **Files → Downloads → tap the zip → Extract**. Each build is kept for 90 days. Or build it yourself: open `phone-app/` in Android Studio and press Run.
-2. **Install it.** Copy the APK to the phone and open it. Android asks to allow installing from that app (Files / Chrome): allow it. Play Protect may warn that it's an unknown app; choose *Install anyway*. **Updating later:** every build is signed with the same key (`phone-app/app/bagclip-debug.keystore`), so a newer APK installs straight over the old one and keeps all the permissions below. No uninstall needed.
+2. **Install it.** Copy the APK to the phone and open it. Android asks to allow installing from that app (Files / Chrome): allow it. Play Protect may block it as an unknown app: tap *Got it*, and if no *Install anyway* option appears, turn off *Scan apps with Play Protect* in the Play Store settings until the install is done, then turn it back on. **Updating later:** every build is signed with the same key (`phone-app/app/bagclip-debug.keystore`). A CI build has a higher version number, so a newer CI build installs straight over an older one and keeps the permissions below. A build made in Android Studio is version 1 and won't install over a CI build: uninstall Bag Clip first.
 3. **Open Bag Clip** and do the three steps on its screen:
-   1. **Allow Bluetooth** (Android asks for "Nearby devices").
+   1. **Allow Bluetooth.** Android 12 and newer ask for "Nearby devices"; Android 8–11 ask for Location.
    2. **Allow reading what's playing**: switch on *Bag Clip* in the *Notification access* list. Android calls it that because media info comes through the same door; the app ignores your notifications' content. **Android 13+:** for apps installed from a file this switch is greyed out at first. Go to *Settings → Apps → Bag Clip → ⋮ (top right) → Allow restricted settings*, then switch it on.
    3. **Find my clip**: tap the clip to wake it, tap the button, and type the **6-digit PIN** the clip shows when your phone asks. (Android 8–11: switch **Location** on in quick settings while searching; those versions only find Bluetooth devices with Location on.)
 4. Optional but recommended: **Let it run in the background** → set Bag Clip to *Unrestricted*. Xiaomi/Redmi/POCO, Oppo/Realme, Vivo and some Samsung phones kill background apps aggressively; on Xiaomi also enable *Autostart*.
@@ -269,6 +270,26 @@ Your phone: **Google Pixel** (stock Android 13+). No background-killer settings 
 
 The app keeps running in the background on its own (Android keeps apps with notification access alive), reconnects whenever the clip wakes up, and follows whichever app is playing.
 
+**Clip settings.** *Save to clip* sends the brightness, scroll speed, dim and sleep times, album-art switch and sound. It works only when the headline says *Connected* and the app has finished reading the clip's current settings. An empty *dim* or *sleep* box keeps the clip's current value.
+
+**Forget this clip** removes the saved address, so the app stops connecting to the clip. The pairing stays in Settings → Bluetooth; remove *BagClip* there as well if you want to pair a different clip.
+
+**Cancelled PIN.** If you cancel the PIN prompt, the app doesn't ask again until you tap *Find my clip*.
+
+**Headlines and what to do** (the line under the title says what the app is doing):
+
+| Headline | What to do |
+|---|---|
+| Not set up yet | Do steps 1–3. |
+| Bluetooth permission is off | Tap step 1 and allow the Bluetooth permission. |
+| Bluetooth is off | Turn Bluetooth on. |
+| Looking for the clip / Clip asleep or out of range | Tap the clip to wake it and keep the phone close. The app keeps trying in the background. |
+| Pairing: type the 6-digit PIN… | Type the PIN the clip shows when the phone asks. |
+| Pairing was cancelled | Tap *Find my clip* and type the PIN. |
+| Connected, but the clip doesn't change | Tap the clip once. If it still doesn't change, turn Bluetooth off and on. |
+| Phone says it can't install over the app | Uninstall Bag Clip, then install the APK again (see step 2). |
+| Song stops updating with the screen off | Set Bag Clip's battery use to *Unrestricted* (step 4). |
+
 ### Bluetooth protocol (for nRF Connect or your own app)
 
 Service `b4c1a000-6f1a-4a8e-9c3e-2f5d7a0e1c00`. All characteristics need the PIN pairing first (plain "Just Works" pairing is refused), and a connection that hasn't paired within 45 s is dropped. Text is UTF-8.
@@ -276,9 +297,9 @@ Service `b4c1a000-6f1a-4a8e-9c3e-2f5d7a0e1c00`. All characteristics need the PIN
 | Characteristic | Direction | Format |
 |---|---|---|
 | `b4c1a002…` Settings | read / write | `brightness=200;dim=8;sleep=5;scroll=3;art=1;sound=2` (any subset; sound 0 off, 1 low, 2 high) |
-| `b4c1a003…` Control | phone → clip | `toggle`, `play`, `pause`, `next`, `prev`, `refresh` (the clip passes them on to the app); `ring` / `ringstop` (Ring my clip, handled on the clip) |
+| `b4c1a003…` Control | phone → clip | `toggle`, `play`, `pause`, `next`, `prev`, `refresh` (the clip passes them on to the app); `ring` / `ringstop` (Ring my clip, handled on the clip; the app sends it only while connected) |
 | `b4c1a004…` Status | read / notify | `fw=`, `mode=`, `bat=`, `mv=`, `usb=`, `app=`, `playing=`, `title=` … lines |
-| `b4c1a005…` Now playing | phone → clip | newline-separated `key=value`, any subset: `title`, `artist`, `next`, `dur` (ms, 0 = unknown length), `pos` (ms), `play` (1/0), `app`, `pbat` (%), `time` (the phone's local time in seconds since 1970, shifted into its time zone: the clip's clock), or `clear=1` for nothing playing. Up to 512 bytes |
+| `b4c1a005…` Now playing | phone → clip | newline-separated `key=value`, any subset: `title`, `artist`, `next`, `dur` (ms, 0 = unknown length), `pos` (ms), `play` (1/0), `app`, `pbat` (%, left out when the phone can't report it), `time` (the phone's local time in seconds since 1970, shifted into its time zone: the clip's clock), or `clear=1` for nothing playing. Up to 512 bytes |
 | `b4c1a006…` Album art | phone → clip | exactly 128 bytes: 32×32, 1 bit per pixel, rows top to bottom, MSB = leftmost, 1 = lit. An empty write (0 bytes) clears the art; longer writes are rejected |
 | `b4c1a007…` Buttons | clip → phone (notify) | `toggle`, `next`, `prev`, `refresh` when the pad is tapped. Subscribing marks the app as linked |
 | `b4c1a001…` Wi-Fi | read / write | Wi-Fi mode only: `add` ⏎ `SSID` ⏎ `password`, or `del` ⏎ `SSID` |
@@ -416,7 +437,7 @@ A green check means it compiles; it doesn't test behaviour on real hardware or a
 ## Firmware notes (v3)
 
 - **Bluetooth only by default.** All Wi-Fi, HTTPS, Spotify, JPEG and web-server code is compiled out unless `WIFI_MODE 1`, which also frees a lot of RAM and flash.
-- **Taps go to the phone.** The clip sends `toggle`/`next`/`prev` as a BLE notification; the app calls play/pause/skip on the active media session (or sends a media key if no player is open, which resumes the last one). The play icon flips immediately and the phone's next update confirms it.
+- **Taps go to the phone.** The clip sends `toggle`/`next`/`prev` as a BLE notification; the app calls play/pause/skip on the active media session (or sends a media key if no player is open, which is meant to resume the last one; not yet tested on a phone, and recent Android versions may ignore it). The play icon flips immediately and the phone's next update confirms it.
 - **Progress bar** is interpolated on the clip between updates; the app re-syncs the position on every play/pause/seek and every 30 s.
 - **Album art** is dithered on the phone (same Floyd–Steinberg + contrast stretch as v2's on-clip decoder), so the clip just copies 128 bytes.
 - **Text:** the app strips accents ("Beyoncé" → "Beyonce") and turns other non-ASCII characters into `?`, since the OLED font is ASCII only.
@@ -431,6 +452,9 @@ A green check means it compiles; it doesn't test behaviour on real hardware or a
 - **Android only** for the Bluetooth-only mode (see "iPhone" above).
 - **Background killing:** some Android skins stop background apps despite notification access. If the clip stops updating with the phone screen off, set the app's battery use to *Unrestricted* (and *Autostart* on Xiaomi). If Android does unbind the app's listener, it asks to be reconnected straight away, and again whenever you open the app.
 - **Sideloaded app on Android 13+** needs *Allow restricted settings* before notification access can be switched on (see the app setup steps).
+- **Media-key fallback is untested on a phone.** When no music app has an open session, the app sends a media key instead. Recent Android versions may ignore it. The app logs `no media session: sending media key` when it runs, so a test can confirm it.
+- **Connection edge cases are untested on hardware.** A late reply to the MTU request can overlap Bluetooth operations. A failed service discovery or settings read can leave *Connecting…* or Save waiting until the clip reconnects. A failed write to the clip can drop that song update until the next one.
+- **Debug keystore in the repo.** The keystore (`phone-app/app/bagclip-debug.keystore`) and its passwords are committed, and release builds are signed with the debug key. That's fine for sideloading, but anyone with the repo can sign an update that installs over the app.
 - **Next up** only shows when the playing app shares its queue with Android. Many apps do; Spotify may or may not depending on version. Everything else works without it.
 - **Pairing a second phone / a new phone:** remove *BagClip* from the old phone's Bluetooth list and pair again from the new one. The clip keeps up to a few bonds.
 - **Memory (Wi-Fi mode):** Bluetooth + Wi-Fi + HTTPS together use a lot of the C3's 400 KB RAM. The firmware keeps only one HTTPS connection open at a time. If you see resets with "alloc failed" on the serial monitor, turn album art off first.

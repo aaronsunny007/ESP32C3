@@ -103,8 +103,10 @@ class MediaListener : NotificationListenerService() {
 
     private fun isPlaying() = controller?.playbackState?.state == PlaybackState.STATE_PLAYING
 
-    private fun phoneBattery(): Int =
+    /** Phone battery percent, or null when the phone doesn't report it (Android gives MIN_VALUE then). */
+    private fun phoneBattery(): Int? =
         (getSystemService(BATTERY_SERVICE) as BatteryManager).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+            .takeIf { it != Int.MIN_VALUE }
 
     private fun push(force: Boolean) {
         val c = controller
@@ -112,7 +114,7 @@ class MediaListener : NotificationListenerService() {
         val title = meta?.getString(MediaMetadata.METADATA_KEY_TITLE)
             ?: meta?.description?.title?.toString()
         if (c == null || meta == null || title.isNullOrBlank()) {
-            val core = "clear=1\npbat=${phoneBattery()}"
+            val core = listOfNotNull("clear=1", phoneBattery()?.let { "pbat=$it" }).joinToString("\n")
             if (force || core != lastCore) { lastCore = core; ClipLink.sendNowPlaying("$core\ntime=${localTime()}") }
             if (lastArtKey != "") { lastArtKey = ""; ClipLink.sendArt(ByteArray(0)) }
             Status.nowPlaying = "Nothing playing"
@@ -132,8 +134,8 @@ class MediaListener : NotificationListenerService() {
             append("next=").append(clean(next)).append('\n')
             append("dur=").append(dur).append('\n')
             append("play=").append(if (playing) 1 else 0).append('\n')
-            append("app=").append(clean(appName(c.packageName))).append('\n')
-            append("pbat=").append(phoneBattery())
+            append("app=").append(clean(appName(c.packageName)))
+            phoneBattery()?.let { append('\n').append("pbat=").append(it) }
         }
         if (force || core != lastCore) {
             lastCore = core

@@ -31,7 +31,7 @@ import java.util.UUID
 @SuppressLint("MissingPermission")   // every call is guarded by hasPermission(), guarded() or try-catch
 object ClipLink {
     private const val TAG = "ClipLink"
-    private const val PAIR_FAILED = "Pairing failed or cancelled. Tap Find my clip to try again"
+    const val PAIR_FAILED = "Pairing failed or cancelled. Tap Find my clip to try again"
     private fun uuid(n: Int) = UUID.fromString("b4c1a00$n-6f1a-4a8e-9c3e-2f5d7a0e1c00")
     val SERVICE: UUID = uuid(0)
     private val SETTINGS = uuid(2)

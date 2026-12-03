@@ -33,7 +33,8 @@ import android.widget.TextView
 @SuppressLint("MissingPermission", "SetTextI18n")
 class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
-    private lateinit var status: TextView
+    private lateinit var status: TextView     // headline: what the app is doing, rebuilt by refresh()
+    private lateinit var note: TextView       // short messages after a tap; refresh() leaves it alone
     private lateinit var song: TextView
     private lateinit var stepBt: Button
     private lateinit var stepMedia: Button
@@ -55,9 +56,11 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad)
         }
-        setContentView(ScrollView(this).apply { addView(col) })
+        // Keeps the content clear of the system bars on Android 15+ (edge-to-edge).
+        setContentView(ScrollView(this).apply { fitsSystemWindows = true; addView(col) })
 
         status = text(col, "", 18f, bold = true)
+        note = text(col, "", 15f)
         song = text(col, "", 15f)
 
         heading(col, "Set up")
@@ -101,7 +104,7 @@ class MainActivity : Activity() {
                 .setPositiveButton("Forget") { _, _ ->
                     ClipLink.forget()
                     refresh()
-                    status.text = "Forgotten. To pair a different clip, also remove BagClip under Settings → Bluetooth."
+                    say("Forgotten. To pair a different clip, also remove BagClip under Settings → Bluetooth.", 15_000)
                 }
                 .setNegativeButton("Cancel", null)
                 .show()
@@ -128,6 +131,10 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, results: IntArray) {
         ClipLink.connect()
         refresh()
+        if (!Permissions.bluetoothGranted(this)) {
+            say("Bluetooth permission is off. Open Settings → Apps → Bag Clip → Permissions and allow " +
+                "Nearby devices (Location on Android 8–11), then tap step 1.", 20_000)
+        }
     }
 
     private fun refresh() {
@@ -140,11 +147,38 @@ class MainActivity : Activity() {
             ClipLink.address != null -> "✓ 3. Find my clip (found)"
             else -> "3. Find my clip"
         }
-        status.text = "Clip: ${ClipLink.state}"
+        status.text = headline()
         song.text = if (mediaOk) Status.nowPlaying else "Step 2 isn't done yet, so the clip can't see the song."
         val cs = ClipLink.clipSettings
         if (cs == null) shownSettings = null else showSettings(cs)   // no clip settings: show none, reload on reconnect
     }
+
+    /** The headline under the title: what the app is doing, in plain words. */
+    private fun headline(): String {
+        val s = ClipLink.state
+        return when {
+            scanning -> "Searching for the clip… (tap to stop)"
+            s == "Not set up" -> "Not set up yet. Do steps 1–3, then tap Find my clip."
+            s == "Needs Bluetooth permission" -> "Bluetooth permission is off. Tap step 1."
+            s == "Bluetooth is off" -> "Bluetooth is off. Turn it on to reach the clip."
+            s == "Looking for the clip…" -> "Looking for the clip. Tap it to wake it."
+            s == "Clip asleep or out of range" -> "Clip asleep or out of range. Still trying in the background."
+            s == "Connecting…" -> "Connecting to the clip…"
+            s.startsWith("Pairing") -> "Pairing: type the 6-digit PIN shown on the clip."
+            s == ClipLink.PAIR_FAILED -> "Pairing was cancelled. Tap Find my clip to try again."
+            s == "Connected" -> "Connected. Songs are sent to the clip."
+            else -> "Clip: $s"
+        }
+    }
+
+    /** Shows a short message under the headline. It clears itself after [ms]. */
+    private fun say(msg: String, ms: Long = 8_000) {
+        note.text = msg
+        handler.removeCallbacks(clearNote)
+        handler.postDelayed(clearNote, ms)
+    }
+
+    private val clearNote = Runnable { note.text = "" }
 
     // ---------- finding the clip ----------
 
@@ -163,7 +197,7 @@ class MainActivity : Activity() {
             handler.post {
                 if (!scanning) return@post
                 stopScan()
-                status.text = "Search failed ($errorCode). Turn Bluetooth off and on, then try again."
+                say("Search failed ($errorCode). Turn Bluetooth off and on, then try again.")
             }
         }
     }
@@ -172,14 +206,14 @@ class MainActivity : Activity() {
         if (scanning) { stopScan(); refresh(); return }
         if (!Permissions.bluetoothGranted(this)) { requestPermissions(Permissions.bluetooth, 1); return }
         val adapter = (getSystemService(BLUETOOTH_SERVICE) as BluetoothManager).adapter
-        if (adapter == null || !adapter.isEnabled) { status.text = "Turn Bluetooth on first."; return }
+        if (adapter == null || !adapter.isEnabled) { say("Turn Bluetooth on first."); return }
         // Android 8-11 only finds Bluetooth devices while Location is switched on.
         if (Build.VERSION.SDK_INT < 31) {
             val lm = getSystemService(LOCATION_SERVICE) as android.location.LocationManager
             val on = if (Build.VERSION.SDK_INT >= 28) lm.isLocationEnabled
                      else lm.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) ||
                           lm.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER)
-            if (!on) { status.text = "Switch on Location (quick settings) so the phone can find the clip."; return }
+            if (!on) { say("Switch on Location (quick settings) so the phone can find the clip."); return }
         }
         val filter = ScanFilter.Builder().setServiceUuid(ParcelUuid(ClipLink.SERVICE)).build()
         val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
@@ -188,7 +222,7 @@ class MainActivity : Activity() {
             scanning = true
             handler.postDelayed(scanTimeout, 20_000)
         } catch (e: Exception) {
-            status.text = "Couldn't search: ${e.message}"
+            say("Couldn't search: ${e.message}")
         }
         refresh()
     }
@@ -197,7 +231,7 @@ class MainActivity : Activity() {
         if (scanning) {
             stopScan()
             refresh()
-            status.text = "No clip found. Tap the clip to wake it, keep it close, and try again."
+            say("No clip found. Tap the clip to wake it, keep it close, and try again.", 15_000)
         }
     }
 
@@ -216,9 +250,10 @@ class MainActivity : Activity() {
     private val ringOver = Runnable { ringing = false; ringButton.text = "Ring my clip" }
 
     private fun ring() {
-        if (ClipLink.state != "Connected") { status.text = "The clip isn't connected. Is it asleep or switched off?"; return }
-        ringing = !ringing
-        ClipLink.ring(ringing)
+        if (ClipLink.state != "Connected") { say("The clip isn't connected. Is it asleep or switched off?"); return }
+        val want = !ringing
+        if (!ClipLink.ring(want)) { say("Couldn't reach the clip. Try again in a moment."); return }
+        ringing = want
         handler.removeCallbacks(ringOver)
         if (ringing) {
             ringButton.text = "Stop ringing"
@@ -249,10 +284,10 @@ class MainActivity : Activity() {
     }
 
     private fun saveSettings() {
-        if (ClipLink.state != "Connected") { status.text = "Connect to the clip first (tap it to wake it)."; return }
+        if (ClipLink.state != "Connected") { say("Connect to the clip first (tap it to wake it)."); return }
         // Only save once the clip has reported its settings: before that the sliders hold placeholders.
         val current = ClipLink.clipSettings?.let { parseSettings(it) }
-        if (current == null) { status.text = "Reading the clip's settings… try Save again in a moment."; return }
+        if (current == null) { say("Reading the clip's settings… try Save again in a moment."); return }
         // An empty box keeps the clip's current value instead of a made-up default.
         val d = dim.text.toString().toIntOrNull()?.coerceIn(0, 3600) ?: current["dim"]?.toIntOrNull() ?: 8
         val s = sleep.text.toString().toIntOrNull()?.coerceIn(0, 240) ?: current["sleep"]?.toIntOrNull() ?: 5
