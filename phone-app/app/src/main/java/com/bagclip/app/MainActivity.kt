@@ -9,7 +9,8 @@ import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Intent
-import android.graphics.Typeface
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -17,88 +18,165 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ParcelUuid
 import android.provider.Settings
-import android.text.InputType
-import android.widget.Button
-import android.widget.CheckBox
+import android.text.TextUtils
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
+import android.widget.Switch
 import android.widget.TextView
 
 /**
- * One screen: three setup steps, the connection status, and the clip's settings.
- * Built in code to keep the project small (no layout files or support libraries).
+ * One screen: the clip's status, what's playing, three setup steps, Ring, and the clip's settings.
+ * Built in code with the small components in Ui.kt (no layout files or libraries).
  */
-@SuppressLint("MissingPermission", "SetTextI18n")
+@SuppressLint("MissingPermission", "SetTextI18n", "UseSwitchCompatOrMaterialCode")
 class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
+    private lateinit var ui: Ui
+    private lateinit var chip: Ui.Chip
+    private lateinit var headCard: LinearLayout
     private lateinit var status: TextView     // headline: what the app is doing, rebuilt by refresh()
     private lateinit var note: TextView       // short messages after a tap; refresh() leaves it alone
-    private lateinit var song: TextView
-    private lateinit var stepBt: Button
-    private lateinit var stepMedia: Button
-    private lateinit var stepFind: Button
+    private lateinit var artView: ImageView
+    private lateinit var npLabel: TextView
+    private lateinit var npTitle: TextView
+    private lateinit var npArtist: TextView
+    private lateinit var setupCard: LinearLayout
+    private lateinit var stepBt: Ui.Step
+    private lateinit var stepMedia: Ui.Step
+    private lateinit var stepFind: Ui.Step
     private lateinit var brightness: SeekBar
     private lateinit var scroll: SeekBar
     private lateinit var dim: EditText
     private lateinit var sleep: EditText
-    private lateinit var art: CheckBox
-    private lateinit var sound: SeekBar
-    private lateinit var ringButton: Button
+    private lateinit var art: Switch
+    private lateinit var sound: Ui.Segmented
+    private lateinit var ringButton: TextView
     private var scanning = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ClipLink.init(applicationContext)
-        val pad = dp(16)
+        ui = Ui(this)
+        if (Build.VERSION.SDK_INT >= 27 && !ui.dark) {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility =
+                window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        }
+
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad, pad, pad)
+            setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(40))
         }
-        // Keeps the content clear of the system bars on Android 15+ (edge-to-edge).
-        setContentView(ScrollView(this).apply { fitsSystemWindows = true; addView(col) })
+        // fitsSystemWindows keeps the content clear of the system bars on Android 15+ (edge-to-edge).
+        val root = FrameLayout(this).apply { fitsSystemWindows = true; setBackgroundColor(ui.bg) }
+        root.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(col) },
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        note = ui.toast(root).apply { setOnClickListener { handler.removeCallbacks(clearNote); clearNote.run() } }
+        setContentView(root)
 
-        status = text(col, "", 18f, bold = true)
-        note = text(col, "", 15f)
-        song = text(col, "", 15f)
+        // ----- header: panda, name, status chip -----
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(ui.dp(4), ui.dp(8), 0, ui.dp(4))
+        }
+        header.addView(ImageView(this).apply { setImageResource(R.drawable.panda_face) },
+            LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)))
+        ui.text(header, "Bag Clip", 26f, ui.ink, ui.heavy,
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = ui.dp(12) })
+        chip = ui.chip(header)
+        col.addView(header)
 
-        heading(col, "Set up")
-        stepBt = button(col, "1. Allow Bluetooth") { requestPermissions(Permissions.bluetooth, 1) }
-        stepMedia = button(col, "2. Allow reading what's playing") {
+        // ----- headline -----
+        headCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(ui.dp(18), ui.dp(14), ui.dp(18), ui.dp(14))
+        }
+        col.addView(headCard, ui.lp(top = 14))
+        status = ui.text(headCard, "", 15.5f, ui.ink, ui.medium)
+
+        // ----- now playing -----
+        val np = ui.card(col)
+        val npRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        np.addView(npRow)
+        artView = ImageView(this).apply {
+            background = ui.rounded(ui.well, 18f)
+            clipToOutline = true
+        }
+        npRow.addView(artView, LinearLayout.LayoutParams(ui.dp(68), ui.dp(68)))
+        val npTexts = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(ui.dp(16), 0, 0, 0)
+        }
+        npRow.addView(npTexts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        npLabel = ui.text(npTexts, "", 11.5f, ui.muted, ui.heavy).apply { letterSpacing = 0.08f }
+        npTitle = ui.text(npTexts, "", 17f, ui.ink, ui.medium, ui.lp(top = 2)).apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        npArtist = ui.text(npTexts, "", 14f, ui.muted, params = ui.lp(top = 1)).apply {
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+        }
+
+        // ----- set up -----
+        setupCard = ui.card(col, "Set up")
+        stepBt = ui.step(setupCard, 1, "Allow Bluetooth", "Lets the app find and talk to the clip.") {
+            requestPermissions(Permissions.bluetooth, 1)
+        }
+        stepMedia = ui.step(setupCard, 2, "Allow reading what's playing",
+            "Turn on Bag Clip under \"notification access\". It only sees the song and presses " +
+            "play/pause/skip; it never reads your notifications. Switch greyed out? Open App info " +
+            "for Bag Clip → ⋮ → Allow restricted settings, then try again.") {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
-        small(col, "Turn on Bag Clip in the list. Android calls this \"notification access\"; the app only " +
-            "uses it to see the song and press play/pause/skip, and never reads your notifications. " +
-            "If the switch is greyed out (Android 13+, app installed from a file): open App info for " +
-            "Bag Clip, tap ⋮ (top right) → Allow restricted settings, then try again.")
-        stepFind = button(col, "3. Find my clip") { scan() }
-        small(col, "Wake the clip with a tap first. Your phone then asks for a PIN: type the 6 digits shown on the clip.")
-        button(col, "Let it run in the background") {
+        stepFind = ui.step(setupCard, 3, "Find my clip",
+            "Tap the clip to wake it. Your phone then asks for a PIN: type the 6 digits shown on the clip.") {
+            scan()
+        }
+        ui.linkRow(setupCard, "🔋  Keep running in the background  ›", top = 6) {
             startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
         }
-        small(col, "Optional. Some phones (Xiaomi, Oppo, Vivo, Samsung) stop background apps; set Bag Clip " +
-            "to \"Unrestricted\" / \"No restrictions\" so the clip keeps updating with the screen off.")
+        ui.hint(setupCard, "Optional. Set Bag Clip to \"Unrestricted\" so the clip keeps updating with " +
+            "the screen off (Xiaomi, Oppo, Vivo and Samsung phones need this most).", top = 0)
+            .apply { setPadding(ui.dp(10), 0, ui.dp(10), 0) }
 
-        heading(col, "Find it")
-        ringButton = button(col, "Ring my clip") { ring() }
-        small(col, "The clip plays a loud tune for 20 seconds; tap the clip to stop it. It only works while " +
-            "the clip is awake and connected (not asleep or switched off).")
+        // ----- ring -----
+        val find = ui.card(col, "Lost it?")
+        ui.hint(find, "The clip plays a loud tune for 20 seconds; tap the clip to stop it. " +
+            "Works while the clip is awake and connected.")
+        ringButton = ui.pill(find, "", ui.blush, ui.pandaBlack) { ring() }
+        showRing()
 
-        heading(col, "Clip settings")
-        small(col, "Brightness")
-        brightness = seek(col, 255)
-        small(col, "Title scroll speed")
-        scroll = seek(col, 4)
-        dim = number(col, "Dim the idle screen after (seconds, 0 = never)")
-        sleep = number(col, "Sleep when nothing plays for (minutes, 0 = never)")
-        art = CheckBox(this).apply { text = "Show album art"; col.addView(this) }
-        small(col, "Sound: off · low · high")
-        sound = seek(col, 2)
-        button(col, "Save to clip") { saveSettings() }
+        // ----- clip settings -----
+        val set = ui.card(col, "Clip settings")
+        brightness = ui.slider(set, "Brightness", 255) { "${(it * 100 + 127) / 255}%" }
+        scroll = ui.slider(set, "Title scroll speed", 4) { "${it + 1} / 5" }
+        val fields = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        set.addView(fields, ui.lp(top = 18))
+        dim = ui.numberField(fields, "Dim screen after", "sec",
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = ui.dp(6) })
+        sleep = ui.numberField(fields, "Sleep if idle for", "min",
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = ui.dp(6) })
+        ui.hint(set, "0 = never. Leave a box empty to keep the clip's current value.", top = 6)
+        art = ui.switchRow(set, "Show album art")
+        ui.text(set, "Sound", 15f, ui.ink, params = ui.lp(top = 18))
+        sound = ui.segmented(set, listOf("Off", "Low", "High"))
+        ui.pill(set, "Save to clip", ui.ink, ui.onInk, top = 20) { saveSettings() }
 
-        heading(col, "Other")
-        button(col, "Forget this clip") {
+        // ----- other -----
+        val other = ui.card(col, "More")
+        ui.linkRow(other, "Project page  ↗") {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/aaronsunny007/esp32c3")))
+        }
+        ui.linkRow(other, "Forget this clip", ui.red, top = 0) {
             AlertDialog.Builder(this)
                 .setMessage("Forget this clip? The app stops connecting to it. Its pairing stays in Bluetooth settings.")
                 .setPositiveButton("Forget") { _, _ ->
@@ -109,8 +187,8 @@ class MainActivity : Activity() {
                 .setNegativeButton("Cancel", null)
                 .show()
         }
-        button(col, "Project page") {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/aaronsunny007/esp32c3")))
+        ui.text(col, "🐼  Bag Clip · build ${buildNumber()}", 12.5f, ui.muted, params = ui.lp(top = 22)).apply {
+            gravity = Gravity.CENTER
         }
     }
 
@@ -126,6 +204,7 @@ class MainActivity : Activity() {
         super.onPause()
         ClipLink.onChange = null
         stopScan()
+        ui.stopChip(chip)
     }
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, results: IntArray) {
@@ -140,17 +219,44 @@ class MainActivity : Activity() {
     private fun refresh() {
         val btOk = Permissions.bluetoothGranted(this)
         val mediaOk = Permissions.mediaAccessGranted(this)
-        stepBt.text = (if (btOk) "✓ " else "") + "1. Allow Bluetooth"
-        stepMedia.text = (if (mediaOk) "✓ " else "") + "2. Allow reading what's playing"
-        stepFind.text = when {
-            scanning -> "Searching… (tap to stop)"
-            ClipLink.address != null -> "✓ 3. Find my clip (found)"
-            else -> "3. Find my clip"
-        }
+        val found = ClipLink.address != null
+        ui.setStep(stepBt, btOk)
+        ui.setStep(stepMedia, mediaOk)
+        ui.setStep(stepFind, found && !scanning,
+            title = when {
+                scanning -> "Searching… tap to stop"
+                found -> "Clip found"
+                else -> "Find my clip"
+            },
+            showHint = !found || scanning)
+        ui.cardTitle(setupCard).text = if (btOk && mediaOk && found) "Set up · all done 🎉" else "Set up"
+
+        val (color, word, pulse) = mood()
+        ui.setChip(chip, color, word, pulse)
+        headCard.background = ui.rounded(ui.alpha(color, if (ui.dark) 0.2f else 0.14f), 20f)
         status.text = headline()
-        song.text = if (mediaOk) Status.nowPlaying else "Step 2 isn't done yet, so the clip can't see the song."
+
+        showNowPlaying(mediaOk)
         val cs = ClipLink.clipSettings
         if (cs == null) shownSettings = null else showSettings(cs)   // no clip settings: show none, reload on reconnect
+    }
+
+    /** The status chip: a colour, one or two words, and whether the dot pulses (busy). */
+    private fun mood(): Triple<Int, String, Boolean> {
+        val s = ClipLink.state
+        return when {
+            scanning -> Triple(ui.amber, "Searching", true)
+            s == "Connected" -> Triple(ui.bamboo, "Connected", false)
+            s == "Connecting…" -> Triple(ui.amber, "Connecting", true)
+            s.startsWith("Pairing") -> Triple(ui.amber, "Pairing", true)
+            s == "Looking for the clip…" -> Triple(ui.amber, "Looking", true)
+            s == "Clip asleep or out of range" -> Triple(ui.muted, "Asleep", false)
+            s == "Bluetooth is off" -> Triple(ui.red, "Bluetooth off", false)
+            s == "Needs Bluetooth permission" -> Triple(ui.red, "No permission", false)
+            s == ClipLink.PAIR_FAILED -> Triple(ui.red, "Not paired", false)
+            s == "Not set up" -> Triple(ui.muted, "Not set up", false)
+            else -> Triple(ui.muted, s.take(14), false)
+        }
     }
 
     /** The headline under the title: what the app is doing, in plain words. */
@@ -171,14 +277,80 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Shows a short message under the headline. It clears itself after [ms]. */
+    // ---------- now playing card ----------
+
+    private var shownArt: Bitmap? = null
+    private var artShown = false
+
+    private fun showNowPlaying(mediaOk: Boolean) {
+        when {
+            !mediaOk -> {
+                npLabel.text = "NOT SET UP"
+                npLabel.setTextColor(ui.muted)
+                npTitle.text = "Can't see your music yet"
+                npArtist.text = "Do step 2 below so the app and the clip can see what's playing."
+                showArt(null)
+            }
+            Status.title.isEmpty() -> {
+                npLabel.text = "IDLE"
+                npLabel.setTextColor(ui.muted)
+                npTitle.text = "Nothing playing"
+                npArtist.text = "The panda's snacking on bamboo. Play a song and it shows up here and on the clip."
+                showArt(null)
+            }
+            else -> {
+                npLabel.text = if (Status.playing) "▶  NOW PLAYING" else "⏸  PAUSED"
+                npLabel.setTextColor(if (Status.playing) ui.bamboo else ui.muted)
+                npTitle.text = Status.title
+                npArtist.text = Status.artist.ifEmpty { "Unknown artist" }
+                showArt(Status.art)
+            }
+        }
+    }
+
+    /** Album art, or the panda when there's none. Only touches the view when it changes. */
+    private fun showArt(bmp: Bitmap?) {
+        if (artShown && bmp === shownArt) return
+        artShown = true
+        shownArt = bmp
+        if (bmp != null) {
+            artView.setPadding(0, 0, 0, 0)
+            artView.scaleType = ImageView.ScaleType.CENTER_CROP
+            artView.setImageBitmap(bmp)
+        } else {
+            val p = ui.dp(10)
+            artView.setPadding(p, p, p, p)
+            artView.scaleType = ImageView.ScaleType.FIT_CENTER
+            artView.setImageResource(R.drawable.panda_face)
+        }
+    }
+
+    // ---------- messages ----------
+
+    /** Shows a short message floating at the bottom of the screen. It clears itself after [ms]. */
     private fun say(msg: String, ms: Long = 8_000) {
         note.text = msg
         handler.removeCallbacks(clearNote)
+        if (note.visibility != View.VISIBLE) {
+            note.alpha = 0f
+            note.translationY = ui.dpf(16f)
+            note.visibility = View.VISIBLE
+        }
+        note.animate().alpha(1f).translationY(0f).setDuration(200).start()
         handler.postDelayed(clearNote, ms)
     }
 
-    private val clearNote = Runnable { note.text = "" }
+    private val clearNote = Runnable {
+        note.animate().alpha(0f).translationY(ui.dpf(16f)).setDuration(200)
+            .withEndAction { note.visibility = View.GONE; note.text = "" }
+            .start()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun buildNumber(): Long = try {
+        val pi = packageManager.getPackageInfo(packageName, 0)
+        if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode else pi.versionCode.toLong()
+    } catch (_: Exception) { 0 }
 
     // ---------- finding the clip ----------
 
@@ -197,6 +369,7 @@ class MainActivity : Activity() {
             handler.post {
                 if (!scanning) return@post
                 stopScan()
+                refresh()
                 say("Search failed ($errorCode). Turn Bluetooth off and on, then try again.")
             }
         }
@@ -247,7 +420,12 @@ class MainActivity : Activity() {
     // ---------- ring my clip ----------
 
     private var ringing = false
-    private val ringOver = Runnable { ringing = false; ringButton.text = "Ring my clip" }
+    private val ringOver = Runnable { ringing = false; showRing() }
+
+    private fun showRing() {
+        ringButton.text = if (ringing) "Stop ringing" else "🔔  Ring my clip"
+        ui.restyle(ringButton, if (ringing) ui.red else ui.blush, if (ringing) Color.WHITE else ui.pandaBlack)
+    }
 
     private fun ring() {
         if (ClipLink.state != "Connected") { say("The clip isn't connected. Is it asleep or switched off?"); return }
@@ -255,12 +433,8 @@ class MainActivity : Activity() {
         if (!ClipLink.ring(want)) { say("Couldn't reach the clip. Try again in a moment."); return }
         ringing = want
         handler.removeCallbacks(ringOver)
-        if (ringing) {
-            ringButton.text = "Stop ringing"
-            handler.postDelayed(ringOver, 20_000)
-        } else {
-            ringButton.text = "Ring my clip"
-        }
+        if (ringing) handler.postDelayed(ringOver, 20_000)
+        showRing()
     }
 
     // ---------- settings ----------
@@ -280,7 +454,7 @@ class MainActivity : Activity() {
         kv["dim"]?.let { dim.setText(it) }
         kv["sleep"]?.let { sleep.setText(it) }
         kv["art"]?.let { art.isChecked = it == "1" }
-        kv["sound"]?.toIntOrNull()?.let { sound.progress = it }
+        kv["sound"]?.toIntOrNull()?.let { ui.select(sound, it.coerceIn(0, 2)) }
     }
 
     private fun saveSettings() {
@@ -294,48 +468,9 @@ class MainActivity : Activity() {
         var text = "brightness=${brightness.progress.coerceAtLeast(1)};dim=$d;sleep=$s;" +
             "scroll=${scroll.progress + 1};art=${if (art.isChecked) 1 else 0}"
         // Older clip firmware has no sound and would refuse the whole line with it in.
-        if (current.containsKey("sound")) text += ";sound=${sound.progress}"
+        if (current.containsKey("sound")) text += ";sound=${sound.selected}"
         shownSettings = null   // the read after the save shows what the clip actually kept
         ClipLink.saveSettings(text)
-    }
-
-    // ---------- tiny view helpers ----------
-
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-
-    private fun text(parent: LinearLayout, s: String, size: Float, bold: Boolean = false) =
-        TextView(this).apply {
-            text = s
-            textSize = size
-            if (bold) setTypeface(typeface, Typeface.BOLD)
-            setPadding(0, dp(4), 0, dp(4))
-            parent.addView(this)
-        }
-
-    private fun heading(parent: LinearLayout, s: String) =
-        text(parent, s, 20f, bold = true).apply { setPadding(0, dp(20), 0, dp(4)) }
-
-    private fun small(parent: LinearLayout, s: String) = text(parent, s, 13f).apply { alpha = 0.75f }
-
-    private fun button(parent: LinearLayout, s: String, onClick: () -> Unit) =
-        Button(this).apply {
-            text = s
-            isAllCaps = false
-            setOnClickListener { onClick() }
-            parent.addView(this)
-        }
-
-    private fun seek(parent: LinearLayout, max: Int) =
-        SeekBar(this).apply {
-            this.max = max
-            parent.addView(this)
-        }
-
-    private fun number(parent: LinearLayout, hint: String): EditText {
-        small(parent, hint)
-        return EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_NUMBER
-            parent.addView(this)
-        }
+        say("Saving to the clip…", 3_000)
     }
 }

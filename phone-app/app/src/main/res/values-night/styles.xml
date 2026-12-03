@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Panda colours, dark (used when the phone's dark theme is on). -->
+    <style name="BagClip" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#6FD08A</item>
+        <item name="android:colorPrimary">#121214</item>
+        <item name="android:colorPrimaryDark">#121214</item>
+        <item name="android:windowBackground">#121214</item>
+        <item name="android:statusBarColor">#121214</item>
+        <item name="android:navigationBarColor">#121214</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

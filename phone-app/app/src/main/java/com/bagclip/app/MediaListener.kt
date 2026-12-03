@@ -117,7 +117,8 @@ class MediaListener : NotificationListenerService() {
             val core = listOfNotNull("clear=1", phoneBattery()?.let { "pbat=$it" }).joinToString("\n")
             if (force || core != lastCore) { lastCore = core; ClipLink.sendNowPlaying("$core\ntime=${localTime()}") }
             if (lastArtKey != "") { lastArtKey = ""; ClipLink.sendArt(ByteArray(0)) }
-            Status.nowPlaying = "Nothing playing"
+            Status.showSong("", "", false)
+            Status.showArt(null)
             return
         }
         val artist = meta.getString(MediaMetadata.METADATA_KEY_ARTIST)
@@ -141,7 +142,7 @@ class MediaListener : NotificationListenerService() {
             lastCore = core
             ClipLink.sendNowPlaying("$core\npos=${position(state)}\ntime=${localTime()}")
         }
-        Status.nowPlaying = "${if (playing) "▶" else "⏸"} $title — $artist"
+        Status.showSong(title, artist, playing)
 
         // Album art: converted once per song (or when the app supplies a better picture).
         val bmp: Bitmap? = meta.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
@@ -152,8 +153,16 @@ class MediaListener : NotificationListenerService() {
             lastArtKey = artKey
             val bytes = try { bmp?.let { ArtDither.convert(it) } } catch (e: Exception) { null }
             ClipLink.sendArt(bytes ?: ByteArray(0))
+            Status.showArt(bmp?.let { thumb(it) })
         }
     }
+
+    /** A small copy of the album art for the app's own screen (the original can be large). */
+    private fun thumb(b: Bitmap): Bitmap? = try {
+        val s = 160f / maxOf(b.width, b.height)
+        if (s >= 1f) b
+        else Bitmap.createScaledBitmap(b, (b.width * s).toInt().coerceAtLeast(1), (b.height * s).toInt().coerceAtLeast(1), true)
+    } catch (e: Exception) { null }
 
     /** The phone's local time in seconds (since 1970, shifted into its time zone): the clip's
      *  clock for the panda's moods and the daily feeding. Sent with every update. */
@@ -249,6 +258,29 @@ class MediaListener : NotificationListenerService() {
 
 /** What the screen shows about the current song. */
 object Status {
-    var nowPlaying: String = "Nothing playing"
-        set(v) { if (field != v) { field = v; ClipLink.onChange?.invoke() } }
+    var nowPlaying = "Nothing playing"
+        private set
+    var title = ""                  // "" = nothing playing
+        private set
+    var artist = ""
+        private set
+    var playing = false
+        private set
+    var art: Bitmap? = null         // small copy of the album art, or null
+        private set
+
+    fun showSong(title: String, artist: String, playing: Boolean) {
+        if (title == this.title && artist == this.artist && playing == this.playing) return
+        this.title = title
+        this.artist = artist
+        this.playing = playing
+        nowPlaying = if (title.isEmpty()) "Nothing playing" else "${if (playing) "▶" else "⏸"} $title — $artist"
+        ClipLink.onChange?.invoke()
+    }
+
+    fun showArt(bmp: Bitmap?) {
+        if (bmp === art) return
+        art = bmp
+        ClipLink.onChange?.invoke()
+    }
 }

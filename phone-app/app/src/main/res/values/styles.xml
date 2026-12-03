@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Panda colours, light. The screen itself is drawn in code (Ui.kt); this sets the window,
+         the system bars, dialogs and the text cursor to match. Dark version: values-night. -->
+    <style name="BagClip" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#5BB974</item>
+        <item name="android:colorPrimary">#F7F5F0</item>
+        <item name="android:colorPrimaryDark">#F7F5F0</item>
+        <item name="android:windowBackground">#F7F5F0</item>
+        <item name="android:statusBarColor">#F7F5F0</item>
+        <item name="android:navigationBarColor">#F7F5F0</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>
