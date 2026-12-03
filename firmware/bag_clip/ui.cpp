@@ -23,11 +23,11 @@
 #include <WiFi.h>
 #endif
 
-// 400 kHz I2C during and after a frame. A full frame then takes ~23 ms.
+// 100 kHz I2C: reliable over breadboard jumper wires. A full frame takes ~90 ms.
 #if OLED_TYPE == OLED_SH1106
-static Adafruit_SH1106G display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1, 400000UL, 400000UL);
+static Adafruit_SH1106G display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1, 100000UL, 100000UL);
 #else
-static Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1, 400000UL, 400000UL);
+static Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1, 100000UL, 100000UL);
 #endif
 static unsigned long lastFrame = 0;
 static uint32_t shownTrackVersion = 0;
@@ -44,15 +44,38 @@ static const uint8_t ICON_BT[]    PROGMEM = {0x30, 0x28, 0xA8, 0x70, 0xA8, 0x28,
 static const uint8_t ICON_NOTE[]  PROGMEM = {0x1E, 0x12, 0x12, 0x12, 0x76, 0xF6, 0x60};
 static const uint8_t ICON_HEART[] PROGMEM = {0x6C, 0xFE, 0xFE, 0x7C, 0x38, 0x10, 0x00};
 
-bool uiBegin() {
-  Wire.begin(OLED_SDA, OLED_SCL);
+// Try display.begin() once. Split out so the failure path can retry it.
+static bool oledBegin() {
 #if OLED_TYPE == OLED_SH1106
-  if (!display.begin(OLED_ADDR, true)) {
+  return display.begin(OLED_ADDR, true);
 #else
-  if (!display.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR)) {
+  return display.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR);
 #endif
-    Serial.println("OLED not found: check wiring / address (0x3C or 0x3D) / OLED_TYPE in config.h");
-    return false;
+}
+
+bool uiBegin() {
+  delay(300);                 // let the panel's own power-on reset finish
+  Wire.begin(OLED_SDA, OLED_SCL);
+  if (!oledBegin()) {
+    // Say what is actually on the bus, so "no power / open wire" can be told
+    // apart from "the panel is there but begin() did not take".
+    Serial.printf("OLED not found at 0x%02X. Scanning the bus...\n", OLED_ADDR);
+    int found = 0;
+    for (uint8_t a = 1; a < 127; a++) {
+      Wire.beginTransmission(a);
+      if (Wire.endTransmission() == 0) { Serial.printf("  I2C device at 0x%02X\n", a); found++; }
+    }
+    if (found == 0) {
+      Serial.println("  nothing answered -> no power at the panel, or SDA/SCL/GND open");
+      return false;
+    }
+    Serial.println("  the panel IS on the bus -> retrying begin()");
+    delay(100);
+    if (!oledBegin()) {
+      Serial.println("  second begin() failed too -> check OLED_TYPE in config.h");
+      return false;
+    }
+    Serial.println("  second begin() worked");
   }
   display.setTextColor(SSD1306_WHITE);
   display.setTextWrap(false);
@@ -123,7 +146,7 @@ void uiMessage(const char *l1, const char *l2, const char *l3) {
   show();
 }
 
-// Power-on greeting: 0 = "Hpy bday Kusuma." (panda in its cap), 1 = "From your lovely panda".
+// Power-on greeting: 0 = "Happy birthday Kusuma." (panda in its cap), 1 = "From your lovely panda".
 // The pictures and the animation come from tools/make_oled_panda.py (greeting_img.h):
 // change the text or the animation there, not here.
 void uiGreeting(uint8_t stage) {

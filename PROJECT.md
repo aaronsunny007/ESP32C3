@@ -361,7 +361,7 @@ python3 tools/gif_to_frames.py docs/images/panda_idle.gif --rest 25
 
 At switch-on the clip shows a birthday greeting before anything else, one tap per step:
 
-1. The panda wearing its cap, **"Hpy bday Kusuma."**
+1. The panda wearing its cap, **"Happy birthday Kusuma."**
 2. Tap: the panda's paw reaches up, takes the cap off and lifts it away (about 1.2 s).
 3. The panda without its cap, **"From your lovely panda"**.
 4. Tap: the normal screens.
@@ -393,7 +393,7 @@ Then look at `docs/images/greeting_1_preview.png`, `greeting_2_preview.png` and 
 | Now playing | Status bar (play/pause icon, Bluetooth icon with an x when the phone isn't connected, battery %), album art on the left, title / artist / ► next-up scrolling on the right, elapsed and total time, progress bar |
 | Paused | Same as now playing with a pause icon for 10 s, then the panda |
 | Panda (idle) | Animated panda with "Nothing playing", "Paused", "Phone not connected" or "Open the Bag Clip app". Dims after the dim time, sleeps after the sleep time |
-| Greeting | At switch-on: panda in its cap with "Hpy bday Kusuma.", tap, the panda's paw takes the cap off, then "From your lovely panda", tap, then the normal screens. Survives sleep; starts over only after switching off and on. See "Editing the greeting" |
+| Greeting | At switch-on: panda in its cap with "Happy birthday Kusuma.", tap, the panda's paw takes the cap off, then "From your lovely panda", tap, then the normal screens. Survives sleep; starts over only after switching off and on. See "Editing the greeting" |
 | Set me up! | Never paired: open the app and tap Find my clip |
 | Bluetooth PIN | While your phone pairs |
 | Menu | Hold the pad 1.5 s. Tap moves to the next item, hold chooses it; inside an item, hold goes back. Closes by itself after 30 s untouched |
