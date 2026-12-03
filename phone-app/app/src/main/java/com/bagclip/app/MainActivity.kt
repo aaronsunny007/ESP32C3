@@ -2,6 +2,7 @@ package com.bagclip.app
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlertDialog
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanFilter
@@ -95,9 +96,15 @@ class MainActivity : Activity() {
 
         heading(col, "Other")
         button(col, "Forget this clip") {
-            ClipLink.forget()
-            refresh()
-            status.text = "Forgotten. To pair a different clip, also remove BagClip under Settings → Bluetooth."
+            AlertDialog.Builder(this)
+                .setMessage("Forget this clip? The app stops connecting to it. Its pairing stays in Bluetooth settings.")
+                .setPositiveButton("Forget") { _, _ ->
+                    ClipLink.forget()
+                    refresh()
+                    status.text = "Forgotten. To pair a different clip, also remove BagClip under Settings → Bluetooth."
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
         }
         button(col, "Project page") {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/aaronsunny007/esp32c3")))
@@ -135,20 +142,29 @@ class MainActivity : Activity() {
         }
         status.text = "Clip: ${ClipLink.state}"
         song.text = if (mediaOk) Status.nowPlaying else "Step 2 isn't done yet, so the clip can't see the song."
-        ClipLink.clipSettings?.let { showSettings(it) }
+        val cs = ClipLink.clipSettings
+        if (cs == null) shownSettings = null else showSettings(cs)   // no clip settings: show none, reload on reconnect
     }
 
     // ---------- finding the clip ----------
 
+    // Scan callbacks can arrive late or on another thread: act on the main thread, and only
+    // for the first result of a search that is still running (later ones would reconnect again).
     private val scanCallback = object : ScanCallback() {
         override fun onScanResult(type: Int, result: ScanResult) {
-            stopScan()
-            ClipLink.use(result.device)
-            refresh()
+            handler.post {
+                if (!scanning) return@post
+                stopScan()
+                ClipLink.use(result.device)
+                refresh()
+            }
         }
         override fun onScanFailed(errorCode: Int) {
-            stopScan()
-            status.text = "Search failed ($errorCode). Turn Bluetooth off and on, then try again."
+            handler.post {
+                if (!scanning) return@post
+                stopScan()
+                status.text = "Search failed ($errorCode). Turn Bluetooth off and on, then try again."
+            }
         }
     }
 
@@ -216,10 +232,14 @@ class MainActivity : Activity() {
 
     private var shownSettings: String? = null
 
+    /** "key=value;key=value" from the clip, as a map. */
+    private fun parseSettings(s: String): Map<String, String> =
+        s.split(';').mapNotNull { p -> p.split('=').takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
+
     private fun showSettings(s: String) {
         if (s == shownSettings) return
         shownSettings = s
-        val kv = s.split(';').mapNotNull { p -> p.split('=').takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
+        val kv = parseSettings(s)
         kv["brightness"]?.toIntOrNull()?.let { brightness.progress = it }
         kv["scroll"]?.toIntOrNull()?.let { scroll.progress = it - 1 }
         kv["dim"]?.let { dim.setText(it) }
@@ -229,14 +249,18 @@ class MainActivity : Activity() {
     }
 
     private fun saveSettings() {
-        val d = dim.text.toString().toIntOrNull()?.coerceIn(0, 3600) ?: 8
-        val s = sleep.text.toString().toIntOrNull()?.coerceIn(0, 240) ?: 5
+        if (ClipLink.state != "Connected") { status.text = "Connect to the clip first (tap it to wake it)."; return }
+        // Only save once the clip has reported its settings: before that the sliders hold placeholders.
+        val current = ClipLink.clipSettings?.let { parseSettings(it) }
+        if (current == null) { status.text = "Reading the clip's settings… try Save again in a moment."; return }
+        // An empty box keeps the clip's current value instead of a made-up default.
+        val d = dim.text.toString().toIntOrNull()?.coerceIn(0, 3600) ?: current["dim"]?.toIntOrNull() ?: 8
+        val s = sleep.text.toString().toIntOrNull()?.coerceIn(0, 240) ?: current["sleep"]?.toIntOrNull() ?: 5
         var text = "brightness=${brightness.progress.coerceAtLeast(1)};dim=$d;sleep=$s;" +
             "scroll=${scroll.progress + 1};art=${if (art.isChecked) 1 else 0}"
         // Older clip firmware has no sound and would refuse the whole line with it in.
-        if (shownSettings?.contains("sound=") == true) text += ";sound=${sound.progress}"
-        if (ClipLink.state != "Connected") { status.text = "Connect to the clip first (tap it to wake it)."; return }
-        shownSettings = null
+        if (current.containsKey("sound")) text += ";sound=${sound.progress}"
+        shownSettings = null   // the read after the save shows what the clip actually kept
         ClipLink.saveSettings(text)
     }
 

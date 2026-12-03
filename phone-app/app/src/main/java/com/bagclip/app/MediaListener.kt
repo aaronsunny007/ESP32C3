@@ -176,10 +176,15 @@ class MediaListener : NotificationListenerService() {
         return queue[i + 1].description.title?.toString() ?: ""
     }
 
-    private fun appName(pkg: String): String = KNOWN_APPS[pkg] ?: try {
-        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
-    } catch (e: Exception) {
-        pkg.substringAfterLast('.')
+    // Looked up once per app: push() runs on every song change and every 30 s tick.
+    private val appNames = HashMap<String, String>()
+
+    private fun appName(pkg: String): String = KNOWN_APPS[pkg] ?: appNames.getOrPut(pkg) {
+        try {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+        } catch (e: Exception) {
+            pkg.substringAfterLast('.')
+        }
     }
 
     /** Taps on the clip. */
@@ -198,6 +203,8 @@ class MediaListener : NotificationListenerService() {
 
     /** No media session yet (e.g. Spotify was closed): a media key wakes the last player. */
     private fun mediaKey(code: Int) {
+        // Not yet tested on a phone: the log line shows when this path runs.
+        Log.i(TAG, "no media session: sending media key $code")
         val am = getSystemService(AUDIO_SERVICE) as AudioManager
         am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
         am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))

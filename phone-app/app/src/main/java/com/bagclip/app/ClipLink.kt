@@ -28,9 +28,10 @@ import java.util.UUID
  * Android allows one GATT operation at a time, so every read/write goes through a small
  * queue that moves on when the previous one completes. Everything runs on the main thread.
  */
-@SuppressLint("MissingPermission")   // every call is guarded by hasPermission() / try-catch
+@SuppressLint("MissingPermission")   // every call is guarded by hasPermission(), guarded() or try-catch
 object ClipLink {
     private const val TAG = "ClipLink"
+    private const val PAIR_FAILED = "Pairing failed or cancelled. Tap Find my clip to try again"
     private fun uuid(n: Int) = UUID.fromString("b4c1a00$n-6f1a-4a8e-9c3e-2f5d7a0e1c00")
     val SERVICE: UUID = uuid(0)
     private val SETTINGS = uuid(2)
@@ -46,10 +47,13 @@ object ClipLink {
     private var gatt: BluetoothGatt? = null
     private var discovered = false            // services found
     private var ready = false                 // services found, bonded, listening for taps
+    private var pairCancelled = false         // PIN was cancelled: wait for "Find my clip" instead of prompting again
     private val ops = ArrayDeque<() -> Boolean>()
     private var busy = false
     private var nowPending: String? = null    // latest song text not yet written
     private var artPending: ByteArray? = null
+    private var nowRetries = 0
+    private var artRetries = 0
     private var lastNow: String? = null       // what the clip has now (re-sent after reconnecting)
     private var lastArt: ByteArray? = null
 
@@ -59,6 +63,7 @@ object ClipLink {
     var onChange: (() -> Unit)? = null
     var state = "Not set up"
         private set
+    /** The clip's settings as it last reported them on this connection; null until read. */
     var clipSettings: String? = null           // "brightness=200;dim=8;sleep=5;scroll=3;art=1;sound=2"
         private set
 
@@ -95,6 +100,7 @@ object ClipLink {
     fun use(device: BluetoothDevice) {
         prefs.edit().putString("address", device.address).apply()
         close()
+        pairCancelled = false
         try {
             if (device.bondState == BluetoothDevice.BOND_NONE) device.createBond()
         } catch (e: SecurityException) { Log.w(TAG, "createBond", e) }
@@ -105,6 +111,7 @@ object ClipLink {
         val addr = address
         prefs.edit().remove("address").apply()
         close()
+        pairCancelled = false
         setState("Not set up")
         // Removing the pairing needs a hidden API, so the screen asks the user to do it
         // in Bluetooth settings if they want to pair a different clip.
@@ -139,8 +146,13 @@ object ClipLink {
         // and never be sent. lastNow/lastArt are re-sent after reconnecting.
         nowPending = null
         artPending = null
+        nowRetries = 0
+        artRetries = 0
+        clipSettings = null     // read again on the next connection; Save waits for that
         main.removeCallbacks(watchdog)
         main.removeCallbacks(mtuTimeout)
+        main.removeCallbacks(retryNow)
+        main.removeCallbacks(retryArt)
         try { gatt?.close() } catch (_: SecurityException) {}
         gatt = null
     }
@@ -165,8 +177,14 @@ object ClipLink {
                 if (dev?.address != address) return
                 when (i.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, -1)) {
                     BluetoothDevice.BOND_BONDING -> setState("Pairing: type the PIN shown on the clip")
-                    BluetoothDevice.BOND_BONDED -> if (discovered && !ready) startSession()
-                    BluetoothDevice.BOND_NONE -> if (!ready) setState("Pairing failed or cancelled. Tap Find my clip to try again")
+                    BluetoothDevice.BOND_BONDED -> {
+                        pairCancelled = false
+                        if (discovered && !ready) startSession()
+                    }
+                    BluetoothDevice.BOND_NONE -> if (!ready) {
+                        pairCancelled = true
+                        setState(PAIR_FAILED)
+                    }
                 }
             }
         }
@@ -180,7 +198,7 @@ object ClipLink {
         if (!ready) return
         val queued = nowPending != null
         nowPending = text
-        if (!queued) enqueue { nowPending?.let { nowPending = null; write(NOW, it.toByteArray()) } ?: false }
+        if (!queued) enqueue(::flushNow)
     }
 
     /** 128-byte thumbnail from [ArtDither], or an empty array for "no art". */
@@ -189,7 +207,7 @@ object ClipLink {
         if (!ready) return
         val queued = artPending != null
         artPending = bytes
-        if (!queued) enqueue { artPending?.let { artPending = null; write(ART, it) } ?: false }
+        if (!queued) enqueue(::flushArt)
     }
 
     /** Ring my clip: it beeps loudly (even with its sound off) until tapped, or [on] = false stops it. */
@@ -212,14 +230,49 @@ object ClipLink {
         drive()
     }
 
-    private val watchdog = Runnable { Log.w(TAG, "operation timed out"); busy = false; drive() }
+    // Writes the latest song text. If the write can't start yet (the link is busy or
+    // missing), the text stays pending and is tried again shortly, a few times at most.
+    private fun flushNow(): Boolean {
+        val text = nowPending ?: return false
+        if (write(NOW, text.toByteArray())) { nowPending = null; nowRetries = 0; return true }
+        if (nowRetries++ < 10) {
+            main.removeCallbacks(retryNow)
+            main.postDelayed(retryNow, 500)
+        } else {
+            Log.w(TAG, "song update dropped: the clip wouldn't take it")
+            nowPending = null
+            nowRetries = 0
+        }
+        return false
+    }
+
+    private fun flushArt(): Boolean {
+        val bytes = artPending ?: return false
+        if (write(ART, bytes)) { artPending = null; artRetries = 0; return true }
+        if (artRetries++ < 10) {
+            main.removeCallbacks(retryArt)
+            main.postDelayed(retryArt, 500)
+        } else {
+            Log.w(TAG, "album art update dropped: the clip wouldn't take it")
+            artPending = null
+            artRetries = 0
+        }
+        return false
+    }
+
+    private val retryNow = Runnable { if (nowPending != null) enqueue(::flushNow) }
+    private val retryArt = Runnable { if (artPending != null) enqueue(::flushArt) }
+
+    // An operation that never completes means the link is stuck: drop it and reconnect.
+    // Callbacks from the dropped connection are ignored (see the gatt check in each one).
+    private val watchdog = Runnable { Log.w(TAG, "operation timed out, reconnecting"); reconnectSoon() }
 
     // If the phone never answers the MTU request, carry on with service discovery anyway
     // instead of sitting on "Connecting…".
     private val mtuTimeout = Runnable {
         Log.w(TAG, "MTU request timed out")
         busy = false
-        try { gatt?.discoverServices() } catch (_: SecurityException) {}
+        discover(gatt)
     }
 
     private fun drive() {
@@ -236,6 +289,17 @@ object ClipLink {
         main.removeCallbacks(watchdog)
         busy = false
         drive()
+    }
+
+    private fun discover(g: BluetoothGatt?) {
+        try { g?.discoverServices() } catch (e: SecurityException) { Log.w(TAG, "discoverServices", e) }
+    }
+
+    /** Runs a GATT callback on the main thread; a missing Bluetooth permission is logged, not a crash. */
+    private fun guarded(block: () -> Unit) {
+        main.post {
+            try { block() } catch (e: SecurityException) { Log.w(TAG, "Bluetooth permission missing", e) }
+        }
     }
 
     private fun char(id: UUID): BluetoothGattCharacteristic? = gatt?.getService(SERVICE)?.getCharacteristic(id)
@@ -279,8 +343,10 @@ object ClipLink {
     private fun startSession() {
         val g = gatt ?: return
         if (g.device.bondState != BluetoothDevice.BOND_BONDED) {
+            // The user cancelled the PIN: don't pop the prompt again until they tap "Find my clip".
+            if (pairCancelled) { setState(PAIR_FAILED); return }
             setState("Pairing: type the PIN shown on the clip")
-            g.device.createBond()
+            try { g.device.createBond() } catch (e: SecurityException) { Log.w(TAG, "createBond", e) }
             return   // continues from the BOND_BONDED broadcast
         }
         enqueue { enableTapNotifications() }
@@ -299,35 +365,47 @@ object ClipLink {
 
     private val callback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
-            main.post {
-                if (g != gatt) return@post
+            guarded {
+                if (g != gatt) return@guarded
                 if (newState == BluetoothProfile.STATE_CONNECTED) {
                     setState("Connecting…")
                     busy = true
                     main.postDelayed(mtuTimeout, 5_000)
-                    if (!g.requestMtu(247)) { main.removeCallbacks(mtuTimeout); busy = false; g.discoverServices() }
+                    val asked = try { g.requestMtu(247) } catch (e: SecurityException) { false }
+                    if (!asked) { main.removeCallbacks(mtuTimeout); busy = false; discover(g) }
                 } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
-                    setState(if (address == null) "Not set up" else "Clip asleep or out of range")
+                    setState(when {
+                        address == null -> "Not set up"
+                        pairCancelled -> PAIR_FAILED
+                        else -> "Clip asleep or out of range"
+                    })
                     reconnectSoon()
                 }
             }
         }
 
         override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) {
-            main.post {
-                if (g != gatt) return@post
+            guarded {
+                if (g != gatt) return@guarded
                 main.removeCallbacks(mtuTimeout)
                 busy = false
-                g.discoverServices()
+                discover(g)
             }
         }
 
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
-            main.post {
-                if (g != gatt) return@post
+            guarded {
+                if (g != gatt) return@guarded
+                if (status != BluetoothGatt.GATT_SUCCESS) {
+                    // A failed read is not "the wrong device": reconnect and try again.
+                    Log.w(TAG, "service discovery failed: $status")
+                    setState("Couldn't read the clip's services. Retrying…")
+                    reconnectSoon()
+                    return@guarded
+                }
                 if (g.getService(SERVICE) == null) {
                     setState("That device isn't a Bag Clip")
-                    return@post
+                    return@guarded
                 }
                 discovered = true
                 startSession()
@@ -335,40 +413,45 @@ object ClipLink {
         }
 
         override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
-            main.post {
+            guarded {
+                if (g != gatt) return@guarded
                 if (status != BluetoothGatt.GATT_SUCCESS) Log.w(TAG, "write ${c.uuid} failed: $status")
                 opDone()
             }
         }
 
         override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) {
-            main.post { opDone() }
+            guarded {
+                if (g != gatt) return@guarded
+                opDone()
+            }
         }
 
         override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray, status: Int) {
-            main.post { gotRead(c.uuid, value, status) }
+            guarded { gotRead(g, c.uuid, value, status) }
         }
 
         @Deprecated("Android 12 and older")
         override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
             if (Build.VERSION.SDK_INT >= 33) return
             @Suppress("DEPRECATION") val v = c.value ?: ByteArray(0)
-            main.post { gotRead(c.uuid, v, status) }
+            guarded { gotRead(g, c.uuid, v, status) }
         }
 
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {
-            main.post { gotNotify(c.uuid, value) }
+            guarded { gotNotify(g, c.uuid, value) }
         }
 
         @Deprecated("Android 12 and older")
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic) {
             if (Build.VERSION.SDK_INT >= 33) return
             @Suppress("DEPRECATION") val v = c.value ?: ByteArray(0)
-            main.post { gotNotify(c.uuid, v) }
+            guarded { gotNotify(g, c.uuid, v) }
         }
     }
 
-    private fun gotRead(id: UUID, value: ByteArray, status: Int) {
+    private fun gotRead(g: BluetoothGatt, id: UUID, value: ByteArray, status: Int) {
+        if (g != gatt) return
         if (status == BluetoothGatt.GATT_SUCCESS && id == SETTINGS) {
             clipSettings = String(value)
             onChange?.invoke()
@@ -376,7 +459,8 @@ object ClipLink {
         opDone()
     }
 
-    private fun gotNotify(id: UUID, value: ByteArray) {
+    private fun gotNotify(g: BluetoothGatt, id: UUID, value: ByteArray) {
+        if (g != gatt) return
         if (id == BUTTONS) onButton?.invoke(String(value).trim())
     }
 }
