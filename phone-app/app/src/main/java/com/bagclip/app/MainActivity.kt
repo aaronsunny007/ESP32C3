@@ -11,7 +11,6 @@ import android.bluetooth.le.ScanSettings
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -173,10 +172,7 @@ class MainActivity : Activity() {
 
         // ----- other -----
         val other = ui.card(col, "More")
-        ui.linkRow(other, "Project page  ↗") {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/aaronsunny007/esp32c3")))
-        }
-        ui.linkRow(other, "Forget this clip", ui.red, top = 0) {
+        ui.linkRow(other, "Forget this clip", ui.red) {
             AlertDialog.Builder(this)
                 .setMessage("Forget this clip? The app stops connecting to it. Its pairing stays in Bluetooth settings.")
                 .setPositiveButton("Forget") { _, _ ->
