@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 760" width="980" height="760" font-family="DejaVu Sans, Verdana, Arial, sans-serif">
+  <rect x="0" y="0" width="980" height="760" fill="#ffffff"/>
+
+  <text x="40" y="44" font-size="25" font-weight="bold" fill="#111827">Stage 2 bench wiring — ESP32-C3 + SH1106 OLED + TTP223</text>
+  <text x="40" y="70" font-size="15" fill="#4b5563">Power shares the breadboard rails. The three signal wires go straight from the ESP32 to a module.</text>
+
+  <!-- ===== power rails ===== -->
+  <rect x="40" y="110" width="900" height="18" rx="4" fill="#fecaca" stroke="#d92d20" stroke-width="2"/>
+  <text x="48" y="103" font-size="15" font-weight="bold" fill="#d92d20">+ rail  (3.3 V)   — the red line on the breadboard</text>
+
+  <rect x="40" y="648" width="900" height="18" rx="4" fill="#d1d5db" stroke="#1f2937" stroke-width="2"/>
+  <text x="48" y="641" font-size="15" font-weight="bold" fill="#1f2937">− rail  (GND)   — the blue/black line on the breadboard</text>
+
+  <!-- ===== ESP32 ===== -->
+  <rect x="80" y="250" width="240" height="280" rx="10" fill="#f3f4f6" stroke="#374151" stroke-width="2.5"/>
+  <text x="200" y="283" font-size="17" font-weight="bold" fill="#111827" text-anchor="middle">ESP32-C3</text>
+  <text x="200" y="304" font-size="14" fill="#4b5563" text-anchor="middle">SuperMini</text>
+
+  <circle cx="130" cy="250" r="6" fill="#d92d20"/>
+  <text x="142" y="340" font-size="15" font-weight="bold" fill="#d92d20">3V3</text>
+
+  <circle cx="130" cy="530" r="6" fill="#1f2937"/>
+  <text x="142" y="516" font-size="15" font-weight="bold" fill="#1f2937">GND</text>
+
+  <circle cx="320" cy="380" r="6" fill="#2563eb"/>
+  <text x="308" y="375" font-size="15" font-weight="bold" fill="#2563eb" text-anchor="end">GPIO 8</text>
+
+  <circle cx="320" cy="420" r="6" fill="#b45309"/>
+  <text x="308" y="415" font-size="15" font-weight="bold" fill="#b45309" text-anchor="end">GPIO 9</text>
+
+  <circle cx="320" cy="470" r="6" fill="#15803d"/>
+  <text x="308" y="465" font-size="15" font-weight="bold" fill="#15803d" text-anchor="end">GPIO 3</text>
+
+  <!-- ===== OLED ===== -->
+  <rect x="640" y="168" width="250" height="168" rx="10" fill="#f3f4f6" stroke="#374151" stroke-width="2.5"/>
+  <text x="765" y="198" font-size="17" font-weight="bold" fill="#111827" text-anchor="middle">1.3" OLED</text>
+  <text x="765" y="218" font-size="13" fill="#4b5563" text-anchor="middle">SH1106, address 0x3C</text>
+
+  <circle cx="640" cy="248" r="6" fill="#d92d20"/>
+  <text x="656" y="253" font-size="15" font-weight="bold" fill="#d92d20">VCC</text>
+
+  <circle cx="640" cy="276" r="6" fill="#1f2937"/>
+  <text x="656" y="281" font-size="15" font-weight="bold" fill="#1f2937">GND</text>
+
+  <circle cx="640" cy="304" r="6" fill="#2563eb"/>
+  <text x="656" y="309" font-size="15" font-weight="bold" fill="#2563eb">SDA</text>
+
+  <circle cx="640" cy="332" r="6" fill="#b45309"/>
+  <text x="656" y="337" font-size="15" font-weight="bold" fill="#b45309">SCL</text>
+
+  <!-- ===== TTP223 ===== -->
+  <rect x="640" y="430" width="250" height="168" rx="10" fill="#fee2e2" stroke="#b91c1c" stroke-width="2.5"/>
+  <text x="765" y="460" font-size="17" font-weight="bold" fill="#111827" text-anchor="middle">TTP223 touch pad</text>
+  <text x="765" y="480" font-size="13" fill="#4b5563" text-anchor="middle">leave pads A and B unbridged</text>
+
+  <circle cx="640" cy="512" r="6" fill="#1f2937"/>
+  <text x="656" y="517" font-size="15" font-weight="bold" fill="#1f2937">GND</text>
+  <text x="710" y="517" font-size="13" fill="#6b7280">(outer — next to pad A)</text>
+
+  <circle cx="640" cy="548" r="7" fill="#15803d"/>
+  <text x="656" y="553" font-size="16" font-weight="bold" fill="#15803d">I/O</text>
+  <text x="700" y="553" font-size="13" font-weight="bold" fill="#15803d">(MIDDLE pin)</text>
+
+  <circle cx="640" cy="584" r="6" fill="#d92d20"/>
+  <text x="656" y="589" font-size="15" font-weight="bold" fill="#d92d20">VCC</text>
+  <text x="710" y="589" font-size="13" fill="#6b7280">(outer — next to pad B)</text>
+
+  <!-- ===== power wires to rails ===== -->
+  <g fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M130 250 L130 128" stroke="#d92d20"/>
+    <path d="M130 530 L130 648" stroke="#1f2937"/>
+    <path d="M640 248 L600 248 L600 128" stroke="#d92d20"/>
+    <path d="M640 276 L576 276 L576 648" stroke="#1f2937"/>
+    <path d="M640 584 L560 584 L560 128" stroke="#d92d20"/>
+    <path d="M640 512 L530 512 L530 648" stroke="#1f2937"/>
+  </g>
+
+  <!-- ===== signal wires ===== -->
+  <g fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M320 380 L470 380 L470 304 L640 304" stroke="#2563eb"/>
+    <path d="M320 420 L440 420 L440 332 L640 332" stroke="#b45309"/>
+    <path d="M320 470 L410 470 L410 548 L640 548" stroke="#15803d"/>
+  </g>
+
+  <text x="350" y="372" font-size="13" font-weight="bold" fill="#2563eb">I2C data</text>
+  <text x="350" y="412" font-size="13" font-weight="bold" fill="#b45309">I2C clock</text>
+  <text x="330" y="492" font-size="13" font-weight="bold" fill="#15803d">touch — the wire that was missing</text>
+
+  <!-- ===== checklist ===== -->
+  <rect x="40" y="690" width="900" height="54" rx="8" fill="#f9fafb" stroke="#d1d5db" stroke-width="1.5"/>
+  <text x="56" y="712" font-size="14" font-weight="bold" fill="#111827">Six wires in total:</text>
+  <text x="56" y="733" font-size="14" fill="#374151">3V3 → + rail  ·  GND → − rail  ·  GPIO 8 → SDA  ·  GPIO 9 → SCL  ·  GPIO 3 → I/O (middle pin)  ·  each module's VCC → + rail and GND → − rail</text>
+</svg>

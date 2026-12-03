@@ -16,11 +16,11 @@ Source of truth for the hardware: *Spotify Bag Clip Complete Guide v6* (in `docs
 | Animated idle panda + GIF converter (`tools/gif_to_frames.py`) | Written 25 Nov 2026. Compile checked on GitHub, **not yet seen on a real OLED** |
 | Parts ordered | Main parts ordered 24–25 Nov 2026 and **arrived 29 Nov 2026** (see "Parts"). Second shop run 29 Nov: **1.3" SH1106 OLED** (pins VCC, GND, SCK, SDA; no header soldered), jumper wires (M-M, F-F), 5 × 1N5819-type diodes, 5 resistors (look like 100 kΩ, to measure), a buzzer that turned out **active** (one tone only), multimeter. The ₹251 soldering kit **arrived defective and was returned** (30 Nov). Third shop run **arrived 1 Dec 2026** (₹555): 830-point breadboard with power rails, 20 × M-F jumper wires, soldering iron, 50 g cored solder wire, flux paste. The ESP32 and OLED headers are still unsoldered, but the iron is now in hand. **Still to buy:** see "Still to buy" below |
 | Pre-flight stage 1: USB & board | **Passed 29 Nov 2026** (Blink on GPIO 8, core 3.1.1). Notes: the first USB-C cable was charge-only; COM3–6 on the laptop are Bluetooth, the ESP32 is COM7; the factory firmware boot-looped, so the first upload needed BOOT held while plugging in, with Erase All Flash on |
-| Pre-flight stage 2: OLED & touch | **Screen works** (3 Dec 2026: the ESP32-C3 header pins are soldered; the 1.3" SH1106 at 0x3C still runs on press-fitted wires, its own 4-pin header not soldered yet). Screen lights up and the firmware runs. Touch pad still to wire and test |
+| Pre-flight stage 2: OLED & touch | **Screen works** (3 Dec 2026: the ESP32-C3 header pins are soldered; the 1.3" SH1106 at 0x3C still runs on press-fitted wires, its own 4-pin header not soldered yet). Screen lights up and the firmware runs. **Touch works** (2 Dec 2026, TTP223 on GPIO 3 via breadboard, confirmed with `firmware/touch_test`), but the OLED dropped off the I2C bus during that rewiring, so screen and touch have not yet been seen working together — and hold-1.5 s opening the menu is still unchecked. See "Stage 2 touch: what was learned" below |
 | Pre-flight stage 3: install app, pair, song shows on the clip | To do |
 | Pre-flight stage 4: touch, dim & sleep | To do |
 | Pre-flight stage 5: battery smoke test + battery level | To do |
-| Enclosure + final assembly | Panda case designed 29 Nov 2026 (`case/`: white front with black eye patches and nose glued on, black back with ears, paw sound grille). **Not ordered yet.** A quote on iamRapid came to ₹366 incl. delivery (FDM PETG, front white, back black). Assembly to do |
+| Enclosure + final assembly | Panda case designed 29 Nov 2026 (`case/`: white front with black eye patches and nose glued on, black back with ears, paw sound grille). **Ordered**, arriving 3 Dec 2026. A quote on iamRapid came to ₹366 incl. delivery (FDM PETG, front white, back black). Assembly to do |
 
 **Next step:** solder the 4-pin header onto the 1.3" OLED (it is still on press-fitted wires; use the breadboard as a jig — push the header strip into it pins-down, sit the board on top, solder from above). Then wire the TTP223 on the breadboard (VCC -> 3.3 V, GND -> G, I/O -> GPIO 3) and finish pre-flight stage 2 — one tap plays/pauses, hold 1.5 s opens the menu. Stages 3–4 follow with no further soldering: install the Android app on the Pixel, pair with the PIN, and check the song shows on the clip (and still shows after an hour with the phone locked). The ESP32-C3 header pins were soldered 3 Dec 2026.
 
@@ -419,6 +419,39 @@ Then look at `docs/images/greeting_1_preview.png`, `greeting_2_preview.png` and 
 - [ ] **3. App + Bluetooth:** install the app, do its three steps (PIN on the OLED), play a song in Spotify. Title, artist, album art and times within ~1 s; long titles scroll smoothly. Turn the phone screen off: the clip keeps updating. Hotspot and Wi-Fi can stay off.
 - [ ] **4. Touch, dim & sleep:** 1 tap pauses/plays, 2 taps skip, 3 taps go back (on the phone, within ~0.5 s). Pause: animated panda after 10 s (blinks, waves, eats bamboo, smooth with no stutter), dims and freezes on the "zzz" picture after 8 s more, screen goes off 60 s after dimming (the next tap only turns it on), sleeps after 5 min. A tap while dimmed restarts the animation at full brightness. Tap → wakes, and the app reconnects within a few seconds.
 - [ ] **5. Battery:** USB unplugged, solder LiPo + TP4056 + switch + diode (stripe towards the ESP32) + the two resistors, remove the power LED (Step B3), set `BATT_FITTED 1` and flash, switch ON. Nothing warm, boots on battery, battery % shows; calibrate `BATT_CAL` against a multimeter. TP4056 LED red while charging / blue when full. Then plug USB into the ESP32 with the switch ON: the clip keeps running and nothing gets warm (the diode is doing its job).
+
+### Stage 2 touch: what was learned
+
+Two bench sketches are kept, because they fail in different ways: `firmware/touch_test` shows what GPIO 3 reads **on the OLED** in big letters (use it when the screen works), and `firmware/touch_test_serial` reports over serial plus the onboard LED and scans the other candidate pins (use it when the screen is dark or the signal wire may be in the wrong hole). (2 Dec 2026)
+
+The TTP223 is wired to GPIO 3 through the breadboard and **touch is confirmed working** with `firmware/touch_test`. From the bench session, so none of it is re-derived next time:
+
+**Settled — don't re-test these:**
+
+- **The TTP223 works and is in the right mode.** Its LED lights *only* while a finger is on the pad, and on this module the LED is driven from the output pin, so the output idles LOW and rises on touch: **active-high, momentary**, both solder pads open. That matches the firmware exactly — `INPUT_PULLDOWN` (`bag_clip.ino:254`), `digitalRead(TOUCH_PIN) == HIGH` means pressed (`:157`), `RISING` interrupt (`:284`). **Nothing to bridge, no soldering iron needed.**
+- **Pinout of the module:** labels are `GND`, `I/O`, `VCC`, and **`I/O` is the MIDDLE pin**. `GND` sits beside solder pad `A`, `VCC` beside pad `B` — the reliable way to tell the outer two apart when the silkscreen is hard to read.
+- **GPIO 2 always reads HIGH. This is normal, not a fault.** It's an ESP32-C3 boot strapping pin with an external pull-up on the SuperMini, which overrides the internal pull-down. It shows up in any pin scan and is pure noise — it cost an hour on 2 Dec.
+
+- **GPIO 3 and its press-fitted header pin are fine.** Bridging `3V3` to the pin by hand drives it HIGH, and the touch pad does the same once `I/O` is wired to it. `TOUCH_PIN 3` stands; no need to move the pin. (While a `3V3` jumper is bridged onto GPIO 3, the TTP223's LED sits on permanently because its output is being held high from outside — expected, and a reason not to leave that jumper in place, since the sensor pulling low against it is a short through its output transistor.)
+
+**What took the time, and how to avoid it next time:**
+
+- **Debug one wire at a time, from the pin outwards.** Hours went on the breadboard and the sensor while the real gap was the `I/O` wire. The test that cuts through it: bridge `3V3` straight to the GPIO pin with the sensor removed. If that registers, everything from the pin inwards is good and only the wire is left.
+- **The blue onboard LED is the best instrument on this board** — far more reliable than the IDE's serial monitor, which swallowed output repeatedly. It's **active-low**: steady-on means "nothing on the pin", and it goes **out** on a touch.
+- **Still to confirm for stage 2:** the OLED dropped off the bus during the rewiring (`nothing answered` on the I2C scan — usually `VCC` and the `3V3` feed landing in different breadboard columns, since each column of five is its own island). Reconnect it, flash `firmware/bag_clip` **from this repo**, and check the greeting plus hold-1.5 s for the menu.
+
+**Diagnostic sketch:** `firmware/touch_test/touch_test.ino`. The onboard LED mirrors GPIO 3 (it's **active-low**, so steady-on means "nothing here" and it goes **out** on a touch), it prints a heartbeat every 500 ms whether or not anything changed, counts rising edges, and scans the other candidate GPIOs.
+
+**Wiring diagrams:** `docs/images/stage2_wiring.svg` (with power rails), `docs/images/stage2_wiring_rows.svg` (breadboard with no rails, using two columns as the 3.3 V and ground nodes), `docs/images/breadboard_rails.svg` (what's joined to what inside a breadboard).
+
+**Build from the command line** (avoids the Arduino IDE's serial monitor, which was unreliable all session):
+
+```
+arduino-cli compile --upload -p COM7 -b esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs firmware/touch_test
+arduino-cli monitor -p COM7 --config baudrate=115200
+```
+
+**Firmware provenance warning:** the build on the board on 2 Dec printed `OLED not found at 0x3C. Scanning the bus...` and `second begin() worked`. **That code is not in this repo** — `uiBegin()` in `ui.cpp:47` tries `display.begin()` once and returns false, with no scan and no retry. Before stage 2 is signed off, flash `firmware/bag_clip` from this repo so the behaviour being tested matches the source.
 
 ## Build check
 
