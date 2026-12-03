@@ -1,0 +1,93 @@
+<!doctype html><meta charset="utf-8">
+<title>Stage 5: battery and power</title>
+<style>
+ *{box-sizing:border-box}
+ body{margin:0;padding:38px 44px 46px;width:1500px;background:#fff;
+   font-family:'IBM Plex Sans',system-ui,sans-serif;color:#15181d}
+ h1{font-size:40px;line-height:1.05;margin:0 0 8px;letter-spacing:-.02em}
+ .lede{font-size:18px;color:#5b6472;margin:0 0 20px;max-width:1080px;line-height:1.45}
+ .lede b{color:#15181d}
+ svg{width:100%;height:auto;display:block;margin:0 0 10px}
+ .grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:30px;align-items:start;margin-top:12px}
+ h2{font-size:22px;margin:0 0 10px;letter-spacing:-.01em}
+ ul{list-style:none;margin:0;padding:0}
+ li{font-size:16.5px;line-height:1.45;padding:9px 0;border-bottom:1px solid #eceff4}
+ li b{display:block;font-size:16.5px}
+ li span{color:#39414e;font-size:15.5px}
+ .warn{border-left:5px solid #d7372b;background:#fdf4f3;padding:12px 16px;margin-top:18px;font-size:15.5px;line-height:1.5;border-radius:6px}
+ code{font-family:'IBM Plex Mono',monospace;font-size:.92em;background:#f1f3f7;padding:1px 5px;border-radius:4px}
+ .foot{margin-top:24px;padding-top:14px;border-top:2px solid #15181d;font-size:14px;color:#5b6472;line-height:1.5}
+</style>
+<body>
+<h1>Stage 5: battery and power</h1>
+<p class="lede"><b>Battery stays off the 3.3 V pin and off GPIO 4.</b> The LiPo runs through the TP4056 and the slide switch, then the diode feeds ESP 5V.
+The two 100 k&Omega; resistors read half the battery voltage on GPIO 4. Do all the soldering with the switch OFF and USB unplugged.</p>
+<svg viewBox="0 225 1500 500" role="img" aria-label="Battery wiring: LiPo to TP4056, switch, diode and 5V, with the battery-level divider on GPIO 4"><rect x="40" y="300" width="170" height="190" rx="12" fill="#e9edf3" stroke="#9aa3b0" stroke-width="2"/>
+<text x="125" y="336" font-size="18" font-weight="700" fill="#15181d" text-anchor="middle">LiPo battery</text>
+<text x="125" y="362" font-size="15" font-weight="500" fill="#5b6472" text-anchor="middle">450 mAh</text>
+<circle cx="210" cy="350" r="9" fill="#d7372b"/><text x="192" y="334" font-size="20" font-weight="700" fill="#d7372b" text-anchor="middle">+</text>
+<circle cx="210" cy="450" r="9" fill="#15181d"/><text x="192" y="476" font-size="20" font-weight="700" fill="#15181d" text-anchor="middle">−</text>
+<path d="M 210 350 L 330 350" fill="none" stroke="#d7372b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 210 450 L 330 450" fill="none" stroke="#15181d" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="330" y="280" width="250" height="230" rx="10" fill="#f4f6f9" stroke="#5b6472" stroke-width="2"/>
+<text x="455" y="310" font-size="18" font-weight="700" fill="#15181d" text-anchor="middle">TP4056 charger</text>
+<text x="455" y="334" font-size="13" font-weight="500" fill="#5b6472" text-anchor="middle">charges the LiPo from its own Type-C</text>
+<text x="348" y="356" font-size="15" font-weight="700" fill="#15181d" text-anchor="start">B+</text>
+<text x="348" y="456" font-size="15" font-weight="700" fill="#15181d" text-anchor="start">B−</text>
+<text x="562" y="356" font-size="15" font-weight="700" fill="#15181d" text-anchor="end">OUT+</text>
+<text x="562" y="456" font-size="15" font-weight="700" fill="#15181d" text-anchor="end">OUT−</text>
+<text x="695" y="286" font-size="15" font-weight="700" fill="#15181d" text-anchor="middle">slide switch</text>
+<rect x="640" y="300" width="110" height="100" rx="8" fill="#ffffff" stroke="#5b6472" stroke-width="2"/>
+<circle cx="640" cy="350" r="6" fill="#15181d"/><circle cx="750" cy="322" r="6" fill="#15181d"/><circle cx="750" cy="378" r="6" fill="#9aa3b0"/>
+<text x="640" y="424" font-size="13" font-weight="500" fill="#5b6472" text-anchor="start">leave empty</text>
+<path d="M 580 350 L 640 350" fill="none" stroke="#4b5563" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 750 322 L 796 322" fill="none" stroke="#4b5563" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 796 309 L 796 335 L 822 322 Z" fill="#6b7280"/>
+<line x1="826" y1="308" x2="826" y2="336" stroke="#15181d" stroke-width="5"/>
+<text x="810" y="292" font-size="15" font-weight="700" fill="#15181d" text-anchor="middle">1N5819</text>
+<path d="M 826 322 L 1000 322" fill="none" stroke="#4b5563" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="770" cy="322" r="6" fill="#1f5fb8"/>
+<path d="M 770 322 L 770 380" fill="none" stroke="#1f5fb8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="752" y="380" width="36" height="44" fill="#ffffff" stroke="#1f5fb8" stroke-width="3"/>
+<text x="800" y="408" font-size="15" font-weight="700" fill="#1f5fb8" text-anchor="start">R1  100 kΩ</text>
+<path d="M 770 424 L 770 470" fill="none" stroke="#1f5fb8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="770" cy="470" r="6" fill="#1f5fb8"/>
+<rect x="752" y="490" width="36" height="44" fill="#ffffff" stroke="#1f5fb8" stroke-width="3"/>
+<text x="800" y="518" font-size="15" font-weight="700" fill="#1f5fb8" text-anchor="start">R2  100 kΩ</text>
+<path d="M 770 534 L 770 620" fill="none" stroke="#1f5fb8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="770" cy="620" r="6" fill="#15181d"/>
+<path d="M 770 470 L 1000 470" fill="none" stroke="#1f5fb8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="880" y="458" font-size="14" font-weight="700" fill="#1f5fb8" text-anchor="middle">to GPIO 4 (battery reading)</text>
+<path d="M 580 450 L 600 450 L 600 620 L 1000 620" fill="none" stroke="#15181d" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="640" y="642" font-size="14" font-weight="500" fill="#5b6472" text-anchor="start">common ground</text>
+<text x="1000" y="246" font-size="18" font-weight="700" fill="#15181d" text-anchor="start">ESP32-C3 SuperMini</text>
+<rect x="1000" y="260" width="380" height="400" rx="12" fill="#1b2029"/>
+<circle cx="1000" cy="322" r="7" fill="#ffd166"/><text x="1020" y="328" font-size="17" font-weight="700" fill="#ffd166" text-anchor="start">5V</text>
+<circle cx="1000" cy="470" r="7" fill="#ffd166"/><text x="1020" y="476" font-size="17" font-weight="700" fill="#ffd166" text-anchor="start">GPIO 4</text>
+<circle cx="1000" cy="620" r="7" fill="#ffd166"/><text x="1020" y="626" font-size="17" font-weight="700" fill="#ffd166" text-anchor="start">GND</text>
+<rect x="1240" y="290" width="40" height="14" rx="3" fill="#d7372b" stroke="#ffffff" stroke-width="2"/>
+<text x="1260" y="330" font-size="14" font-weight="700" fill="#ffd9d9" text-anchor="middle">power LED: remove</text>
+<text x="1000" y="700" font-size="15" font-weight="500" fill="#5b6472" text-anchor="start">USB-C also feeds 5V; the diode stops it reaching the battery.</text></svg>
+<div class="grid">
+ <div>
+  <h2>Solder order (about 10 joints)</h2>
+  <ul><li><b>LiPo red (+) to TP4056 B+</b><span>Tin the wire first and keep the iron on the tab for as little time as you can.</span></li><li><b>LiPo black (−) to TP4056 B−</b></li><li><b>TP4056 OUT+ to switch centre pin</b></li><li><b>Switch outer pin to diode anode</b><span>The anode is the end without the stripe.</span></li><li><b>Diode cathode (striped end) to ESP 5V</b><span>Heat-shrink over the diode when you're done.</span></li><li><b>TP4056 OUT− to ESP GND</b></li><li><b>R1 between the switch outer pin and GPIO 4</b><span>The same pad as the diode anode.</span></li><li><b>R2 between GPIO 4 and GND</b><span>Never connect the battery straight to GPIO 4.</span></li><li><b>Remove the red power LED</b><span>Step B3 in PROJECT.md. It draws about 1 mA even in deep sleep.</span></li></ul>
+ </div>
+ <div>
+  <h2>Test in this order</h2>
+  <ul><li><b>Before any power</b><span>Battery unplugged, switch OFF. Beep-test neighbouring pins: no steady beep. The capacitor chirp that stops is fine.</span></li><li><b>Battery in, switch OFF</b><span>Nothing should be warm and the clip is dark.</span></li><li><b>Switch ON, no USB</b><span>Measure ESP 5V: about 0.3 V below the battery (roughly 3.9 V on a full cell). The clip should boot.</span></li><li><b>Battery icon</b><span>Set BATT_FITTED 1 in config.h, flash, and check the Info screen (hold the pad, choose Info).</span></li><li><b>Calibrate</b><span>Compare Batt x.xx V with a multimeter on the battery. Set BATT_CAL to real ÷ shown.</span></li><li><b>USB into the TP4056</b><span>Its LED is red while charging and blue when full.</span></li><li><b>USB into the ESP, switch ON</b><span>The clip keeps running and nothing gets warm. The diode is doing its job.</span></li><li><b>Sleep current</b><span>Multimeter in series with the switch. Asleep it should be well under 1 mA.</span></li></ul>
+ </div>
+ <div>
+  <h2>Rules that stop damage</h2>
+  <ul>
+   <li><b>Battery to 5V only.</b><span>Never to 3.3 V: a full LiPo is 4.2 V.</span></li>
+   <li><b>Never the battery to GPIO 4.</b><span>4.2 V on a GPIO pin will damage the chip. The resistors always go in between.</span></li>
+   <li><b>Charge only through the TP4056's own socket.</b><span>Never plug the charger into the ESP to charge the battery.</span></li>
+   <li><b>Never short the cell.</b><span>Tape the battery as soon as it is wired, and keep heat-shrink on every joint.</span></li>
+   <li><b>Switch OFF for storage.</b><span>The clip still draws a little even asleep.</span></li>
+  </ul>
+ </div>
+</div>
+<div class="warn"><b>Battery low warning:</b> below about 3.5 V on the battery the clip shows "Battery low" and sleeps. Switch it off, or charge it.</div>
+<p class="foot">Source: <code>PROJECT.md</code> &rarr; Wiring (Step B, B2, B3) and the pre-flight checklist, stage 5. Regenerate: <code>python3 tools/make_battery_sheet.py</code></p>
+</body>
