@@ -1,5 +1,6 @@
 #include "pet.h"
 #include "config.h"
+#include "outfit_ids.h"
 #include <Preferences.h>
 #include <sys/time.h>
 #include <time.h>
@@ -41,6 +42,42 @@ Mood moodNow() {
   if (between(h, MORNING_FROM_HOUR, MORNING_TO_HOUR)) return MOOD_MORNING;
   if (between(h, LUNCH_FROM_HOUR, LUNCH_TO_HOUR)) return MOOD_LUNCH;
   return MOOD_NORMAL;
+}
+
+// Hat by season and slot of the day. Two rows per season: the second is worn every other week.
+// Slots: morning, day, lunch, afternoon, evening (hours in config.h). Three hats: a sprout,
+// a cowboy hat and a party hat. Change one by naming another OUTFIT_ constant from outfit_ids.h.
+enum Season : uint8_t { SPRING, SUMMER, AUTUMN, WINTER };
+static const uint8_t HATS[4][2][5] = {
+  /* spring */ {{OUTFIT_SPROUT, OUTFIT_SPROUT, OUTFIT_COWBOY, OUTFIT_COWBOY, OUTFIT_PARTY},
+                {OUTFIT_SPROUT, OUTFIT_COWBOY, OUTFIT_COWBOY, OUTFIT_SPROUT, OUTFIT_PARTY}},
+  /* summer */ {{OUTFIT_COWBOY, OUTFIT_COWBOY, OUTFIT_COWBOY, OUTFIT_COWBOY, OUTFIT_PARTY},
+                {OUTFIT_COWBOY, OUTFIT_COWBOY, OUTFIT_SPROUT, OUTFIT_COWBOY, OUTFIT_COWBOY}},
+  /* autumn */ {{OUTFIT_SPROUT, OUTFIT_COWBOY, OUTFIT_COWBOY, OUTFIT_COWBOY, OUTFIT_PARTY},
+                {OUTFIT_COWBOY, OUTFIT_COWBOY, OUTFIT_COWBOY, OUTFIT_PARTY,  OUTFIT_PARTY}},
+  /* winter */ {{OUTFIT_COWBOY, OUTFIT_COWBOY, OUTFIT_COWBOY, OUTFIT_PARTY,  OUTFIT_PARTY},
+                {OUTFIT_COWBOY, OUTFIT_COWBOY, OUTFIT_SPROUT, OUTFIT_COWBOY, OUTFIT_PARTY}},
+};
+
+static Season seasonNow(const struct tm &t) {
+  static const Season BY_MONTH[12] = {WINTER, WINTER, SPRING, SPRING, SPRING, SUMMER,
+                                      SUMMER, SUMMER, AUTUMN, AUTUMN, AUTUMN, WINTER};
+  Season s = BY_MONTH[t.tm_mon];
+  return SOUTHERN_HEMISPHERE ? (Season)((s + 2) % 4) : s;
+}
+
+uint8_t outfitNow() {
+  struct tm t;
+  if (!now(t)) return 0;                                                  // no clock yet
+  int h = t.tm_hour;
+  if (between(h, NIGHT_FROM_HOUR, NIGHT_TO_HOUR)) return 0;               // asleep in its cap
+  static const int FROM[5] = {OUTFIT_MORNING_HOUR, OUTFIT_DAY_HOUR, OUTFIT_LUNCH_HOUR,
+                              OUTFIT_AFTERNOON_HOUR, OUTFIT_EVENING_HOUR};
+  int slot = -1;
+  for (int i = 0; i < 5; i++) if (h >= FROM[i]) slot = i;                 // the latest slot that has started
+  if (slot < 0) return 0;                                                 // before the first slot
+  int week = (int)((time(nullptr) / 86400L + 3) / 7);                     // weeks start on Monday (1 Jan 1970 was a Thursday)
+  return HATS[seasonNow(t)][week & 1][slot];
 }
 
 void petBegin() {

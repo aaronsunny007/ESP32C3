@@ -95,6 +95,19 @@
 #define LUNCH_TO_HOUR     14
 #define NIGHT_FROM_HOUR   22    // sleeps in its sleep cap, "Good night"
 #define NIGHT_TO_HOUR      6
+// The panda's hat depends on the time of day, the season and the week (outfitNow() in pet.cpp,
+// hats in outfit_img.h made by tools/make_panda_outfits.py). The day has five slots, each
+// starting at the hour below; at night it wears the sleep cap instead. The table in pet.cpp
+// says which hat goes with which slot in each season, and every other week it swaps to a
+// second set. With no clock yet (the phone hasn't connected since switch-on): no hat.
+#define OUTFIT_MORNING_HOUR    6
+#define OUTFIT_DAY_HOUR        9
+#define OUTFIT_LUNCH_HOUR     12
+#define OUTFIT_AFTERNOON_HOUR 14
+#define OUTFIT_EVENING_HOUR   18
+// Seasons follow the month (spring Mar-May, summer Jun-Aug, autumn Sep-Nov, winter Dec-Feb).
+// 1 = southern hemisphere: the seasons are the other way round.
+#define SOUTHERN_HEMISPHERE    0
 #define PET_HUNGER_ENABLED 1    // 0: the panda never gets hungry
 #define HUNGRY_FROM_HOUR   9    // not fed today (menu -> Feed panda): sad and hungry from this hour
 #define PAT_SHOW_MS     2500UL  // one tap on the idle panda: it giggles this long

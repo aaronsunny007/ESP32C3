@@ -15,6 +15,7 @@
 #include "greeting_img.h"
 #include "music_img.h"
 #include "mood_img.h"
+#include "outfit_img.h"
 #include "pet.h"
 #define STR_(x) #x
 #define STR(x) STR_(x)
@@ -373,6 +374,14 @@ static void drawPanda(const AppState &st) {
   if (pic) display.drawBitmap(0, py, pic, PANDA_ANIM_W, PANDA_ANIM_H, SSD1306_WHITE);
   else display.drawBitmap(0, py, PANDA_ANIM_FRAMES_DATA[pgm_read_byte(&PANDA_ANIM_SEQ[pandaStep].frame)],
                           PANDA_ANIM_W, PANDA_ANIM_H, SSD1306_WHITE);
+  // The hat for this time of day. Not while the panda is asleep (its z's sit where the hat
+  // goes): the dimmed picture, or the last steps of the animation, which are the nap.
+  uint8_t hat = outfitNow();
+  bool napping = !pic && (pandaResting || pandaStep + 3 >= PANDA_ANIM_REST);   // sleep starts 3 steps before the zzz rest step
+  if (hat && hat <= OUTFIT_HATS && !napping) {
+    display.drawBitmap(OUTFIT_X, py + OUTFIT_Y, OUTFIT_CLEAR[hat - 1], OUTFIT_W, OUTFIT_H, SSD1306_BLACK);
+    display.drawBitmap(OUTFIT_X, py + OUTFIT_Y, OUTFIT_LIT[hat - 1], OUTFIT_W, OUTFIT_H, SSD1306_WHITE);
+  }
   int x = PANDA_ANIM_W + 4;   // text to the right of the panda
   Mood mood = moodNow();
   if (patShowing()) {                          // petted: giggles, hearts float up
