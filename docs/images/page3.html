@@ -1,0 +1,164 @@
+<!doctype html><meta charset="utf-8">
+<title>Soldering: display, ESP, touch pad</title>
+<style>
+ @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap');
+ *{box-sizing:border-box}
+ body{margin:0;padding:38px 44px 46px;width:1500px;background:#fff;
+   font-family:'IBM Plex Sans',system-ui,sans-serif;color:#15181d}
+ h1{font-size:40px;line-height:1.05;margin:0 0 6px;letter-spacing:-.02em}
+ .lede{font-size:18px;color:#5b6472;margin:0 0 22px;max-width:980px}
+ .lede b{color:#15181d}
+ svg{width:100%;height:auto;display:block;margin:0 0 10px}
+ h2{font-size:24px;margin:30px 0 12px;letter-spacing:-.01em}
+ .grid{display:grid;grid-template-columns:1.25fr 1fr;gap:34px;align-items:start}
+ ul{list-style:none;margin:0;padding:0}
+ .joints li{display:grid;grid-template-columns:auto 1fr auto auto;gap:12px;align-items:center;
+   border:1px solid #dfe3ea;border-radius:10px;padding:9px 12px;margin-bottom:7px}
+ .num{width:30px;height:30px;border-radius:50%;color:#fff;font-weight:700;font-size:16px;
+   display:grid;place-items:center}
+ .what{font-size:18px} .what i{color:#5b6472;font-style:normal;padding:0 6px}
+ .what small{display:block;font-size:13px;color:#5b6472;font-weight:500;margin-top:1px}
+ .box{width:24px;height:24px;border:2px solid #c3c9d4;border-radius:5px}
+ .hdr{display:grid;grid-template-columns:1fr auto;font-size:13px;color:#5b6472;
+   padding:0 14px 6px;font-weight:600;letter-spacing:.03em}
+ .steps li{font-size:16.5px;line-height:1.45;padding:9px 0 9px 30px;position:relative;
+   border-bottom:1px solid #eceff4}
+ .steps li:before{content:"";position:absolute;left:4px;top:17px;width:10px;height:10px;
+   border-radius:50%;background:#1b8a4b}
+ .steps b.h{display:block;font-size:17px}
+ .traps li:before{background:#d7372b}
+ code{font-family:'IBM Plex Mono',monospace;font-size:.92em;background:#f1f3f7;
+   padding:1px 5px;border-radius:4px}
+ .card{margin-top:18px;border:1px solid #dfe3ea;border-left:5px solid #1b8a4b;
+   border-radius:10px;padding:14px 16px;background:#f7fbf8}
+ .card b{font-size:17px} .card p{margin:6px 0 0;font-size:15.5px;line-height:1.5;color:#39414e}
+ .foot{margin-top:26px;padding-top:14px;border-top:2px solid #15181d;font-size:14px;color:#5b6472}
+</style>
+<body>
+<h1>Soldering the display, the ESP and the touch pad</h1>
+<p class="lede">Seven wires, that is the whole job. <b>Boards flat, USB-C to the left</b>, and the wires
+land on the pads exactly as drawn. Pin numbers come from <code>firmware/bag_clip/config.h</code>
+&mdash; SDA 8, SCK 9, touch 3. Battery, diode and buzzer are a separate step and are not shown here.</p>
+<svg viewBox="0 0 1760 1070" role="img" aria-label="Top-down soldering diagram: ESP32-C3 SuperMini with USB-C to the left, the 1.3 inch OLED top right and the TTP223 touch pad bottom right, joined by seven numbered wires.">
+<defs>
+<linearGradient id="pcbEsp" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#2b3340"/><stop offset="1" stop-color="#1b2029"/></linearGradient>
+</defs>
+<rect x="150" y="350" width="430" height="200" rx="10" fill="url(#pcbEsp)" stroke="#0d1117" stroke-width="2"/>
+<rect x="116" y="418" width="40" height="64" rx="8" fill="#9aa2ad"/><rect x="124" y="430" width="24" height="40" rx="6" fill="#4a515b"/><text x="136" y="506" font-size="17" fill="#5b6472" text-anchor="middle" font-weight="600">USB-C</text>
+<rect x="270" y="410" width="120" height="80" rx="6" fill="#cfd5dd"/><text x="330" y="456" font-size="16" fill="#3a414b" text-anchor="middle" font-weight="700">ESP32-C3</text>
+<rect x="415" y="424" width="52" height="52" rx="4" fill="#3c4553"/>
+<circle cx="500" cy="450" r="9" fill="#2f6fd0"/><text x="500" y="478" font-size="13" fill="#8d96a3" text-anchor="middle">LED</text>
+<circle cx="186" cy="378" r="13" fill="#c8862a" stroke="#8a5a16" stroke-width="2"/><circle cx="186" cy="378" r="5" fill="#15181d"/>
+<text x="186" y="408" font-size="18" text-anchor="middle" font-weight="500" fill="#aeb6c2">5</text>
+<circle cx="238" cy="378" r="13" fill="#c8862a" stroke="#8a5a16" stroke-width="2"/><circle cx="238" cy="378" r="5" fill="#15181d"/>
+<text x="238" y="408" font-size="18" text-anchor="middle" font-weight="500" fill="#aeb6c2">6</text>
+<circle cx="290" cy="378" r="13" fill="#c8862a" stroke="#8a5a16" stroke-width="2"/><circle cx="290" cy="378" r="5" fill="#15181d"/>
+<text x="290" y="408" font-size="18" text-anchor="middle" font-weight="500" fill="#aeb6c2">7</text>
+<circle cx="342" cy="378" r="13" fill="#c8862a" stroke="#8a5a16" stroke-width="2"/><circle cx="342" cy="378" r="5" fill="#15181d"/>
+<text x="342" y="408" font-size="18" text-anchor="middle" font-weight="700" fill="#ffd166">8</text>
+<circle cx="394" cy="378" r="13" fill="#c8862a" stroke="#8a5a16" stroke-width="2"/><circle cx="394" cy="378" r="5" fill="#15181d"/>
+<text x="394" y="408" font-size="18" text-anchor="middle" font-weight="700" fill="#ffd166">9</text>
+<circle cx="446" cy="378" r="13" fill="#c8862a" stroke="#8a5a16" stroke-width="2"/><circle cx="446" cy="378" r="5" fill="#15181d"/>
+<text x="446" y="408" font-size="18" text-anchor="middle" font-weight="500" fill="#aeb6c2">10</text>
+<circle cx="498" cy="378" r="13" fill="#c8862a" stroke="#8a5a16" stroke-width="2"/><circle cx="498" cy="378" r="5" fill="#15181d"/>
+<text x="498" y="408" font-size="18" text-anchor="middle" font-weight="500" fill="#aeb6c2">20</text>
+<circle cx="550" cy="378" r="13" fill="#c8862a" stroke="#8a5a16" stroke-width="2"/><circle cx="550" cy="378" r="5" fill="#15181d"/>
+<text x="550" y="408" font-size="18" text-anchor="middle" font-weight="500" fill="#aeb6c2">21</text>
+<circle cx="186" cy="522" r="13" fill="#c8862a" stroke="#8a5a16" stroke-width="2"/><circle cx="186" cy="522" r="5" fill="#15181d"/>
+<text x="186" y="498" font-size="18" text-anchor="middle" font-weight="500" fill="#aeb6c2">5V</text>
+<circle cx="238" cy="522" r="13" fill="#c8862a" stroke="#8a5a16" stroke-width="2"/><circle cx="238" cy="522" r="5" fill="#15181d"/>
+<text x="238" y="498" font-size="18" text-anchor="middle" font-weight="700" fill="#ffd166">G</text>
+<circle cx="290" cy="522" r="13" fill="#c8862a" stroke="#8a5a16" stroke-width="2"/><circle cx="290" cy="522" r="5" fill="#15181d"/>
+<text x="290" y="498" font-size="18" text-anchor="middle" font-weight="700" fill="#ffd166">3.3</text>
+<circle cx="342" cy="522" r="13" fill="#c8862a" stroke="#8a5a16" stroke-width="2"/><circle cx="342" cy="522" r="5" fill="#15181d"/>
+<text x="342" y="498" font-size="18" text-anchor="middle" font-weight="500" fill="#aeb6c2">4</text>
+<circle cx="394" cy="522" r="13" fill="#c8862a" stroke="#8a5a16" stroke-width="2"/><circle cx="394" cy="522" r="5" fill="#15181d"/>
+<text x="394" y="498" font-size="18" text-anchor="middle" font-weight="700" fill="#ffd166">3</text>
+<circle cx="446" cy="522" r="13" fill="#c8862a" stroke="#8a5a16" stroke-width="2"/><circle cx="446" cy="522" r="5" fill="#15181d"/>
+<text x="446" y="498" font-size="18" text-anchor="middle" font-weight="500" fill="#aeb6c2">2</text>
+<circle cx="498" cy="522" r="13" fill="#c8862a" stroke="#8a5a16" stroke-width="2"/><circle cx="498" cy="522" r="5" fill="#15181d"/>
+<text x="498" y="498" font-size="18" text-anchor="middle" font-weight="500" fill="#aeb6c2">1</text>
+<circle cx="550" cy="522" r="13" fill="#c8862a" stroke="#8a5a16" stroke-width="2"/><circle cx="550" cy="522" r="5" fill="#15181d"/>
+<text x="550" y="498" font-size="18" text-anchor="middle" font-weight="500" fill="#aeb6c2">0</text>
+<rect x="1150" y="120" width="450" height="280" rx="10" fill="#17408a" stroke="#0e2a5c" stroke-width="2"/>
+<rect x="1208" y="168" width="354" height="164" rx="4" fill="#0a0c10"/>
+<text x="1405.0" y="270" font-size="26" fill="#9fd8ff" text-anchor="middle" font-family="monospace">128 x 64</text>
+<text x="1150" y="98" font-size="24" font-weight="700" fill="#15181d">1.3&quot; OLED (SH1106)</text>
+<text x="1150" y="432" font-size="16" fill="#5b6472">pad order on this board: VCC, GND, SCK, SDA &mdash; read the silkscreen, not this picture</text>
+<rect x="1146" y="157" width="34" height="26" rx="4" fill="#c8862a" stroke="#8a5a16" stroke-width="2"/><circle cx="1163" cy="170" r="5" fill="#0e2a5c"/>
+<text x="1194" y="176" font-size="19" font-weight="700" fill="#dbe9ff">VCC</text>
+<rect x="1146" y="192" width="34" height="26" rx="4" fill="#c8862a" stroke="#8a5a16" stroke-width="2"/><circle cx="1163" cy="205" r="5" fill="#0e2a5c"/>
+<text x="1194" y="211" font-size="19" font-weight="700" fill="#dbe9ff">GND</text>
+<rect x="1146" y="227" width="34" height="26" rx="4" fill="#c8862a" stroke="#8a5a16" stroke-width="2"/><circle cx="1163" cy="240" r="5" fill="#0e2a5c"/>
+<text x="1194" y="246" font-size="19" font-weight="700" fill="#dbe9ff">SCK</text>
+<rect x="1146" y="262" width="34" height="26" rx="4" fill="#c8862a" stroke="#8a5a16" stroke-width="2"/><circle cx="1163" cy="275" r="5" fill="#0e2a5c"/>
+<text x="1194" y="281" font-size="19" font-weight="700" fill="#dbe9ff">SDA</text>
+<rect x="1150" y="620" width="300" height="220" rx="10" fill="#8f1d1d" stroke="#5e1010" stroke-width="2"/>
+<rect x="1246" y="662" width="150" height="110" rx="8" fill="#b13030" stroke="#e8a0a0" stroke-width="2" stroke-dasharray="6 5"/>
+<text x="1321" y="724" font-size="18" fill="#ffe2e2" text-anchor="middle" font-weight="700">touch area</text>
+<rect x="1246" y="790" width="26" height="14" rx="3" fill="#d9a2a2"/><rect x="1286" y="790" width="26" height="14" rx="3" fill="#d9a2a2"/><text x="1246" y="826" font-size="15" fill="#ffd9d9" font-weight="600">pads A and B: leave open</text>
+<text x="1150" y="598" font-size="24" font-weight="700" fill="#15181d">TTP223 touch pad</text>
+<text x="1150" y="872" font-size="16" fill="#5b6472">no solder on A or B &mdash; a blob there flips it to toggle mode</text>
+<rect x="1146" y="657" width="34" height="26" rx="4" fill="#c8862a" stroke="#8a5a16" stroke-width="2"/><circle cx="1163" cy="670" r="5" fill="#5e1010"/>
+<text x="1194" y="676" font-size="19" font-weight="700" fill="#ffe4e4">VCC</text>
+<rect x="1146" y="692" width="34" height="26" rx="4" fill="#c8862a" stroke="#8a5a16" stroke-width="2"/><circle cx="1163" cy="705" r="5" fill="#5e1010"/>
+<text x="1194" y="711" font-size="19" font-weight="700" fill="#ffe4e4">GND</text>
+<rect x="1146" y="727" width="34" height="26" rx="4" fill="#c8862a" stroke="#8a5a16" stroke-width="2"/><circle cx="1163" cy="740" r="5" fill="#5e1010"/>
+<text x="1194" y="746" font-size="19" font-weight="700" fill="#ffe4e4">I/O</text>
+<path d="M 290.0 522.0 L 290.0 566.0 Q 290.0 580.0 304.0 580.0 L 986.0 580.0 Q 1000.0 580.0 1000.0 566.0 L 1000.0 184.0 Q 1000.0 170.0 1014.0 170.0 L 1120.0 170.0" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+<path d="M 290.0 522.0 L 290.0 566.0 Q 290.0 580.0 304.0 580.0 L 986.0 580.0 Q 1000.0 580.0 1000.0 566.0 L 1000.0 184.0 Q 1000.0 170.0 1014.0 170.0 L 1120.0 170.0" fill="none" stroke="#d7372b" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 238.0 522.0 L 238.0 586.0 Q 238.0 600.0 252.0 600.0 L 1006.0 600.0 Q 1020.0 600.0 1020.0 586.0 L 1020.0 219.0 Q 1020.0 205.0 1034.0 205.0 L 1120.0 205.0" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+<path d="M 238.0 522.0 L 238.0 586.0 Q 238.0 600.0 252.0 600.0 L 1006.0 600.0 Q 1020.0 600.0 1020.0 586.0 L 1020.0 219.0 Q 1020.0 205.0 1034.0 205.0 L 1120.0 205.0" fill="none" stroke="#1e1e1e" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 342.0 378.0 L 342.0 134.0 Q 342.0 120.0 356.0 120.0 L 1046.0 120.0 Q 1060.0 120.0 1060.0 134.0 L 1060.0 261.0 Q 1060.0 275.0 1074.0 275.0 L 1120.0 275.0" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+<path d="M 342.0 378.0 L 342.0 134.0 Q 342.0 120.0 356.0 120.0 L 1046.0 120.0 Q 1060.0 120.0 1060.0 134.0 L 1060.0 261.0 Q 1060.0 275.0 1074.0 275.0 L 1120.0 275.0" fill="none" stroke="#1f9d55" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 394.0 378.0 L 394.0 164.0 Q 394.0 150.0 408.0 150.0 L 1026.0 150.0 Q 1040.0 150.0 1040.0 164.0 L 1040.0 226.0 Q 1040.0 240.0 1054.0 240.0 L 1120.0 240.0" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+<path d="M 394.0 378.0 L 394.0 164.0 Q 394.0 150.0 408.0 150.0 L 1026.0 150.0 Q 1040.0 150.0 1040.0 164.0 L 1040.0 226.0 Q 1040.0 240.0 1054.0 240.0 L 1120.0 240.0" fill="none" stroke="#e3a008" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 290.0 522.0 L 303.0288745891672 554.5721864729179 Q 306.0 562.0 306.0 570.0 L 306.0 916.0 Q 306.0 930.0 320.0 930.0 L 1086.0 930.0 Q 1100.0 930.0 1100.0 916.0 L 1100.0 680.0 Q 1100.0 670.0 1110.0 670.0 L 1120.0 670.0" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+<path d="M 290.0 522.0 L 303.0288745891672 554.5721864729179 Q 306.0 562.0 306.0 570.0 L 306.0 916.0 Q 306.0 930.0 320.0 930.0 L 1086.0 930.0 Q 1100.0 930.0 1100.0 916.0 L 1100.0 680.0 Q 1100.0 670.0 1110.0 670.0 L 1120.0 670.0" fill="none" stroke="#ff7a45" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 238.0 522.0 L 224.97112541083283 554.5721864729179 Q 222.0 562.0 222.0 570.0 L 222.0 936.0 Q 222.0 950.0 236.0 950.0 L 1066.0 950.0 Q 1080.0 950.0 1080.0 936.0 L 1080.0 719.0 Q 1080.0 705.0 1094.0 705.0 L 1120.0 705.0" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+<path d="M 238.0 522.0 L 224.97112541083283 554.5721864729179 Q 222.0 562.0 222.0 570.0 L 222.0 936.0 Q 222.0 950.0 236.0 950.0 L 1066.0 950.0 Q 1080.0 950.0 1080.0 936.0 L 1080.0 719.0 Q 1080.0 705.0 1094.0 705.0 L 1120.0 705.0" fill="none" stroke="#555c66" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 394.0 522.0 L 407.0288745891672 554.5721864729179 Q 410.0 562.0 410.0 570.0 L 410.0 956.0 Q 410.0 970.0 424.0 970.0 L 1046.0 970.0 Q 1060.0 970.0 1060.0 956.0 L 1060.0 754.0 Q 1060.0 740.0 1074.0 740.0 L 1120.0 740.0" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+<path d="M 394.0 522.0 L 407.0288745891672 554.5721864729179 Q 410.0 562.0 410.0 570.0 L 410.0 956.0 Q 410.0 970.0 424.0 970.0 L 1046.0 970.0 Q 1060.0 970.0 1060.0 956.0 L 1060.0 754.0 Q 1060.0 740.0 1074.0 740.0 L 1120.0 740.0" fill="none" stroke="#7c4dff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="1068" cy="170" r="16" fill="#d7372b" stroke="#fff" stroke-width="3"/><text x="1068" y="177" font-size="18" font-weight="700" fill="#fff" text-anchor="middle">1</text>
+<circle cx="1068" cy="205" r="16" fill="#1e1e1e" stroke="#fff" stroke-width="3"/><text x="1068" y="212" font-size="18" font-weight="700" fill="#fff" text-anchor="middle">2</text>
+<circle cx="1068" cy="275" r="16" fill="#1f9d55" stroke="#fff" stroke-width="3"/><text x="1068" y="282" font-size="18" font-weight="700" fill="#fff" text-anchor="middle">3</text>
+<circle cx="1068" cy="240" r="16" fill="#e3a008" stroke="#fff" stroke-width="3"/><text x="1068" y="247" font-size="18" font-weight="700" fill="#fff" text-anchor="middle">4</text>
+<circle cx="1068" cy="670" r="16" fill="#ff7a45" stroke="#fff" stroke-width="3"/><text x="1068" y="677" font-size="18" font-weight="700" fill="#fff" text-anchor="middle">5</text>
+<circle cx="1068" cy="705" r="16" fill="#555c66" stroke="#fff" stroke-width="3"/><text x="1068" y="712" font-size="18" font-weight="700" fill="#fff" text-anchor="middle">6</text>
+<circle cx="1068" cy="740" r="16" fill="#7c4dff" stroke="#fff" stroke-width="3"/><text x="1068" y="747" font-size="18" font-weight="700" fill="#fff" text-anchor="middle">7</text>
+<circle cx="292" cy="578" r="15" fill="#fff" stroke="#d7372b" stroke-width="4"/><text x="292" y="584" font-size="17" font-weight="700" fill="#d7372b" text-anchor="middle">1</text>
+<circle cx="212" cy="598" r="15" fill="#fff" stroke="#1e1e1e" stroke-width="4"/><text x="212" y="604" font-size="17" font-weight="700" fill="#1e1e1e" text-anchor="middle">2</text>
+<circle cx="342" cy="146" r="15" fill="#fff" stroke="#1f9d55" stroke-width="4"/><text x="342" y="152" font-size="17" font-weight="700" fill="#1f9d55" text-anchor="middle">3</text>
+<circle cx="420" cy="176" r="15" fill="#fff" stroke="#e3a008" stroke-width="4"/><text x="420" y="182" font-size="17" font-weight="700" fill="#e3a008" text-anchor="middle">4</text>
+<circle cx="330" cy="598" r="15" fill="#fff" stroke="#ff7a45" stroke-width="4"/><text x="330" y="604" font-size="17" font-weight="700" fill="#ff7a45" text-anchor="middle">5</text>
+<circle cx="222" cy="628" r="15" fill="#fff" stroke="#555c66" stroke-width="4"/><text x="222" y="634" font-size="17" font-weight="700" fill="#555c66" text-anchor="middle">6</text>
+<circle cx="436" cy="606" r="15" fill="#fff" stroke="#7c4dff" stroke-width="4"/><text x="436" y="612" font-size="17" font-weight="700" fill="#7c4dff" text-anchor="middle">7</text>
+<g><rect x="560" y="672" width="430" height="152" rx="12" fill="#fff8e6" stroke="#e0b24c" stroke-width="2"/><text x="584" y="708" font-size="19" font-weight="700" fill="#7a5410">Two wires on one pad</text><text x="584" y="738" font-size="16" fill="#5b4a22">Wires 1 and 5 both sit on <tspan font-weight="700">3.3</tspan>, wires 2 and 6 both on <tspan font-weight="700">G</tspan>.</text><text x="584" y="764" font-size="16" fill="#5b4a22">Twist the two stripped ends together, tin them as one,</text><text x="584" y="790" font-size="16" fill="#5b4a22">then make a single joint. Easier than stacking two.</text></g>
+<text x="150" y="328" font-size="24" font-weight="700" fill="#15181d" stroke="#fff" stroke-width="7" paint-order="stroke">ESP32-C3 SuperMini</text>
+</svg>
+<div class="grid">
+ <div>
+  <h2>The seven joints</h2>
+  <div class="hdr"><span>wire</span><span>soldered &nbsp; tugged</span></div>
+  <ul class="joints"><li><span class="num" style="background:#d7372b">1</span><span class="what">ESP <b>3.3</b> <i>&rarr;</i> OLED <b>VCC</b><small>red</small></span><span class="box"></span><span class="box"></span></li><li><span class="num" style="background:#1e1e1e">2</span><span class="what">ESP <b>G</b> <i>&rarr;</i> OLED <b>GND</b><small>black</small></span><span class="box"></span><span class="box"></span></li><li><span class="num" style="background:#1f9d55">3</span><span class="what">ESP <b>GPIO 8</b> <i>&rarr;</i> OLED <b>SDA</b><small>green &middot; data</small></span><span class="box"></span><span class="box"></span></li><li><span class="num" style="background:#e3a008">4</span><span class="what">ESP <b>GPIO 9</b> <i>&rarr;</i> OLED <b>SCK</b><small>yellow &middot; clock</small></span><span class="box"></span><span class="box"></span></li><li><span class="num" style="background:#ff7a45">5</span><span class="what">ESP <b>3.3</b> <i>&rarr;</i> TTP223 <b>VCC</b><small>orange</small></span><span class="box"></span><span class="box"></span></li><li><span class="num" style="background:#555c66">6</span><span class="what">ESP <b>G</b> <i>&rarr;</i> TTP223 <b>GND</b><small>grey</small></span><span class="box"></span><span class="box"></span></li><li><span class="num" style="background:#7c4dff">7</span><span class="what">ESP <b>GPIO 3</b> <i>&rarr;</i> TTP223 <b>I/O</b><small>violet &middot; wakes the chip</small></span><span class="box"></span><span class="box"></span></li></ul>
+  <div class="card">
+   <b>Before you plug anything in</b>
+   <p>Multimeter on continuity (the beep). Touch <code>3.3</code> and <code>G</code> on the ESP:
+   a short chirp that stops is a capacitor charging, a steady beep is a solder bridge.
+   Then check each wire beeps between the two pads it is meant to join, and <i>only</i> those two.</p>
+   <p>With the 1.3" screen fitted, build with <code>OLED_TYPE OLED_SH1106</code> in
+   <code>config.h</code>, or the screen stays blank even with perfect joints.</p>
+  </div>
+ </div>
+ <div>
+  <h2>Order of work</h2>
+  <ul class="steps"><li><b class="h">Unplug everything first</b>No USB, no battery, and never the LiPo. Nothing is powered while the iron is out.</li><li><b class="h">OLED before touch pad</b>Do wires 1-4, plug in USB and run the firmware. A screen that lights up proves four joints at once.</li><li><b class="h">Then wires 5-7</b>Plug in again and run <code>firmware/touch_test</code>. The screen tells you what GPIO 3 reads.</li><li><b class="h">Heat the pad, not the solder</b>Tip on pad and wire for a second, feed solder in at the join, solder away first, iron away second.</li><li><b class="h">4 seconds, then stop</b>Longer and the copper pad can lift off the board. Let it cool and try again.</li><li><b class="h">Tug every joint</b>A finished joint is a shiny cone, not a ball. Pull the wire gently; if it moves, reheat it.</li></ul>
+  <h2>The four that catch people</h2>
+  <ul class="steps traps"><li><b class="h">SDA and SCK swapped</b>Blank screen, serial says no screen at 0x3C. Wire 3 goes to GPIO 8, wire 4 to GPIO 9.</li><li><b class="h">Wire 7 on 3.3 instead of 3</b>The pad's LED lights but nothing reacts, or it reads touched forever. GPIO 3 is the fifth bottom pad, two along from 3.3.</li><li><b class="h">VCC on 5V</b>Both modules run on <b>3.3</b>. 5V is only for the battery feed through the diode.</li><li><b class="h">Solder bridge between pads</b>The pads are 2.54 mm apart. Look along the row against the light; drag the iron away between two pins to clear a bridge.</li></ul>
+ </div>
+</div>
+<p class="foot">ESP32-C3 bag clip &middot; sheet 3 of 3. Sheets 1 and 2: <code>soldering_1_steps.png</code>,
+<code>soldering_2_jobs.png</code>. Interactive version with clickable wires: <code>docs/wiring.html</code>.
+Regenerate: <code>python3 tools/make_solder_wiring.py</code></p>
+</body>
