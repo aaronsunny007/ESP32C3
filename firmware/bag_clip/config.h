@@ -67,7 +67,7 @@
 // 0 until the two 100k resistors (Step B2) are soldered on. Without them GPIO4 floats and
 // can read as a flat battery, so the clip would say "Battery low" and sleep on the bench.
 // Set to 1 at pre-flight stage 5, together with BATT_CAL.
-#define BATT_FITTED      0
+#define BATT_FITTED      1
 // 100k from battery+ to GPIO4, 100k from GPIO4 to GND  ->  ratio (100k+100k)/100k = 2.
 #define BATT_DIVIDER     2.0f
 // Multiply the reading by this after comparing with a multimeter (e.g. 4.02 V real / 3.95 V shown = 1.018).
