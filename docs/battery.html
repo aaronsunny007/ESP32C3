@@ -404,6 +404,7 @@ footer{color:var(--muted);font-size:13px;margin-top:24px}
         <li><span class="mono">OUT+</span> to <span class="mono">OUT−</span>: <b>no beep</b>. A beep is a short — find it before any power goes in.</li>
         <li>ESP32 <span class="mono">5V</span> to <span class="mono">G</span>: a short chirp that stops is the board's capacitors charging. A steady beep is a short.</li>
         <li><span class="mono">GPIO 4</span> to <span class="mono">G</span>: no beep (it should read about 100 k, see below).</li>
+        <li><b>Switch outer pin to G:</b> no beep. A beep means the switch's outer pin is wired straight to ground, which shorts the cell the moment the switch goes on. Found on the bench: fix it before connecting the cell.</li>
         <li>Each new joint: one probe on the pad, the other on the wire a centimetre away. It must beep. No beep means a cold joint — reheat it.</li>
       </ul>
     </div>
@@ -413,6 +414,7 @@ footer{color:var(--muted);font-size:13px;margin-top:24px}
         <li><b>Each resistor</b> on its own (20 k or 200 k range): 98–102 kΩ.</li>
         <li><b>Fitted divider</b>, battery off: <span class="mono">GPIO 4</span> to <span class="mono">G</span> reads about 100 kΩ, and <span class="mono">GPIO 4</span> to the switch's outer pin also about 100 kΩ. If one reads 200 k and the other 0, the resistors are in series to the wrong places.</li>
         <li><b>Diode</b> (▶| mode): about 0.15–0.35 one way, <code>OL</code> the other. Then check the stripe faces the ESP32.</li>
+        <li><b>Switch outer pin to 5V</b> (ohms mode, through the diode): a few hundred ohms one way, <code>OL</code> reversed. 550–600 Ω is normal for a 1N5819 in ohms mode. A near-zero reading means a plain wire, and a reading in the kilohms means a resistor or bad joint is in the path.</li>
       </ul>
     </div>
   </div>
@@ -496,6 +498,9 @@ footer{color:var(--muted);font-size:13px;margin-top:24px}
     <tr><td>TP4056 LED never lights</td><td>B+ and B− swapped, or no cell connected. Measure across B+ and B−: it should read the cell's voltage.</td></tr>
     <tr><td>TP4056 LED lights while the ESP32 is on USB</td><td>USB is back-feeding the charger: the diode is missing or backwards. Unplug and fix it before charging again.</td></tr>
     <tr><td>Runs for far less than a day</td><td>The red power LED is still fitted (section 10); or <code>SCREEN_OFF_SEC</code> / <code>DEFAULT_SLEEP_MIN</code> were turned off in <code>config.h</code>.</td></tr>
+    <tr><td><b>Display blinks in step with the blue LED</b></td><td>The board is restarting over and over: a cell below about 3.5 V, a brownout from a thin or loose power wire, or a short. Charge the cell fully, then check the power path. A repeating boot banner in the serial monitor confirms a reset loop.</td></tr>
+    <tr><td><b>Battery + beeps to G with the cell disconnected</b></td><td>A short. Battery − to G beeping is normal (the charger links B− to OUT−); battery + to G is not. Usual cause: a wire from the switch's outer pin straight to G, or a resistor leg touching a pad. Fix it before connecting the cell.</td></tr>
+    <tr><td>Two resistors in a straight line</td><td>That isn't the divider. R1 goes from the switch's outer pin to a junction, R2 from the junction to G, and only the junction goes to GPIO 4.</td></tr>
     <tr><td>Board won't take an upload any more</td><td>Hold <b>BOOT</b>, tap <b>RST</b>, release BOOT, then upload. Switch position doesn't matter once the diode is in.</td></tr>
   </table></div>
 </section>
