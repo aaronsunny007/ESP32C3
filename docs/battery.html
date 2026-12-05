@@ -130,6 +130,7 @@ footer{color:var(--muted);font-size:13px;margin-top:24px}
 <header>
   <h1>Bag Clip Battery Build</h1>
   <p class="lede">Everything after the bench test: the LiPo, the TP4056 charger, the slide switch, the diode and the battery gauge. Nine connections, fourteen solder joints, in the order that keeps the battery safe. Pins and part names match <code>PROJECT.md</code> and <code>firmware/bag_clip/config.h</code>.</p>
+  <div class="alert warn"><b>Bench status: no diode fitted</b>The bench build runs without the 1N5819. Two diodes tested were the wrong type (a 1N4007 with about 0.7 V drop, and others that read shorted or leaky), which dropped the 5V pin to about 3.0 V and made the board reset. With the switch's outer pin wired straight to 5V, the display runs steady on battery. While there is no diode: <b>never plug USB into the ESP32 with the switch ON or the cell connected</b>. Switch OFF first, then plug in. Charge the cell only through the TP4056's own USB-C port. Fit a genuine 1N5819 (stripe towards 5V) before the clip is carried or used unattended.</div>
   <div class="status">
     <div class="chip ok"><b>Done</b><span>Headers soldered, 1.3" screen lights up</span></div>
     <div class="chip ok"><b>Done</b><span>Bench test on USB, taps working</span></div>
