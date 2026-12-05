@@ -153,6 +153,7 @@ footer{color:var(--muted);font-size:13px;margin-top:24px}
     <tr><td><b>1N5819 Schottky diode</b></td><td>Glass or black body with a stripe at one end. SS14 / SS34 work too, but they're surface-mount</td><td>Still to buy</td></tr>
     <tr><td><b>2 × 100 kΩ resistors</b></td><td>Bands brown · black · yellow · gold. 1 % metal film if you have the choice</td><td>Still to buy</td></tr>
     <tr><td><b>Heat-shrink</b>, 4 mm</td><td>Three pieces about 12 mm long: one for the diode, two for the resistor legs</td><td>Arrived 29 Nov</td></tr>
+    <tr><td><b>Passive piezo buzzer</b>, 12 mm disc, plus one 100 Ω resistor</td><td>Must be passive (a bare disc or a "passive buzzer"). An active buzzer only ever makes one tone</td><td>Optional, see the buzzer section</td></tr>
     <tr><td><b>Solder, flux, iron</b></td><td>From the Walkers kit. Thin solder (0.6–0.8 mm) is much easier than thick</td><td>Arrived 29 Nov</td></tr>
     <tr><td><b>Multimeter</b></td><td>Optional but it turns section 7 from guesswork into five minutes of certainty, and you need it to calibrate the gauge</td><td>Still to buy</td></tr>
   </table></div>
@@ -476,6 +477,27 @@ footer{color:var(--muted);font-size:13px;margin-top:24px}
       <h3>Check it worked</h3>
       <p>Meter in <b>mA</b> mode, in series with the switch, clip asleep: well under 1 mA. Before the LED comes off you'll see roughly 1 mA more than that.</p>
       <p class="hint">No meter? The LED being visibly dark is proof enough. Always slide the switch off for storage either way.</p>
+    </div>
+  </div>
+</section>
+
+<section id="buzzer">
+  <h2><span class="n">+</span>Buzzer (optional)</h2>
+  <div class="grid2">
+    <div>
+      <p>The sounds (taps, menu clicks, the tunes) come from a <b>passive</b> piezo on <span class="mono">GPIO 10</span>. The firmware sends it a changing tone, so it needs the disc, not a buzzer with a circuit board inside.</p>
+      <ol>
+        <li>Switch OFF, battery disconnected.</li>
+        <li><span class="mono">GPIO 10</span> → 100 Ω resistor.</li>
+        <li>Resistor's other end → piezo <b>+</b> (red lead).</li>
+        <li>Piezo <b>−</b> (black lead) → ESP32 <span class="mono">G</span>.</li>
+      </ol>
+      <p>Heat-shrink the joints so a bare lead can't touch the 5V or 3.3 pins.</p>
+    </div>
+    <div class="card">
+      <h3>Check it worked</h3>
+      <p>Battery connected, switch ON, no USB. Open the menu and set <b>Sound</b> to <b>Low</b> or <b>High</b>. Tap through the menu: short clicks and beeps.</p>
+      <p class="hint">Silent, or only one tone ever: check the part is passive and the lead ends are on GPIO 10 and G. One tone only means the buzzer is active, so swap it.</p>
     </div>
   </div>
 </section>
