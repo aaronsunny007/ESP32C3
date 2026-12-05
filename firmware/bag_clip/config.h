@@ -63,7 +63,8 @@
 #define OLED_SSD1306  0            // the 0.96" board (SSD1306 chip)
 #define OLED_SH1106   1            // the 1.3" board (SH1106 chip; needs the "Adafruit SH110X" library)
 #ifndef OLED_TYPE
-#define OLED_TYPE     OLED_SSD1306 // <- change to OLED_SH1106 for the 1.3" screen
+#define OLED_TYPE     OLED_SH1106  // the 1.3" screen; change to OLED_SSD1306 for the 0.96" one
+                                   // (the wrong one gives a screen full of random dots)
 #endif
 
 // ---------- Battery (see PROJECT.md "Battery level") ----------

@@ -34,6 +34,10 @@ jobs:
       - name: Compile (${{ matrix.mode }})
         run: |
           EXTRA=""
+          if [ "${{ matrix.mode }}" = "ble" ]; then
+            # config.h defaults to the 1.3" SH1106; this build is for the 0.96" SSD1306.
+            EXTRA="--build-property compiler.cpp.extra_flags=-DOLED_TYPE=0"
+          fi
           if [ "${{ matrix.mode }}" = "wifi" ]; then
             # Wi-Fi mode needs secrets.h; the placeholder file is enough to compile.
             cp firmware/bag_clip/secrets.example.h firmware/bag_clip/secrets.h
