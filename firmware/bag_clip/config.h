@@ -7,6 +7,9 @@
 // Birthday greeting at switch-on (pictures, text and animation: tools/make_oled_panda.py).
 // 1 = show it, 0 = skip it and start straight on the normal screens.
 #define GREETING_ENABLED 1
+// Each greeting screen moves on by itself after this long, even with no tap
+// (0 = wait for a tap, as before). A tap or a hold still moves on at once.
+#define GREET_AUTO_NEXT_MS 6000UL
 #define DEVICE_NAME  "BagClip"     // Bluetooth name, and http://bagclip.local on Wi-Fi
 #define MDNS_NAME    "bagclip"
 

@@ -55,6 +55,8 @@ static Screen lastScreen = SCR_PANDA;
 RTC_DATA_ATTR static uint8_t greetStage = GREETING_ENABLED ? 0 : GREET_DONE;
 static int8_t greetShown = -1;        // which greeting screen is on the OLED right now
 static bool forceRedraw = false;      // repaint the normal screen once the greeting ends
+static unsigned long greetSince = 0;  // when the current greeting screen appeared (GREET_AUTO_NEXT_MS)
+static unsigned long ignoreSince = 0; // when ignoreUntilRelease was set at boot
 static bool screenIsOff = false;      // idle long enough: the OLED is switched off (SCREEN_OFF_SEC)
 static TaskHandle_t loopTask = nullptr;
 
@@ -74,6 +76,16 @@ RTC_DATA_ATTR static bool battWarned = false;
 static void markActivity() {
   lastActivity = millis();
   idleScreenSince = millis();   // also undims the screen
+}
+
+// Next greeting screen (a tap, a hold, or GREET_AUTO_NEXT_MS with no touch at all).
+static void greetNext() {
+  if (greetStage == 1) soundPlay(SND_TAP);   // (0 -> 1 has the cap-off sound)
+  greetStage++;
+  if (greetStage == GREET_DONE) forceRedraw = true;
+  tapCount = 0;
+  greetSince = millis();
+  markActivity();
 }
 
 // Deep sleep until the pad is tapped. If the pad is still pressed (a finger, or the bag
@@ -157,7 +169,8 @@ static void handleTouch() {
   bool down = digitalRead(TOUCH_PIN) == HIGH;
   unsigned long now = millis();
   if (ignoreUntilRelease) {          // the touch that woke us up
-    if (!down) ignoreUntilRelease = false;
+    // A pad that is still high after 3 s isn't a finger lifting: stop waiting for it.
+    if (!down || now - ignoreSince > 3000) ignoreUntilRelease = false;
     lastTouch = down;
     return;
   }
@@ -185,7 +198,7 @@ static void handleTouch() {
     longFired = true;
     tapCount = 0;
     if (greetStage < GREET_DONE) {
-      // the greeting only listens to taps
+      greetNext();   // a hold moves the greeting on too
     } else if (menuActive()) {
       handleMenu(menuHold());
     } else {
@@ -195,16 +208,13 @@ static void handleTouch() {
   if (!down && lastTouch && !longFired && !pressTaken && now - pressStart > 30) {   // 30 ms debounce
     tapCount++;
     lastTapTime = now;
+    Serial.println("tap");
   }
   lastTouch = down;
 
   if (tapCount > 0 && !down && now - lastTapTime > TAP_WINDOW_MS) {
     if (greetStage < GREET_DONE) {   // during the greeting a tap only moves to the next screen
-      if (greetStage == 1) soundPlay(SND_TAP);   // (0 -> 1 has the cap-off sound)
-      greetStage++;
-      if (greetStage == GREET_DONE) forceRedraw = true;
-      tapCount = 0;
-      markActivity();
+      greetNext();
       return;
     }
     if (menuActive()) {
@@ -257,6 +267,8 @@ void setup() {
   if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER) sleepNow();
   bool wokeFromTouch = esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_GPIO;
   ignoreUntilRelease = digitalRead(TOUCH_PIN) == HIGH;
+  ignoreSince = millis();
+  Serial.printf("GPIO3 at boot: %d (should be 0 when the pad isn't touched)\n", digitalRead(TOUCH_PIN));
 
   settingsBegin();
   soundBegin();
@@ -269,6 +281,7 @@ void setup() {
     greetShown = greetStage;
     if (greetStage == 0) soundPlay(SND_BIRTHDAY);
     greetSounded = greetStage;
+    greetSince = millis();
   } else {
     uiMessage(wokeFromTouch ? "Waking up..." : "Bag Clip", "v" FW_VERSION);
   }
@@ -332,10 +345,17 @@ void loop() {
       greetShown = greetStage;
       uiSetContrast(settings.brightness);
       uiGreeting(greetStage);
+      greetSince = millis();
       if (greetSounded != greetStage) {   // each screen's tune once (not on a redraw)
         soundPlay(greetStage == 0 ? SND_BIRTHDAY : SND_FROM);
         greetSounded = greetStage;
       }
+    }
+    // No tap needed: move on by itself after GREET_AUTO_NEXT_MS.
+    if (GREET_AUTO_NEXT_MS > 0 && greetShown == greetStage && millis() - greetSince > GREET_AUTO_NEXT_MS) {
+      greetNext();
+      delay(5);
+      return;
     }
     if (batteryCritical()) enterDeepSleep("Battery low", "Charge or switch off");
     unsigned long greetSleepMs = settings.sleepAfterMin * 60000UL;
