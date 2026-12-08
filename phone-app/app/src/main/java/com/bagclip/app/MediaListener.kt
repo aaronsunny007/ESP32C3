@@ -198,9 +198,15 @@ class MediaListener : NotificationListenerService() {
 
     /** No media session yet (e.g. Spotify was closed): a media key wakes the last player. */
     private fun mediaKey(code: Int) {
-        val am = getSystemService(AUDIO_SERVICE) as AudioManager
-        am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
-        am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+        // Some Android versions refuse this from a normal app. A failed key press must not
+        // crash the service, since this runs on a tap from the clip.
+        try {
+            val am = getSystemService(AUDIO_SERVICE) as AudioManager
+            am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
+            am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+        } catch (e: Exception) {
+            Log.w(TAG, "media key $code failed", e)
+        }
     }
 
     companion object {

@@ -121,6 +121,8 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, results: IntArray) {
         ClipLink.connect()
         refresh()
+        // Permission was asked for by step 1 or step 3. Either way, carry on to the search.
+        if (Permissions.bluetoothGranted(this)) scan()
     }
 
     private fun refresh() {
@@ -133,7 +135,9 @@ class MainActivity : Activity() {
             ClipLink.address != null -> "✓ 3. Find my clip (found)"
             else -> "3. Find my clip"
         }
-        status.text = "Clip: ${ClipLink.state}"
+        status.text = "Clip: ${ClipLink.stateText}" +
+            if (ClipLink.state == ClipState.CONNECTED && !ClipLink.tapsAvailable)
+                "\nConnected, but taps aren't available on this clip's firmware." else ""
         song.text = if (mediaOk) Status.nowPlaying else "Step 2 isn't done yet, so the clip can't see the song."
         ClipLink.clipSettings?.let { showSettings(it) }
     }
@@ -142,6 +146,8 @@ class MainActivity : Activity() {
 
     private val scanCallback = object : ScanCallback() {
         override fun onScanResult(type: Int, result: ScanResult) {
+            // Low-latency scans can report the clip several times before stopScan takes effect.
+            if (!scanning) return
             stopScan()
             ClipLink.use(result.device)
             refresh()
@@ -200,9 +206,10 @@ class MainActivity : Activity() {
     private val ringOver = Runnable { ringing = false; ringButton.text = "Ring my clip" }
 
     private fun ring() {
-        if (ClipLink.state != "Connected") { status.text = "The clip isn't connected. Is it asleep or switched off?"; return }
-        ringing = !ringing
-        ClipLink.ring(ringing)
+        if (ClipLink.state != ClipState.CONNECTED) { status.text = "The clip isn't connected. Is it asleep or switched off?"; return }
+        val wantRing = !ringing
+        if (!ClipLink.ring(wantRing)) { status.text = "The clip isn't connected. Is it asleep or switched off?"; return }
+        ringing = wantRing
         handler.removeCallbacks(ringOver)
         if (ringing) {
             ringButton.text = "Stop ringing"
@@ -216,10 +223,14 @@ class MainActivity : Activity() {
 
     private var shownSettings: String? = null
 
+    /** "brightness=200;dim=8;…" → map of key to value. */
+    private fun parseSettings(s: String): Map<String, String> =
+        s.split(';').mapNotNull { p -> p.split('=').takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
+
     private fun showSettings(s: String) {
         if (s == shownSettings) return
         shownSettings = s
-        val kv = s.split(';').mapNotNull { p -> p.split('=').takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
+        val kv = parseSettings(s)
         kv["brightness"]?.toIntOrNull()?.let { brightness.progress = it }
         kv["scroll"]?.toIntOrNull()?.let { scroll.progress = it - 1 }
         kv["dim"]?.let { dim.setText(it) }
@@ -229,13 +240,20 @@ class MainActivity : Activity() {
     }
 
     private fun saveSettings() {
-        val d = dim.text.toString().toIntOrNull()?.coerceIn(0, 3600) ?: 8
-        val s = sleep.text.toString().toIntOrNull()?.coerceIn(0, 240) ?: 5
+        if (ClipLink.state != ClipState.CONNECTED) { status.text = "Connect to the clip first (tap it to wake it)."; return }
+        // A blank or invalid box keeps the clip's current value. If the clip's settings haven't
+        // been read yet, fall back to 8 s / 5 min and say so.
+        val current = ClipLink.clipSettings?.let { parseSettings(it) }
+        val dimTyped = dim.text.toString().toIntOrNull()
+        val sleepTyped = sleep.text.toString().toIntOrNull()
+        val d = dimTyped?.coerceIn(0, 3600) ?: current?.get("dim")?.toIntOrNull() ?: 8
+        val s = sleepTyped?.coerceIn(0, 240) ?: current?.get("sleep")?.toIntOrNull() ?: 5
         var text = "brightness=${brightness.progress.coerceAtLeast(1)};dim=$d;sleep=$s;" +
             "scroll=${scroll.progress + 1};art=${if (art.isChecked) 1 else 0}"
         // Older clip firmware has no sound and would refuse the whole line with it in.
         if (shownSettings?.contains("sound=") == true) text += ";sound=${sound.progress}"
-        if (ClipLink.state != "Connected") { status.text = "Connect to the clip first (tap it to wake it)."; return }
+        val fellBack = current == null && (dimTyped == null || sleepTyped == null)
+        if (fellBack) status.text = "The clip's settings haven't loaded yet, so blank fields were saved as 8 s / 5 min."
         shownSettings = null
         ClipLink.saveSettings(text)
     }
