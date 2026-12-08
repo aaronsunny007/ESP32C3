@@ -15,7 +15,7 @@
 #define BLE_NOW_UUID      "b4c1a005-6f1a-4a8e-9c3e-2f5d7a0e1c00"  // app writes now-playing key=value lines
 #define BLE_ART_UUID      "b4c1a006-6f1a-4a8e-9c3e-2f5d7a0e1c00"  // app writes 128-byte 32x32 1-bit album art
 #define BLE_BUTTONS_UUID  "b4c1a007-6f1a-4a8e-9c3e-2f5d7a0e1c00"  // clip notifies toggle | play | pause | next | prev | refresh
-#define BLE_REMINDERS_UUID "b4c1a008-6f1a-4a8e-9c3e-2f5d7a0e1c00"  // app writes the reminder list: "<clock secs>|<text>" per line (reminders.h)
+#define BLE_REMINDERS_UUID "b4c1a008-6f1a-4a8e-9c3e-2f5d7a0e1c00"  // app writes the reminder list: "<clock secs>|<text>|<repeat min>|<sound>" per line (reminders.h)
 
 void bleBegin();
 void bleUpdate();                    // call from loop(): refreshes the status characteristic

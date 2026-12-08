@@ -10,8 +10,9 @@ import android.content.pm.PackageManager
 import android.os.Build
 
 /**
- * Fires when a reminder is due: shows the phone notification and takes the reminder off the
- * phone's list. The clip beeps on its own (it has the list too).
+ * Fires when a reminder is due: shows the phone notification, then either takes a one-off
+ * reminder off the phone's list or moves a repeating one on to its next time (and sets its
+ * alarm again). The clip beeps on its own (it has the list too).
  */
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
@@ -29,7 +30,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 .build()
             c.getSystemService(NotificationManager::class.java).notify(10_000 + id, n)
         }
-        Reminders.remove(c, id)
+        Reminders.fired(c, id)?.let { ReminderAlarms.scheduleAll(c, listOf(it)) }
         Reminders.syncToClip(c)
     }
 }

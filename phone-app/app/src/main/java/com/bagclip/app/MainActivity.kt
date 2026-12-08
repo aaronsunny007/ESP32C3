@@ -23,13 +23,17 @@ import android.os.ParcelUuid
 import android.provider.Settings
 import android.text.InputFilter
 import android.text.InputType
+import android.view.Gravity
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
+import android.widget.Spinner
 import android.widget.TextView
+import android.widget.Toast
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -293,7 +297,7 @@ class MainActivity : Activity() {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             row.addView(
                 TextView(this).apply {
-                    text = "${fmt(r.atMs)}  ${r.text}"
+                    text = "${fmt(r.atMs)}  ${r.text}" + remindersTag(r)
                     textSize = 15f
                     setPadding(0, dp(6), dp(8), dp(6))
                 },
@@ -313,6 +317,23 @@ class MainActivity : Activity() {
 
     private fun fmt(ms: Long): String =
         SimpleDateFormat("EEE d MMM, HH:mm", Locale.getDefault()).format(Date(ms))
+
+    /** Shown after a row's time, e.g. "  (every 2 h, no beep)"; empty for a plain one-off with sound. */
+    private fun remindersTag(r: Reminder): String {
+        val parts = listOfNotNull(
+            if (r.repeatMin > 0) "every ${gapText(r.repeatMin)}" else null,
+            if (!r.sound) "no beep" else null,
+        )
+        return if (parts.isEmpty()) "" else "  (${parts.joinToString(", ")})"
+    }
+
+    private fun gapText(min: Int): String = when {
+        min % 1440 == 0 -> "${min / 1440} d"
+        min % 60 == 0 -> "${min / 60} h"
+        else -> "$min min"
+    }
+
+    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
 
     /** Date, then time, then the message. */
     private fun addReminder() {
@@ -346,20 +367,66 @@ class MainActivity : Activity() {
             hint = "e.g. Take medicine"
             filters = arrayOf(InputFilter.LengthFilter(Reminders.TEXT_MAX))
         }
-        AlertDialog.Builder(this)
+        val beep = CheckBox(this).apply { text = "Beep on the clip"; isChecked = true }
+        val repeat = CheckBox(this).apply { text = "Repeat every" }
+        val every = EditText(this).apply {
+            setText("1")
+            inputType = InputType.TYPE_CLASS_NUMBER
+            isEnabled = false
+        }
+        val unit = Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                listOf("minutes", "hours", "days"),
+            )
+            setSelection(1)   // hours
+            isEnabled = false
+        }
+        repeat.setOnCheckedChangeListener { _, on -> every.isEnabled = on; unit.isEnabled = on }
+        val repeatRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(32), 0, 0, 0)
+            addView(every, LinearLayout.LayoutParams(dp(72), LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(unit, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(input)
+            addView(beep)
+            addView(repeat)
+            addView(repeatRow)
+        }
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Message (up to ${Reminders.TEXT_MAX} letters)")
-            .setView(input)
-            .setPositiveButton("Save") { _, _ ->
-                val msg = input.text.toString().trim()
-                if (msg.isEmpty()) reminderNote.text = "Type a message for the reminder."
-                else saveReminder(atMs, msg)
-            }
+            .setView(form)
+            .setPositiveButton("Save", null)   // set below, so a bad entry keeps the dialog open
             .setNegativeButton("Cancel", null)
-            .show()
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val msg = input.text.toString().trim()
+            val n = every.text.toString().toLongOrNull()?.takeIf { it in 1L..1_000_000L } ?: 0L
+            val gapMin = if (!repeat.isChecked) 0L else n * when (unit.selectedItemPosition) {
+                0 -> 1L      // minutes
+                1 -> 60L     // hours
+                else -> 1440L  // days
+            }
+            when {
+                msg.isEmpty() -> toast("Type a message for the reminder.")
+                repeat.isChecked && (gapMin < Reminders.MIN_REPEAT_MIN || gapMin > Reminders.MAX_REPEAT_MIN) ->
+                    toast("Repeat must be 5 minutes to 1 year.")
+                else -> {
+                    dialog.dismiss()
+                    saveReminder(atMs, msg, gapMin.toInt(), beep.isChecked)
+                }
+            }
+        }
     }
 
-    private fun saveReminder(atMs: Long, msg: String) {
-        val r = Reminders.add(this, atMs, msg)
+    private fun saveReminder(atMs: Long, msg: String, repeatMin: Int, sound: Boolean) {
+        val r = Reminders.add(this, atMs, msg, repeatMin, sound)
         if (r == null) {
             reminderNote.text = "The clip keeps ${Reminders.MAX} reminders. Remove one first."
             return
