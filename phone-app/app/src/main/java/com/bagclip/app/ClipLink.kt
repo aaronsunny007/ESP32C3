@@ -54,6 +54,7 @@ object ClipLink {
     private val NOW = uuid(5)
     private val ART = uuid(6)
     private val BUTTONS = uuid(7)
+    private val REMINDERS = uuid(8)
     private val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
 
     private lateinit var app: Context
@@ -82,9 +83,11 @@ object ClipLink {
     }
     private val nowBox = Outbox(NOW)
     private val artBox = Outbox(ART)
+    private val remBox = Outbox(REMINDERS)
 
     private var lastNow: String? = null       // what the clip has now (re-sent after reconnecting)
     private var lastArt: ByteArray? = null
+    private var lastReminders: ByteArray? = null
 
     /** Taps on the clip: "toggle", "play", "pause", "next", "prev", "refresh". */
     var onButton: ((String) -> Unit)? = null
@@ -182,6 +185,7 @@ object ClipLink {
         // and never be sent. lastNow/lastArt are re-sent after reconnecting.
         nowBox.reset()
         artBox.reset()
+        remBox.reset()
         main.removeCallbacks(watchdog)
         main.removeCallbacks(mtuTimeout)
         try { gatt?.close() } catch (_: SecurityException) {}
@@ -229,6 +233,13 @@ object ClipLink {
         lastArt = bytes
         if (!ready) return
         post(artBox, bytes)
+    }
+
+    /** The upcoming reminders: "<clock seconds>|<message>" lines (see Reminders.syncToClip). Sent again on every reconnect. */
+    fun sendReminders(bytes: ByteArray) {
+        lastReminders = bytes
+        if (!ready) return
+        post(remBox, bytes)
     }
 
     /** Ring my clip: it beeps loudly (even with its sound off) until tapped, or [on] = false stops it. */
@@ -387,6 +398,7 @@ object ClipLink {
             // connection after pairing, and a request from the phone would override it.
             lastNow?.let { sendNowPlaying(it) }
             lastArt?.let { sendArt(it) }
+            lastReminders?.let { sendReminders(it) }
             onButton?.invoke("refresh")   // the listener sends a fresh update
             false
         }

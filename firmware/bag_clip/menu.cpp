@@ -6,11 +6,12 @@
 #include "motivation.h"
 #include "pet.h"
 #include "sound.h"
+#include "reminders.h"
 
 // The list, in the order it shows. Change a label here; the behaviour is in menuHold().
-enum Item : uint8_t { IT_MUSIC, IT_DINO, IT_FEED, IT_MOTIVATION, IT_GREETING, IT_BRIGHTNESS, IT_SOUND, IT_INFO, IT_POWER, IT_EXIT, IT_COUNT };
+enum Item : uint8_t { IT_MUSIC, IT_DINO, IT_FEED, IT_REMINDERS, IT_MOTIVATION, IT_GREETING, IT_BRIGHTNESS, IT_SOUND, IT_INFO, IT_POWER, IT_EXIT, IT_COUNT };
 static const char *const LABELS[IT_COUNT] = {
-  "Music player", "Panda run", "Feed panda", "Motivation", "Show greeting", "Brightness", "Sound", "Info", "Power off", "Exit",
+  "Music player", "Panda run", "Feed panda", "Reminders", "Motivation", "Show greeting", "Brightness", "Sound", "Info", "Power off", "Exit",
 };
 
 // Brightness steps the Brightness screen cycles through (OLED contrast 1-255).
@@ -18,9 +19,10 @@ static const uint8_t BRIGHT_LEVELS[] = {40, 120, 255};
 static const char *const BRIGHT_NAMES[] = {"Low", "Medium", "High"};
 static const char *const SOUND_NAMES[] = {"Off", "Low", "High"};   // settings.sound 0-2
 
-enum View : uint8_t { V_OFF, V_LIST, V_MUSIC, V_DINO, V_FEED, V_MOTIVATION, V_BRIGHTNESS, V_SOUND };
+enum View : uint8_t { V_OFF, V_LIST, V_MUSIC, V_DINO, V_FEED, V_MOTIVATION, V_BRIGHTNESS, V_SOUND, V_REMINDERS };
 static View view = V_OFF;
 static uint8_t sel = 0;            // highlighted item in the list
+static uint8_t remSel = 0;         // Reminders: which upcoming one is on the screen
 static uint8_t quote = 0;          // motivation line on show
 static uint8_t brightLevel = 1;
 static bool dirty = true;          // redraw at the next loop
@@ -80,6 +82,12 @@ MenuAction menuTaps(int taps) {
       settings.sound = (settings.sound + 1) % 3;
       soundPreview(settings.sound);   // hear the new level (silence for Off)
       return MENU_NONE;
+    case V_REMINDERS: {
+      int n = remindersUpcomingCount();
+      if (n > 0) remSel = (remSel + 1) % n;
+      soundPlay(SND_TAP);
+      return MENU_NONE;
+    }
     case V_MUSIC:   // the same taps as everywhere else: 1 play/pause, 2 next, 3 previous
       pending = taps == 1 ? CMD_TOGGLE : taps == 2 ? CMD_NEXT : CMD_PREV;
       return MENU_SEND;
@@ -100,6 +108,7 @@ MenuAction menuHold() {
       fed = petFeed(); fedAt = millis();
       soundPlay(fed == FEED_FULL ? SND_FULL : SND_FEED);
       show(V_FEED); return MENU_NONE;
+    case IT_REMINDERS:  remSel = 0; show(V_REMINDERS); return MENU_NONE;
     case IT_MOTIVATION: quote = randomQuote(); show(V_MOTIVATION); return MENU_NONE;
     case IT_BRIGHTNESS: brightLevel = nearestBright(); show(V_BRIGHTNESS); return MENU_NONE;
     case IT_SOUND:      show(V_SOUND); return MENU_NONE;
@@ -138,6 +147,14 @@ MenuAction menuLoop(const AppState &st) {
     case V_MOTIVATION: uiMotivation(MOTIVATION[quote], quote + 1, MOTIVATION_COUNT); break;
     case V_BRIGHTNESS: uiChoice("Brightness", BRIGHT_NAMES, sizeof(BRIGHT_LEVELS), brightLevel); break;
     case V_SOUND:      uiChoice("Sound", SOUND_NAMES, 3, settings.sound); break;
+    case V_REMINDERS: {
+      int n = remindersUpcomingCount();
+      int i = remSel < n ? remSel : n - 1;
+      const Reminder *r = n > 0 ? remindersUpcomingAt(i) : nullptr;
+      if (r) uiReminderEntry(r->text, r->at, i, n);
+      else uiReminderEntry(nullptr, 0, 0, 0);
+      break;
+    }
     default: break;
   }
   return MENU_NONE;

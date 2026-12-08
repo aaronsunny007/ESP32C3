@@ -4,6 +4,7 @@
 #include "settings.h"
 #include "battery.h"
 #include "pet.h"
+#include "reminders.h"
 
 static NimBLECharacteristic *statusChar = nullptr;
 static NimBLECharacteristic *buttonsChar = nullptr;
@@ -112,6 +113,12 @@ class WifiCallbacks : public NimBLECharacteristicCallbacks {
   }
 };
 #endif
+
+// The app's reminder list (see reminders.h). The whole list is sent each time, so a reminder
+// that's gone from the app is gone from the clip too.
+class RemindersCallbacks : public NimBLECharacteristicCallbacks {
+  void onWrite(NimBLECharacteristic *c, NimBLEConnInfo &) override { remindersSet(charText(c).c_str()); }
+};
 
 class SettingsCallbacks : public NimBLECharacteristicCallbacks {
   void onRead(NimBLECharacteristic *c, NimBLEConnInfo &) override { setText(c, settingsToString()); }
@@ -266,6 +273,8 @@ void bleBegin() {
 #if WIFI_MODE
   svc->createCharacteristic(BLE_WIFI_UUID, secureRW, 256)->setCallbacks(new WifiCallbacks());
 #endif
+  // Added last, after the Wi-Fi one, so the layout the phone knows doesn't move.
+  svc->createCharacteristic(BLE_REMINDERS_UUID, secureW, 320)->setCallbacks(new RemindersCallbacks());
   svc->start();
 
   NimBLEAdvertising *adv = NimBLEDevice::getAdvertising();

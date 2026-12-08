@@ -1,13 +1,18 @@
 package com.bagclip.app
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlertDialog
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
@@ -16,6 +21,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ParcelUuid
 import android.provider.Settings
+import android.text.InputFilter
 import android.text.InputType
 import android.widget.Button
 import android.widget.CheckBox
@@ -24,6 +30,10 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 /**
  * One screen: three setup steps, the connection status, and the clip's settings.
@@ -44,11 +54,14 @@ class MainActivity : Activity() {
     private lateinit var art: CheckBox
     private lateinit var sound: SeekBar
     private lateinit var ringButton: Button
+    private lateinit var reminderList: LinearLayout
+    private lateinit var reminderNote: TextView
     private var scanning = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ClipLink.init(applicationContext)
+        ReminderAlarms.channel(this)
         val pad = dp(16)
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -93,6 +106,13 @@ class MainActivity : Activity() {
         sound = seek(col, 2)
         button(col, "Save to clip") { saveSettings() }
 
+        heading(col, "Reminders")
+        small(col, "Set a day, a time and a short message. The clip beeps and shows it; your phone shows a " +
+            "notification too. Up to ${Reminders.MAX} reminders.")
+        reminderList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; col.addView(this) }
+        button(col, "Add reminder") { addReminder() }
+        reminderNote = text(col, "", 13f)
+
         heading(col, "Other")
         button(col, "Forget this clip") {
             ClipLink.forget()
@@ -109,6 +129,10 @@ class MainActivity : Activity() {
         ClipLink.onChange = { handler.post { refresh() } }
         ClipLink.connect()
         MediaListener.rebindIfNeeded(this)
+        // Re-arm the phone's alarms (they're lost on a reboot) and give the clip the list again.
+        ReminderAlarms.scheduleAll(this, Reminders.upcoming(this))
+        Reminders.syncToClip(this)
+        refreshReminders()
         refresh()
     }
 
@@ -122,7 +146,8 @@ class MainActivity : Activity() {
         ClipLink.connect()
         refresh()
         // Permission was asked for by step 1 or step 3. Either way, carry on to the search.
-        if (Permissions.bluetoothGranted(this)) scan()
+        // (Other requests, such as the notification permission for reminders, don't start a search.)
+        if (code == 1 && Permissions.bluetoothGranted(this)) scan()
     }
 
     private fun refresh() {
@@ -256,6 +281,99 @@ class MainActivity : Activity() {
         if (fellBack) status.text = "The clip's settings haven't loaded yet, so blank fields were saved as 8 s / 5 min."
         shownSettings = null
         ClipLink.saveSettings(text)
+    }
+
+    // ---------- reminders ----------
+
+    private fun refreshReminders() {
+        reminderList.removeAllViews()
+        val list = Reminders.upcoming(this)
+        if (list.isEmpty()) small(reminderList, "No reminders yet.")
+        for (r in list) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            row.addView(
+                TextView(this).apply {
+                    text = "${fmt(r.atMs)}  ${r.text}"
+                    textSize = 15f
+                    setPadding(0, dp(6), dp(8), dp(6))
+                },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            )
+            row.addView(Button(this).apply {
+                text = "Remove"
+                isAllCaps = false
+                setOnClickListener { removeReminder(r) }
+            })
+            reminderList.addView(row)
+        }
+        reminderNote.text = if (list.isEmpty() || ReminderAlarms.exactAllowed(this)) "" else
+            "Phone notifications may be a few minutes late. To fix, allow exact alarms for Bag Clip " +
+            "in Android settings (Alarms & reminders)."
+    }
+
+    private fun fmt(ms: Long): String =
+        SimpleDateFormat("EEE d MMM, HH:mm", Locale.getDefault()).format(Date(ms))
+
+    /** Date, then time, then the message. */
+    private fun addReminder() {
+        if (Reminders.upcoming(this).size >= Reminders.MAX) {
+            reminderNote.text = "The clip keeps ${Reminders.MAX} reminders. Remove one first."
+            return
+        }
+        // Notifications need permission from Android 13 on. Without it the clip still beeps.
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2)
+        }
+        val now = Calendar.getInstance().apply { add(Calendar.HOUR_OF_DAY, 1) }
+        DatePickerDialog(this, { _, y, m, d ->
+            TimePickerDialog(this, { _, h, min ->
+                val atMs = Calendar.getInstance().apply {
+                    set(y, m, d, h, min, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
+                askMessage(atMs)
+            }, now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE), true).show()
+        }, now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH)).show()
+    }
+
+    private fun askMessage(atMs: Long) {
+        if (atMs <= System.currentTimeMillis()) {
+            reminderNote.text = "That time has already passed. Pick a later time."
+            return
+        }
+        val input = EditText(this).apply {
+            hint = "e.g. Take medicine"
+            filters = arrayOf(InputFilter.LengthFilter(Reminders.TEXT_MAX))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Message (up to ${Reminders.TEXT_MAX} letters)")
+            .setView(input)
+            .setPositiveButton("Save") { _, _ ->
+                val msg = input.text.toString().trim()
+                if (msg.isEmpty()) reminderNote.text = "Type a message for the reminder."
+                else saveReminder(atMs, msg)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun saveReminder(atMs: Long, msg: String) {
+        val r = Reminders.add(this, atMs, msg)
+        if (r == null) {
+            reminderNote.text = "The clip keeps ${Reminders.MAX} reminders. Remove one first."
+            return
+        }
+        ReminderAlarms.scheduleAll(this, listOf(r))
+        Reminders.syncToClip(this)
+        refreshReminders()
+    }
+
+    private fun removeReminder(r: Reminder) {
+        ReminderAlarms.cancel(this, r)
+        Reminders.remove(this, r.id)
+        Reminders.syncToClip(this)
+        refreshReminders()
     }
 
     // ---------- tiny view helpers ----------

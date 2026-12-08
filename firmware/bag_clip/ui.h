@@ -36,5 +36,9 @@ void uiFeed(int result, int streak, unsigned long ms);
 void uiChoice(const char *title, const char *const *names, int count, int selected);
 // Ring my clip: "Here I am!" until the pad is tapped.
 void uiRing(unsigned long ms);
+// A reminder from the app is due (text, and its clock time), until the pad is tapped.
+void uiReminder(const char *text, uint32_t at);
+// Menu -> Reminders: one upcoming reminder (text = nullptr: none), index of total.
+void uiReminderEntry(const char *text, uint32_t at, int index, int total);
 // Draws the screen if a new frame is due (frame rate is capped inside).
 void uiRender(Screen screen, const AppState &st, bool force = false);

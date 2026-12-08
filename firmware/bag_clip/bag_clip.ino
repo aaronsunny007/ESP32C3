@@ -16,8 +16,8 @@
  * Touch pad (TTP223 on GPIO3):
  *   1 tap -> play / pause    2 taps -> next    3 taps -> previous
  *   (on the idle panda, 1 tap pets it; a paused song starts again too)
- *   hold 1.5 s -> the menu: Music player, Panda run, Feed panda, Motivation, Show greeting,
- *                 Brightness, Info, Power off, Exit (menu.cpp). In the menu a tap moves
+ *   hold 1.5 s -> the menu: Music player, Panda run, Feed panda, Reminders, Motivation,
+ *                 Show greeting, Brightness, Info, Power off, Exit (menu.cpp). In the menu a tap moves
  *                 to the next item, a hold chooses it; inside an item a hold goes back.
  *   tap while asleep -> wake
  *   Sounds (piezo buzzer on GPIO10, sound.cpp): taps, menu, Panda run, the panda's moods,
@@ -39,6 +39,11 @@
 #include "menu.h"
 #include "pet.h"
 #include "sound.h"
+#include "reminders.h"
+
+// The longest deep sleep for a reminder that is still far off: the clip wakes, looks at the
+// list again and goes back to sleep if nothing is due.
+static const uint64_t REMINDER_MAX_SLEEP_US = 86400ULL * 1000000ULL;
 #include <time.h>
 
 static unsigned long lastActivity = 0, idleScreenSince = 0, lastPlayingAt = 0, infoUntil = 0;
@@ -68,6 +73,7 @@ static void IRAM_ATTR touchIsr() {
 static int8_t greetSounded = -1;      // which greeting screen has played its tune
 static unsigned long ringStart = 0;   // Ring my clip
 static bool ringShown = false;
+static bool reminderShown = false;    // a reminder from the app is on the screen
 RTC_DATA_ATTR static uint32_t hungryChirpAt = 0;   // clock seconds of the last hungry chirp
 RTC_DATA_ATTR static bool battWarned = false;
 
@@ -82,11 +88,21 @@ static void markActivity() {
 static void sleepNow() {
   detachInterrupt(TOUCH_PIN);
   esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
-  if (digitalRead(TOUCH_PIN) == HIGH) {
-    esp_sleep_enable_timer_wakeup(STUCK_PAD_RECHECK_S * 1000000ULL);
-  } else {
-    esp_deep_sleep_enable_gpio_wakeup(1ULL << TOUCH_PIN, ESP_GPIO_WAKEUP_GPIO_HIGH);
+  // The timer wakes the clip for the next reminder (the clock keeps counting in deep sleep)
+  // and, if the pad is still pressed, for the recheck.
+  const bool stuck = digitalRead(TOUCH_PIN) == HIGH;
+  bool haveTimer = false;
+  uint64_t timerUs = 0;
+  if (stuck) { timerUs = STUCK_PAD_RECHECK_S * 1000000ULL; haveTimer = true; }
+  const uint32_t next = remindersNextAt();
+  if (next && clockValid()) {
+    const uint32_t now = (uint32_t)time(nullptr);
+    uint64_t us = next > now ? (uint64_t)(next - now) * 1000000ULL : 1000000ULL;
+    if (us > REMINDER_MAX_SLEEP_US) us = REMINDER_MAX_SLEEP_US;
+    if (!haveTimer || us < timerUs) { timerUs = us; haveTimer = true; }
   }
+  if (haveTimer) esp_sleep_enable_timer_wakeup(timerUs);
+  if (!stuck) esp_deep_sleep_enable_gpio_wakeup(1ULL << TOUCH_PIN, ESP_GPIO_WAKEUP_GPIO_HIGH);
   esp_deep_sleep_start();
 }
 
@@ -163,6 +179,13 @@ static void handleTouch() {
   }
   if (down && !lastTouch && soundRinging()) {   // Ring my clip: a touch stops it
     soundRingStop();
+    ignoreUntilRelease = true;
+    lastTouch = down;
+    markActivity();
+    return;
+  }
+  if (down && !lastTouch && remindersAlertActive()) {   // a reminder is on the screen: a tap clears it
+    remindersDismiss();
     ignoreUntilRelease = true;
     lastTouch = down;
     markActivity();
@@ -252,9 +275,11 @@ void setup() {
 #endif
   Serial.begin(115200);
   pinMode(TOUCH_PIN, INPUT_PULLDOWN);   // reads "not touched" if the TTP223 isn't wired yet
-  // Woken by the timer = the pad was stuck down when we went to sleep. Check it again
-  // quietly (the screen stays off) and go back to sleep until someone really taps it.
-  if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER) sleepNow();
+  remindersBegin();                     // before the timer check: it needs the list for the next wake
+  // Woken by the timer: either a reminder is due (show it), or the pad was stuck down when we
+  // went to sleep and is checked again (the screen stays off). Anything else: back to sleep.
+  const bool wokeFromTimer = esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER;
+  if (wokeFromTimer && !remindersDue()) sleepNow();
   bool wokeFromTouch = esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_GPIO;
   ignoreUntilRelease = digitalRead(TOUCH_PIN) == HIGH;
 
@@ -263,7 +288,8 @@ void setup() {
   petBegin();
   stateBegin();
   uiBegin();
-  if (!wokeFromTouch) greetStage = GREETING_ENABLED ? 0 : GREET_DONE;   // switched on: start from the top
+  // Switched on: start from the top. A timer wake (a reminder) carries on where it was.
+  if (!wokeFromTouch && !wokeFromTimer) greetStage = GREETING_ENABLED ? 0 : GREET_DONE;
   if (greetStage < GREET_DONE) {
     uiGreeting(greetStage);
     greetShown = greetStage;
@@ -290,6 +316,7 @@ void loop() {
   batteryUpdate();
   bleUpdate();
   wifiLinkLoop();
+  remindersCheck();   // applies a new list from the app, and starts a reminder when one is due
 
   AppState st = stateGet();
   unsigned long now = millis();
@@ -309,6 +336,22 @@ void loop() {
     ringShown = true;
     delay(5);
     return;
+  }
+  // A reminder is due: its message stays on the screen until the pad is tapped (or a minute
+  // passes, see reminders.cpp). Like a ring, it keeps the clip awake while it shows.
+  if (remindersAlertActive() && !st.blePasskey) {
+    lastActivity = now;
+    uiSetContrast(settings.brightness);
+    uiReminder(remindersAlert().text, remindersAlert().at);
+    reminderShown = true;
+    delay(20);
+    return;
+  }
+  if (reminderShown) {   // the reminder is gone: put back whatever was under it
+    reminderShown = false;
+    forceRedraw = true;
+    greetShown = -1;
+    menuRedraw();
   }
   if (ringShown) {   // put back whatever was under it
     ringShown = false;

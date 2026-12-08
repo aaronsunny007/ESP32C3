@@ -1,4 +1,5 @@
 #include "ui.h"
+#include <time.h>
 #include <Wire.h>
 #include <Adafruit_GFX.h>
 #include "config.h"
@@ -908,5 +909,53 @@ void uiRing(unsigned long ms) {
     display.drawBitmap(x + 4 + i * 18, y, ICON_NOTE, 7, 7, SSD1306_WHITE);
   }
   display.setCursor(x, 56); display.print("tap: stop");
+  show();
+}
+
+// A reminder from the app is due: the message in the middle, the time in the header,
+// until the pad is tapped (reminders.cpp ends it).
+void uiReminder(const char *text, uint32_t at) {
+  display.clearDisplay();
+  char hhmm[8] = "";
+  time_t t = (time_t)at;
+  struct tm tmv;
+  gmtime_r(&t, &tmv);   // the clock holds the local time as if it were UTC
+  strftime(hhmm, sizeof(hhmm), "%H:%M", &tmv);
+  menuHeader("Reminder", hhmm);
+  char lines[2][22];
+  int n = wrapLines(text, lines, 2);
+  int y = 22 + (30 - n * 12) / 2;
+  for (int i = 0; i < n; i++) centered(lines[i], y + i * 12);
+  display.setCursor(0, 56);
+  display.print("tap: OK");
+  show();
+}
+
+// Menu -> Reminders: one upcoming reminder per screen (tap = next, hold = back).
+// entry = nullptr when there are none.
+void uiReminderEntry(const char *text, uint32_t at, int index, int total) {
+  display.clearDisplay();
+  if (!text) {
+    menuHeader("Reminders", nullptr);
+    centered("No reminders set", 20);
+    centered("Add them in the", 32);
+    centered("Bag Clip app", 42);
+    show();
+    return;
+  }
+  char right[8];
+  snprintf(right, sizeof(right), "%d/%d", index + 1, total);
+  menuHeader("Reminders", right);
+  char when[24] = "";
+  time_t t = (time_t)at;
+  struct tm tmv;
+  gmtime_r(&t, &tmv);
+  strftime(when, sizeof(when), "%a %d %b %H:%M", &tmv);
+  centered(when, 16);
+  char lines[2][22];
+  int n = wrapLines(text, lines, 2);
+  for (int i = 0; i < n; i++) centered(lines[i], 30 + i * 11);
+  display.setCursor(0, 56);
+  display.print("tap: next hold: back");
   show();
 }
