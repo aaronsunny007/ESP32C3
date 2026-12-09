@@ -81,6 +81,12 @@ class MediaListener : NotificationListenerService() {
         NotificationListenerService.requestRebind(me())
     }
 
+    // Stop the 30 s position tick even if the service goes away without a disconnect callback.
+    override fun onDestroy() {
+        handler.removeCallbacks(tick)
+        super.onDestroy()
+    }
+
     private fun me() = ComponentName(this, MediaListener::class.java)
 
     private fun refreshSessions() {
