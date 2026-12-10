@@ -77,8 +77,16 @@ static void player(void *) {
   for (;;) {
     if (!have) xQueueReceive(queue, &r, portMAX_DELAY);
     have = false;
+    // A sound with no tune (an entry added to the enum without one) plays nothing, rather than
+    // dereferencing a null pointer and crashing the sound task.
+    const Note *tune = r.sound < SND_COUNT ? TUNES[r.sound] : nullptr;
+    if (!tune) {
+      if (r.sound == SND_RING) ringing = false;
+      out(0, 0);
+      continue;
+    }
     do {
-      for (const Note *n = TUNES[r.sound]; n->ms && !have; n++) {
+      for (const Note *n = tune; n->ms && !have; n++) {
         uint16_t on = n->ms >= 60 ? n->ms * 85 / 100 : n->ms;
         out(n->hz, r.duty);
         if (waitOrNew(on, next)) { have = true; break; }
