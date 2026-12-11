@@ -15,12 +15,27 @@ object ArtDither {
     const val SIZE = 32
 
     fun convert(src: Bitmap): ByteArray {
-        val small = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
         val side = minOf(src.width, src.height)
-        val crop = Rect((src.width - side) / 2, (src.height - side) / 2,
+        var srcRect: Rect? = Rect((src.width - side) / 2, (src.height - side) / 2,
             (src.width + side) / 2, (src.height + side) / 2)
-        // Drawing (rather than getPixels on the source) also works for hardware bitmaps.
-        Canvas(small).drawBitmap(src, crop, Rect(0, 0, SIZE, SIZE), Paint(Paint.FILTER_BITMAP_FLAG))
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+        // Halve the square crop step by step until it's close to the target. Each halving
+        // averages neighbouring pixels; a single big jump would sample a few pixels per output
+        // pixel and make the thumbnail noisy. Drawing (rather than getPixels on the source)
+        // also works for hardware bitmaps.
+        var cur: Bitmap? = null
+        var size = side
+        while (size > SIZE * 2) {
+            size /= 2
+            val next = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            Canvas(next).drawBitmap(cur ?: src, srcRect, Rect(0, 0, size, size), paint)
+            cur?.recycle()
+            cur = next
+            srcRect = null
+        }
+        val small = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
+        Canvas(small).drawBitmap(cur ?: src, srcRect, Rect(0, 0, SIZE, SIZE), paint)
+        cur?.recycle()
 
         val px = IntArray(SIZE * SIZE)
         small.getPixels(px, 0, SIZE, 0, 0, SIZE, SIZE)

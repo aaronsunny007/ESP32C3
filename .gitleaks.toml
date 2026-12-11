@@ -1,0 +1,18 @@
+# Secret scan settings (gitleaks). The default rules stay on; these are the known, intentional
+# exceptions only.
+title = "Bag Clip secret scan"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Intentional: the phone app is signed with a debug key that is committed on purpose, so an update installs over the old app (see phone-app/app/build.gradle.kts)."
+# The debug keystore is public by design: it signs only the sideloaded debug app, not a store release.
+paths = [
+  '''phone-app/app/bagclip-debug\.keystore''',
+]
+# Only these two literal lines (the debug keystore's standard passwords), not the whole build script.
+regexes = [
+  '''storePassword = "android"''',
+  '''keyPassword = "android"''',
+]

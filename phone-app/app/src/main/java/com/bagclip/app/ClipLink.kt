@@ -21,6 +21,21 @@ import android.os.Looper
 import android.util.Log
 import java.util.UUID
 
+/** What the screen says about the clip's connection. [text] is shown as-is. */
+enum class ClipState(val text: String) {
+    NOT_SET_UP("Not set up"),
+    NEEDS_PERMISSION("Needs Bluetooth permission"),
+    BLUETOOTH_OFF("Bluetooth is off"),
+    LOOKING("Looking for the clip…"),
+    CONNECTING("Connecting…"),
+    CONNECTED("Connected"),
+    ASLEEP("Clip asleep or out of range"),
+    PAIRING("Pairing: type the PIN shown on the clip"),
+    PAIRING_FAILED("Pairing failed or cancelled. Tap Find my clip to try again"),
+    NOT_A_CLIP("That device isn't a Bag Clip"),
+    ERROR("Can't connect"),
+}
+
 /**
  * The Bluetooth LE connection to the clip. One shared instance for the whole app: the
  * media listener feeds it songs, the screen shows its status.
@@ -31,6 +46,7 @@ import java.util.UUID
 @SuppressLint("MissingPermission")   // every call is guarded by hasPermission() / try-catch
 object ClipLink {
     private const val TAG = "ClipLink"
+    private const val MAX_WRITE_RETRIES = 2
     private fun uuid(n: Int) = UUID.fromString("b4c1a00$n-6f1a-4a8e-9c3e-2f5d7a0e1c00")
     val SERVICE: UUID = uuid(0)
     private val SETTINGS = uuid(2)
@@ -38,6 +54,7 @@ object ClipLink {
     private val NOW = uuid(5)
     private val ART = uuid(6)
     private val BUTTONS = uuid(7)
+    private val REMINDERS = uuid(8)
     private val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
 
     private lateinit var app: Context
@@ -46,18 +63,45 @@ object ClipLink {
     private var gatt: BluetoothGatt? = null
     private var discovered = false            // services found
     private var ready = false                 // services found, bonded, listening for taps
-    private val ops = ArrayDeque<() -> Boolean>()
+
+    /** One GATT operation: [start] returns false if it could not be started. [done] gets the result. */
+    private class Op(val start: () -> Boolean, val done: (Boolean) -> Unit)
+    private val ops = ArrayDeque<Op>()
     private var busy = false
-    private var nowPending: String? = null    // latest song text not yet written
-    private var artPending: ByteArray? = null
+    private var currentDone: ((Boolean) -> Unit)? = null   // callback for the operation in flight
+    // Operations we gave up on (timed out) whose replies may still arrive. Those replies are
+    // ignored so they can't clear the flag for the operation that is running now.
+    private var staleReplies = 0
+
+    /** Latest value for a characteristic that hasn't been acknowledged yet. */
+    private class Outbox(val id: UUID) {
+        var pending: ByteArray? = null     // newest value waiting to be written
+        var sent: ByteArray? = null        // the value in the write currently in flight
+        var tries = 0                      // retries for [pending] so far
+        var queued = false                 // a write op for this characteristic is in the queue
+        fun reset() { pending = null; sent = null; tries = 0; queued = false }
+    }
+    private val nowBox = Outbox(NOW)
+    private val artBox = Outbox(ART)
+    private val remBox = Outbox(REMINDERS)
+
     private var lastNow: String? = null       // what the clip has now (re-sent after reconnecting)
     private var lastArt: ByteArray? = null
+    private var lastReminders: ByteArray? = null
 
     /** Taps on the clip: "toggle", "play", "pause", "next", "prev", "refresh". */
     var onButton: ((String) -> Unit)? = null
-    /** Called whenever [state] or [clipSettings] changes, for the screen. */
+    /** Called whenever [state], [stateText], [tapsAvailable] or [clipSettings] changes, for the screen. */
     var onChange: (() -> Unit)? = null
-    var state = "Not set up"
+    var state = ClipState.NOT_SET_UP
+        private set
+    /** Extra detail after [state], such as an error message. */
+    var stateDetail: String? = null
+        private set
+    /** [state] with its detail, ready to show. */
+    val stateText: String get() = stateDetail?.let { "${state.text}: $it" } ?: state.text
+    /** False if the clip accepted the connection but won't send taps (its tap channel couldn't be switched on). */
+    var tapsAvailable = true
         private set
     var clipSettings: String? = null           // "brightness=200;dim=8;sleep=5;scroll=3;art=1;sound=2"
         private set
@@ -84,10 +128,11 @@ object ClipLink {
     private fun adapter(): BluetoothAdapter? =
         (app.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
 
-    private fun setState(s: String) {
-        if (s == state) return
+    private fun setState(s: ClipState, detail: String? = null) {
+        if (s == state && detail == stateDetail) return
         state = s
-        Log.i(TAG, s)
+        stateDetail = detail
+        Log.i(TAG, stateText)
         onChange?.invoke()
     }
 
@@ -102,23 +147,22 @@ object ClipLink {
     }
 
     fun forget() {
-        val addr = address
         prefs.edit().remove("address").apply()
         close()
-        setState("Not set up")
+        setState(ClipState.NOT_SET_UP)
         // Removing the pairing needs a hidden API, so the screen asks the user to do it
         // in Bluetooth settings if they want to pair a different clip.
-        Log.i(TAG, "forgot $addr")
+        Log.i(TAG, "forgot the clip")
     }
 
     /** Connects (and keeps reconnecting in the background) to the saved clip. */
     fun connect() {
         if (gatt != null) return
-        val addr = address ?: return setState("Not set up")
-        if (!hasPermission()) return setState("Needs Bluetooth permission")
+        val addr = address ?: return setState(ClipState.NOT_SET_UP)
+        if (!hasPermission()) return setState(ClipState.NEEDS_PERMISSION)
         val ad = adapter()
-        if (ad == null || !ad.isEnabled) return setState("Bluetooth is off")
-        setState("Looking for the clip…")
+        if (ad == null || !ad.isEnabled) return setState(ClipState.BLUETOOTH_OFF)
+        setState(ClipState.LOOKING)
         try {
             val dev = ad.getRemoteDevice(addr)
             // autoConnect = true: Android waits in the background and connects whenever the
@@ -126,7 +170,7 @@ object ClipLink {
             gatt = dev.connectGatt(app, true, callback, BluetoothDevice.TRANSPORT_LE)
         } catch (e: Exception) {
             Log.w(TAG, "connectGatt", e)
-            setState("Can't connect: ${e.message}")
+            setState(ClipState.ERROR, e.message)
         }
     }
 
@@ -135,10 +179,13 @@ object ClipLink {
         ready = false
         ops.clear()
         busy = false
+        currentDone = null
+        staleReplies = 0
         // Forget half-sent updates too, or the next song would think it's "already queued"
         // and never be sent. lastNow/lastArt are re-sent after reconnecting.
-        nowPending = null
-        artPending = null
+        nowBox.reset()
+        artBox.reset()
+        remBox.reset()
         main.removeCallbacks(watchdog)
         main.removeCallbacks(mtuTimeout)
         try { gatt?.close() } catch (_: SecurityException) {}
@@ -155,7 +202,7 @@ object ClipLink {
             BluetoothAdapter.ACTION_STATE_CHANGED -> {
                 when (i.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1)) {
                     BluetoothAdapter.STATE_ON -> connect()
-                    BluetoothAdapter.STATE_OFF -> { close(); setState("Bluetooth is off") }
+                    BluetoothAdapter.STATE_OFF -> { close(); setState(ClipState.BLUETOOTH_OFF) }
                 }
             }
             BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
@@ -164,9 +211,9 @@ object ClipLink {
                 else @Suppress("DEPRECATION") i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
                 if (dev?.address != address) return
                 when (i.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, -1)) {
-                    BluetoothDevice.BOND_BONDING -> setState("Pairing: type the PIN shown on the clip")
+                    BluetoothDevice.BOND_BONDING -> setState(ClipState.PAIRING)
                     BluetoothDevice.BOND_BONDED -> if (discovered && !ready) startSession()
-                    BluetoothDevice.BOND_NONE -> if (!ready) setState("Pairing failed or cancelled. Tap Find my clip to try again")
+                    BluetoothDevice.BOND_NONE -> if (!ready) setState(ClipState.PAIRING_FAILED)
                 }
             }
         }
@@ -178,18 +225,21 @@ object ClipLink {
     fun sendNowPlaying(text: String) {
         lastNow = text
         if (!ready) return
-        val queued = nowPending != null
-        nowPending = text
-        if (!queued) enqueue { nowPending?.let { nowPending = null; write(NOW, it.toByteArray()) } ?: false }
+        post(nowBox, text.toByteArray())
     }
 
     /** 128-byte thumbnail from [ArtDither], or an empty array for "no art". */
     fun sendArt(bytes: ByteArray) {
         lastArt = bytes
         if (!ready) return
-        val queued = artPending != null
-        artPending = bytes
-        if (!queued) enqueue { artPending?.let { artPending = null; write(ART, it) } ?: false }
+        post(artBox, bytes)
+    }
+
+    /** The upcoming reminders: "<clock seconds>|<message>" lines (see Reminders.syncToClip). Sent again on every reconnect. */
+    fun sendReminders(bytes: ByteArray) {
+        lastReminders = bytes
+        if (!ready) return
+        post(remBox, bytes)
     }
 
     /** Ring my clip: it beeps loudly (even with its sound off) until tapped, or [on] = false stops it. */
@@ -207,12 +257,23 @@ object ClipLink {
 
     // ---------- GATT plumbing ----------
 
-    private fun enqueue(op: () -> Boolean) {
-        ops.addLast(op)
+    /** Adds an operation to the queue. [done] gets whether it succeeded (false if it never started). */
+    private fun enqueue(done: (Boolean) -> Unit = {}, start: () -> Boolean) {
+        ops.addLast(Op(start, done))
         drive()
     }
 
-    private val watchdog = Runnable { Log.w(TAG, "operation timed out"); busy = false; drive() }
+    private val watchdog = Runnable {
+        Log.w(TAG, "operation timed out")
+        if (busy) {
+            staleReplies++        // its reply may still arrive later; ignore it then
+            busy = false
+            val done = currentDone
+            currentDone = null
+            done?.invoke(false)
+        }
+        drive()
+    }
 
     // If the phone never answers the MTU request, carry on with service discovery anyway
     // instead of sitting on "Connecting…".
@@ -224,18 +285,58 @@ object ClipLink {
 
     private fun drive() {
         while (!busy && ops.isNotEmpty()) {
-            val started = try { ops.removeFirst().invoke() } catch (e: SecurityException) { false }
+            val op = ops.removeFirst()
+            val started = try { op.start() } catch (e: SecurityException) { false }
             if (started) {
                 busy = true
+                currentDone = op.done
+                main.removeCallbacks(watchdog)
                 main.postDelayed(watchdog, 10_000)
+            } else {
+                op.done(false)
             }
         }
     }
 
-    private fun opDone() {
+    private fun opDone(ok: Boolean) {
+        if (staleReplies > 0) { staleReplies--; return }
         main.removeCallbacks(watchdog)
         busy = false
+        val done = currentDone
+        currentDone = null
+        done?.invoke(ok)
         drive()
+    }
+
+    /** Sends [bytes] as the newest value for [box]. Older values still waiting are replaced. */
+    private fun post(box: Outbox, bytes: ByteArray) {
+        box.pending = bytes
+        box.tries = 0
+        flush(box)
+    }
+
+    private fun flush(box: Outbox) {
+        if (box.queued || box.pending == null) return
+        box.queued = true
+        // Sends whatever is newest when the operation actually starts.
+        enqueue(done = { ok -> finishWrite(box, ok) }) {
+            val bytes = box.pending
+            if (bytes == null) false else {
+                box.sent = bytes
+                write(box.id, bytes)
+            }
+        }
+    }
+
+    private fun finishWrite(box: Outbox, ok: Boolean) {
+        box.queued = false
+        val pending = box.pending ?: return
+        when {
+            ok && pending === box.sent -> box.pending = null           // delivered
+            ok -> { box.tries = 0; flush(box) }                        // a newer value arrived meanwhile
+            box.tries < MAX_WRITE_RETRIES -> { box.tries++; flush(box) }
+            else -> { Log.w(TAG, "giving up on a write to ${box.id}"); box.pending = null }
+        }
     }
 
     private fun char(id: UUID): BluetoothGattCharacteristic? = gatt?.getService(SERVICE)?.getCharacteristic(id)
@@ -279,19 +380,25 @@ object ClipLink {
     private fun startSession() {
         val g = gatt ?: return
         if (g.device.bondState != BluetoothDevice.BOND_BONDED) {
-            setState("Pairing: type the PIN shown on the clip")
+            setState(ClipState.PAIRING)
             g.device.createBond()
             return   // continues from the BOND_BONDED broadcast
         }
-        enqueue { enableTapNotifications() }
+        enqueue(done = { ok ->
+            // Without this the clip still works for songs, but taps and their warning matter to the user.
+            tapsAvailable = ok
+            if (!ok) Log.w(TAG, "tap notifications not available")
+            onChange?.invoke()
+        }) { enableTapNotifications() }
         enqueue { read(SETTINGS) }
         enqueue {
             ready = true
-            setState("Connected")
+            setState(ClipState.CONNECTED)
             // No requestConnectionPriority here: the clip asks for its own slow, low-power
             // connection after pairing, and a request from the phone would override it.
             lastNow?.let { sendNowPlaying(it) }
             lastArt?.let { sendArt(it) }
+            lastReminders?.let { sendReminders(it) }
             onButton?.invoke("refresh")   // the listener sends a fresh update
             false
         }
@@ -302,12 +409,12 @@ object ClipLink {
             main.post {
                 if (g != gatt) return@post
                 if (newState == BluetoothProfile.STATE_CONNECTED) {
-                    setState("Connecting…")
+                    setState(ClipState.CONNECTING)
                     busy = true
                     main.postDelayed(mtuTimeout, 5_000)
                     if (!g.requestMtu(247)) { main.removeCallbacks(mtuTimeout); busy = false; g.discoverServices() }
                 } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
-                    setState(if (address == null) "Not set up" else "Clip asleep or out of range")
+                    setState(if (address == null) ClipState.NOT_SET_UP else ClipState.ASLEEP)
                     reconnectSoon()
                 }
             }
@@ -326,7 +433,7 @@ object ClipLink {
             main.post {
                 if (g != gatt) return@post
                 if (g.getService(SERVICE) == null) {
-                    setState("That device isn't a Bag Clip")
+                    setState(ClipState.NOT_A_CLIP)
                     return@post
                 }
                 discovered = true
@@ -337,12 +444,12 @@ object ClipLink {
         override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
             main.post {
                 if (status != BluetoothGatt.GATT_SUCCESS) Log.w(TAG, "write ${c.uuid} failed: $status")
-                opDone()
+                opDone(status == BluetoothGatt.GATT_SUCCESS)
             }
         }
 
         override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) {
-            main.post { opDone() }
+            main.post { opDone(status == BluetoothGatt.GATT_SUCCESS) }
         }
 
         override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray, status: Int) {
@@ -369,11 +476,12 @@ object ClipLink {
     }
 
     private fun gotRead(id: UUID, value: ByteArray, status: Int) {
-        if (status == BluetoothGatt.GATT_SUCCESS && id == SETTINGS) {
+        val ok = status == BluetoothGatt.GATT_SUCCESS
+        if (ok && id == SETTINGS) {
             clipSettings = String(value)
             onChange?.invoke()
         }
-        opDone()
+        opDone(ok)
     }
 
     private fun gotNotify(id: UUID, value: ByteArray) {

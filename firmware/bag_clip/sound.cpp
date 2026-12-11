@@ -46,10 +46,12 @@ static const Note T_PREVIEW[]  = {{N_C7, 80}, {N_E7, 140}, END};
 static const Note T_RING[]     = {{N_E7, 60}, {N_A7, 60}, {N_E7, 60}, {N_A7, 60}, {N_E7, 60}, {N_A7, 60},
                                   {N_E7, 60}, {N_A7, 60}, {0, 450}, END};
 
+static const Note T_REMINDER[] = {{N_E7, 90}, {0, 70}, {N_E7, 90}, {0, 70}, {N_A7, 200}, END};
+
 static const Note *const TUNES[SND_COUNT] = {
   T_SILENCE, T_TAP, T_NEXT, T_PREV, T_OPEN, T_BACK, T_BIRTHDAY, T_HAT_POP, T_FROM,
   T_JUMP, T_SNACK, T_MILESTONE, T_GAME_OVER, T_NEW_BEST, T_FEED, T_FULL, T_HUNGRY,
-  T_GIGGLE, T_BATT_WARN, T_BATT_LOW, T_POWER_OFF, T_PREVIEW, T_RING,
+  T_GIGGLE, T_BATT_WARN, T_BATT_LOW, T_POWER_OFF, T_PREVIEW, T_RING, T_REMINDER,
 };
 
 struct Request { uint8_t sound; uint16_t duty; };
@@ -75,8 +77,16 @@ static void player(void *) {
   for (;;) {
     if (!have) xQueueReceive(queue, &r, portMAX_DELAY);
     have = false;
+    // A sound with no tune (an entry added to the enum without one) plays nothing, rather than
+    // dereferencing a null pointer and crashing the sound task.
+    const Note *tune = r.sound < SND_COUNT ? TUNES[r.sound] : nullptr;
+    if (!tune) {
+      if (r.sound == SND_RING) ringing = false;
+      out(0, 0);
+      continue;
+    }
     do {
-      for (const Note *n = TUNES[r.sound]; n->ms && !have; n++) {
+      for (const Note *n = tune; n->ms && !have; n++) {
         uint16_t on = n->ms >= 60 ? n->ms * 85 / 100 : n->ms;
         out(n->hz, r.duty);
         if (waitOrNew(on, next)) { have = true; break; }

@@ -31,6 +31,7 @@ enum Sound : uint8_t {
   SND_POWER_OFF,
   SND_PREVIEW,     // Sound menu: how loud the new level is
   SND_RING,        // Ring my clip
+  SND_REMINDER,    // a reminder from the app is due: three short chirps
   SND_COUNT
 };
 

@@ -282,6 +282,11 @@ Service `b4c1a000-6f1a-4a8e-9c3e-2f5d7a0e1c00`. All characteristics need the PIN
 | `b4c1a006…` Album art | phone → clip | exactly 128 bytes: 32×32, 1 bit per pixel, rows top to bottom, MSB = leftmost, 1 = lit. An empty write (0 bytes) clears the art; longer writes are rejected |
 | `b4c1a007…` Buttons | clip → phone (notify) | `toggle`, `next`, `prev`, `refresh` when the pad is tapped. Subscribing marks the app as linked |
 | `b4c1a001…` Wi-Fi | read / write | Wi-Fi mode only: `add` ⏎ `SSID` ⏎ `password`, or `del` ⏎ `SSID` |
+| `b4c1a008…` Reminders | phone → clip | The whole list, one `<clock seconds>|<message>|<repeat minutes>|<sound 1 or 0>` per line (up to 8 lines; message up to 24 ASCII characters, no `|`; repeat 0 = once, otherwise 5 to 525600). Clock seconds are the phone's local time, as for `time=`. Send the list again after every change and on every connect. Up to 512 bytes |
+
+### Reminders
+
+The app sets reminders with a date, a time, a short message, an optional "beep on the clip" tick (on by default) and an optional "repeat every N minutes/hours/days" (5 minutes to 1 year). The clip keeps the list in flash, so it works without the phone. When one is due, and it has sound on, it beeps (`SND_REMINDER`, repeated every 1.2 s for 5 s, follows Menu → Sound) and shows the message until the pad is tapped (or after a minute). A repeating one then moves on to its next time and stays in the list; a one-off is marked fired. It wakes from deep sleep for the next one (a timer, at most once a day). A reminder more than 5 minutes overdue when the list arrives is marked done without a beep (a repeating one just moves on to its next time). Menu → Reminders shows the upcoming ones. The phone shows its own notification at the same time, and moves a repeating reminder on to its next time too. The list is stored in flash under `list2`/`n2` (namespace `reminders`), so a list saved by the 3.3 firmware is ignored until the app sends it again. Lines sent as the older two fields are read as once, with sound on.
 
 ### Browser settings page (optional)
 

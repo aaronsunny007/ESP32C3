@@ -36,6 +36,8 @@ android {
         }
         release {
             isMinifyEnabled = false
+            // The APK CI publishes: not debuggable, so adb's run-as can't read its data.
+            isDebuggable = false
             signingConfig = signingConfigs.getByName("debug")
         }
     }
