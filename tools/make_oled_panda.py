@@ -2,7 +2,7 @@
 """Draws the power-on greeting for the 0.96" OLED and writes firmware/bag_clip/greeting_img.h.
 
 What the clip shows at switch-on (one tap moves to the next step):
-  1. Panda wearing its cap, "Hpy bday" / "Kusuma."
+  1. Panda wearing its cap, "Happy" / "birthday" / "Kusuma."
   2. Tap: the panda's paw reaches up, takes the cap off and lifts it away (animation)
   3. Panda without the cap, "From your" / "lovely" / "panda"
   4. Tap: the normal clip screens
@@ -27,7 +27,7 @@ from png_to_bitmap import to_array
 
 # ============================== EDIT HERE ==============================
 
-SCREEN_1_LINES = ["Hpy bday", "Kusuma."]
+SCREEN_1_LINES = ["Happy", "birthday", "Kusuma."]
 SCREEN_2_LINES = ["From your", "lovely", "panda"]
 
 # The cap animation, step by step. Positions are in the 256x256 drawing space of the
