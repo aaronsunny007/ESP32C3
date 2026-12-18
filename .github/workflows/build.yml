@@ -85,6 +85,66 @@ jobs:
           name: bag-clip-app
           path: phone-app/app/build/outputs/apk/release/app-release.apk
 
+  # "My petPanda": the React Native app in phone-app-rn/ (Expo). Same package name and
+  # signing key as the old app above, so it installs over it. Release build: the JS is
+  # bundled into the APK, no dev server needed.
+  android-app-rn:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # publishes the APK on the "app-latest" pre-release
+    defaults:
+      run:
+        working-directory: phone-app-rn
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: phone-app-rn/package-lock.json
+
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3  # v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck and tests
+        run: |
+          npx tsc --noEmit
+          npx jest --ci
+
+      - name: Generate the Android project
+        run: npx expo prebuild -p android --no-install --clean
+
+      - name: Build APK
+        working-directory: phone-app-rn/android
+        # arm64 only: every recent phone (the Pixel included) and a third of the size
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: my-petpanda-app
+          path: phone-app-rn/android/app/build/outputs/apk/release/app-release.apk
+
+      # A plain .apk link for the phone (artifacts always come zipped):
+      # https://github.com/aaronsunny007/ESP32C3/releases/download/app-latest/my-petpanda.apk
+      # Replaced by every push, so the link always gives the newest build.
+      - name: Publish the APK on the app-latest pre-release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk my-petpanda.apk
+          gh release delete app-latest --yes --cleanup-tag || true
+          gh release create app-latest my-petpanda.apk --target "$GITHUB_SHA" --prerelease \
+            --title "My petPanda (latest build)" \
+            --notes "Built from ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}. Tap my-petpanda.apk on the phone to install it over the old Bag Clip app."
+
+
   secret-scan:
     runs-on: ubuntu-latest
     steps:

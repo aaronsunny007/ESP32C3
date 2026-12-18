@@ -1,0 +1,1313 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-30T05:28:18+00:00",
+  "title": "Design System: My petPanda",
+  "extensions": {
+    "colorMeta": {
+      "background": {
+        "role": "neutral",
+        "displayName": "Kora Cotton",
+        "canonical": "#E8E3D8",
+        "oklch": "oklch(91.7% 0.016 86)",
+        "tonalRamp": [
+          "#0D0B08",
+          "#272520",
+          "#45423B",
+          "#656158",
+          "#868279",
+          "#A8A59D",
+          "#CCC9C2",
+          "#F1EEE9"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Pressed Kora",
+        "canonical": "#F3F0E8",
+        "oklch": "oklch(95.5% 0.011 90)",
+        "tonalRamp": [
+          "#0C0B09",
+          "#262521",
+          "#44423D",
+          "#63615B",
+          "#85827B",
+          "#A7A59F",
+          "#CBC9C4",
+          "#F0EEEA"
+        ]
+      },
+      "surface-container": {
+        "role": "neutral",
+        "displayName": "Fold Shadow",
+        "canonical": "#DDD7CA",
+        "oklch": "oklch(88.0% 0.019 86)",
+        "tonalRamp": [
+          "#0D0B07",
+          "#28251F",
+          "#454239",
+          "#666156",
+          "#878277",
+          "#A9A59B",
+          "#CCC9C1",
+          "#F1EEE8"
+        ]
+      },
+      "surface-high": {
+        "role": "neutral",
+        "displayName": "Deep Fold",
+        "canonical": "#D1CABB",
+        "oklch": "oklch(84.1% 0.022 86)",
+        "tonalRamp": [
+          "#0D0B06",
+          "#28251D",
+          "#464138",
+          "#666154",
+          "#888275",
+          "#AAA499",
+          "#CDC9BF",
+          "#F2EEE7"
+        ]
+      },
+      "on-surface": {
+        "role": "neutral",
+        "displayName": "Iron-Black",
+        "canonical": "#1E1B22",
+        "oklch": "oklch(22.9% 0.014 305)",
+        "tonalRamp": [
+          "#0C0A0E",
+          "#262429",
+          "#434147",
+          "#635F67",
+          "#848089",
+          "#A6A3AB",
+          "#CAC8CE",
+          "#EFEDF2"
+        ]
+      },
+      "on-surface-variant": {
+        "role": "neutral",
+        "displayName": "Faded Iron",
+        "canonical": "#4A4650",
+        "oklch": "oklch(40.2% 0.017 304)",
+        "tonalRamp": [
+          "#0C0A0E",
+          "#26242A",
+          "#434048",
+          "#635F69",
+          "#84808A",
+          "#A7A3AC",
+          "#CAC7CF",
+          "#EFEDF3"
+        ]
+      },
+      "outline": {
+        "role": "neutral",
+        "displayName": "Thread",
+        "canonical": "#77737D",
+        "oklch": "oklch(56.2% 0.016 304)",
+        "tonalRamp": [
+          "#0C0A0E",
+          "#262429",
+          "#434048",
+          "#635F68",
+          "#84808A",
+          "#A6A3AC",
+          "#CAC8CF",
+          "#EFEDF3"
+        ]
+      },
+      "outline-variant": {
+        "role": "neutral",
+        "displayName": "Pale Thread",
+        "canonical": "#C4BEB1",
+        "oklch": "oklch(80.3% 0.019 86)",
+        "tonalRamp": [
+          "#0D0B07",
+          "#28251E",
+          "#454239",
+          "#666156",
+          "#878277",
+          "#A9A59B",
+          "#CDC9C0",
+          "#F1EEE7"
+        ]
+      },
+      "primary": {
+        "role": "primary",
+        "displayName": "Indigo Ink",
+        "canonical": "#233C7A",
+        "oklch": "oklch(37.3% 0.110 265)",
+        "tonalRamp": [
+          "#030921",
+          "#142347",
+          "#2B4070",
+          "#445F9B",
+          "#6481C0",
+          "#8BA4DC",
+          "#B3C9F8",
+          "#DDEFFF"
+        ]
+      },
+      "on-primary": {
+        "role": "primary",
+        "displayName": "On Indigo",
+        "canonical": "#F4F2EC",
+        "oklch": "oklch(96.1% 0.008 91)",
+        "tonalRamp": [
+          "#0C0B09",
+          "#262522",
+          "#43423E",
+          "#63615C",
+          "#84827D",
+          "#A6A5A1",
+          "#CAC9C5",
+          "#EFEEEB"
+        ]
+      },
+      "primary-container": {
+        "role": "primary",
+        "displayName": "Indigo Wash",
+        "canonical": "#D9DFF2",
+        "oklch": "oklch(90.5% 0.027 272)",
+        "tonalRamp": [
+          "#090B11",
+          "#22252E",
+          "#3E424D",
+          "#5C6170",
+          "#7D8292",
+          "#A0A5B3",
+          "#C5C9D5",
+          "#EBEEF8"
+        ]
+      },
+      "on-primary-container": {
+        "role": "primary",
+        "displayName": "On Indigo Wash",
+        "canonical": "#14244D",
+        "oklch": "oklch(27.2% 0.079 265)",
+        "tonalRamp": [
+          "#040A1B",
+          "#19243D",
+          "#324163",
+          "#4D608B",
+          "#6D82AF",
+          "#93A5CD",
+          "#BAC9EB",
+          "#E2EFFF"
+        ]
+      },
+      "bar": {
+        "role": "primary",
+        "displayName": "Bag Indigo",
+        "canonical": "#233C7A",
+        "oklch": "oklch(37.3% 0.110 265)",
+        "tonalRamp": [
+          "#030921",
+          "#142347",
+          "#2B4070",
+          "#445F9B",
+          "#6481C0",
+          "#8BA4DC",
+          "#B3C9F8",
+          "#DDEFFF"
+        ]
+      },
+      "on-bar": {
+        "role": "primary",
+        "displayName": "On Bag Indigo",
+        "canonical": "#F4F2EC",
+        "oklch": "oklch(96.1% 0.008 91)",
+        "tonalRamp": [
+          "#0C0B09",
+          "#262522",
+          "#43423E",
+          "#63615C",
+          "#84827D",
+          "#A6A5A1",
+          "#CAC9C5",
+          "#EFEEEB"
+        ]
+      },
+      "bar-print": {
+        "role": "primary",
+        "displayName": "Resist White",
+        "canonical": "#E3E6EE",
+        "oklch": "oklch(92.5% 0.011 270)",
+        "tonalRamp": [
+          "#0A0B0E",
+          "#242529",
+          "#404247",
+          "#5F6167",
+          "#808289",
+          "#A3A5AB",
+          "#C7C9CE",
+          "#EDEEF2"
+        ]
+      },
+      "connected": {
+        "role": "secondary",
+        "displayName": "Bamboo Green",
+        "canonical": "#2F6B3F",
+        "oklch": "oklch(47.6% 0.094 150)",
+        "tonalRamp": [
+          "#001002",
+          "#0A2D15",
+          "#214D2C",
+          "#396F46",
+          "#5A9166",
+          "#84B38D",
+          "#AED5B5",
+          "#D9F8DF"
+        ]
+      },
+      "connected-container": {
+        "role": "secondary",
+        "displayName": "Bamboo Wash",
+        "canonical": "#D3E8D5",
+        "oklch": "oklch(91.0% 0.034 148)",
+        "tonalRamp": [
+          "#070D07",
+          "#1E281F",
+          "#39463A",
+          "#566657",
+          "#768878",
+          "#9AAA9C",
+          "#C0CDC1",
+          "#E7F2E8"
+        ]
+      },
+      "on-connected-container": {
+        "role": "secondary",
+        "displayName": "On Bamboo Wash",
+        "canonical": "#123A1E",
+        "oklch": "oklch(31.2% 0.067 150)",
+        "tonalRamp": [
+          "#020F05",
+          "#142B1A",
+          "#2D4A33",
+          "#476B4F",
+          "#678D6F",
+          "#8EAF94",
+          "#B6D2BB",
+          "#E0F5E3"
+        ]
+      },
+      "madder": {
+        "role": "secondary",
+        "displayName": "Madder Red",
+        "canonical": "#A8322A",
+        "oklch": "oklch(49.4% 0.155 28)",
+        "tonalRamp": [
+          "#230000",
+          "#4A0605",
+          "#751F19",
+          "#A3372F",
+          "#CA5B4F",
+          "#E7867A",
+          "#FFB1A5",
+          "#FFDCD2"
+        ]
+      },
+      "madder-container": {
+        "role": "secondary",
+        "displayName": "Madder Wash",
+        "canonical": "#F6D9D4",
+        "oklch": "oklch(90.8% 0.033 29)",
+        "tonalRamp": [
+          "#110907",
+          "#2F211F",
+          "#4F3D3A",
+          "#725B57",
+          "#947C78",
+          "#B59F9C",
+          "#D7C4C1",
+          "#F9EBE8"
+        ]
+      },
+      "on-madder-container": {
+        "role": "secondary",
+        "displayName": "On Madder Wash",
+        "canonical": "#4E100B",
+        "oklch": "oklch(28.3% 0.093 29)",
+        "tonalRamp": [
+          "#1B0302",
+          "#3D1814",
+          "#63322B",
+          "#8C4D44",
+          "#B06E64",
+          "#CF948B",
+          "#EDBBB3",
+          "#FFE4DD"
+        ]
+      },
+      "turmeric": {
+        "role": "tertiary",
+        "displayName": "Turmeric",
+        "canonical": "#8A5A00",
+        "oklch": "oklch(50.8% 0.108 73)",
+        "tonalRamp": [
+          "#180600",
+          "#381E00",
+          "#5C3900",
+          "#83570C",
+          "#A67837",
+          "#C59D68",
+          "#E5C398",
+          "#FFEAC8"
+        ]
+      },
+      "turmeric-container": {
+        "role": "tertiary",
+        "displayName": "Turmeric Wash",
+        "canonical": "#F7E3B5",
+        "oklch": "oklch(92.1% 0.064 87)",
+        "tonalRamp": [
+          "#110A00",
+          "#2D240C",
+          "#4D4022",
+          "#705F39",
+          "#918059",
+          "#B2A482",
+          "#D4C8AC",
+          "#F7EED7"
+        ]
+      },
+      "on-turmeric-container": {
+        "role": "tertiary",
+        "displayName": "On Turmeric Wash",
+        "canonical": "#3A2600",
+        "oklch": "oklch(28.6% 0.059 79)",
+        "tonalRamp": [
+          "#120901",
+          "#2F230E",
+          "#4F3F25",
+          "#725E3D",
+          "#957F5D",
+          "#B5A285",
+          "#D7C7AE",
+          "#F9EDD9"
+        ]
+      },
+      "stamp-ink": {
+        "role": "neutral",
+        "displayName": "Stamp Ink",
+        "canonical": "#1E1B22",
+        "oklch": "oklch(22.9% 0.014 305)",
+        "tonalRamp": [
+          "#0C0A0E",
+          "#262429",
+          "#434147",
+          "#635F67",
+          "#848089",
+          "#A6A3AB",
+          "#CAC8CE",
+          "#EFEDF2"
+        ]
+      },
+      "stamp-offset": {
+        "role": "secondary",
+        "displayName": "Offset Block Ink",
+        "canonical": "#A8322A",
+        "oklch": "oklch(49.4% 0.155 28)",
+        "tonalRamp": [
+          "#230000",
+          "#4A0605",
+          "#751F19",
+          "#A3372F",
+          "#CA5B4F",
+          "#E7867A",
+          "#FFB1A5",
+          "#FFDCD2"
+        ]
+      },
+      "scrim": {
+        "role": "neutral",
+        "displayName": "Scrim",
+        "canonical": "rgba(17, 14, 22, 0.62)"
+      },
+      "case-front": {
+        "role": "neutral",
+        "displayName": "Case Front",
+        "canonical": "#FBFBF8",
+        "oklch": "oklch(98.7% 0.004 106)",
+        "tonalRamp": [
+          "#0B0B0A",
+          "#252524",
+          "#424240",
+          "#61615F",
+          "#828280",
+          "#A5A5A3",
+          "#C9C9C7",
+          "#EEEEED"
+        ],
+        "note": "The physical clip; drawn as it is."
+      },
+      "case-front-edge": {
+        "role": "neutral",
+        "displayName": "Case Front Edge",
+        "canonical": "#D6D4CC",
+        "oklch": "oklch(86.9% 0.011 95)",
+        "tonalRamp": [
+          "#0C0B09",
+          "#262521",
+          "#43423D",
+          "#63615B",
+          "#84827C",
+          "#A6A59F",
+          "#CAC9C4",
+          "#EFEEEA"
+        ],
+        "note": "The physical clip; drawn as it is."
+      },
+      "case-back": {
+        "role": "neutral",
+        "displayName": "Case Back",
+        "canonical": "#17151B",
+        "oklch": "oklch(20.1% 0.012 301)",
+        "tonalRamp": [
+          "#0B0B0D",
+          "#262428",
+          "#434146",
+          "#626067",
+          "#838188",
+          "#A6A4AA",
+          "#CAC8CD",
+          "#EFEEF2"
+        ],
+        "note": "The physical clip; drawn as it is."
+      },
+      "case-rim": {
+        "role": "neutral",
+        "displayName": "Case Rim",
+        "canonical": "#17151B",
+        "oklch": "oklch(20.1% 0.012 301)",
+        "tonalRamp": [
+          "#0B0B0D",
+          "#262428",
+          "#434146",
+          "#626067",
+          "#838188",
+          "#A6A4AA",
+          "#CAC8CD",
+          "#EFEEF2"
+        ],
+        "note": "The physical clip; drawn as it is."
+      },
+      "oled-glass": {
+        "role": "neutral",
+        "displayName": "OLED Glass",
+        "canonical": "#07080B",
+        "oklch": "oklch(13.5% 0.007 269)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#242527",
+          "#414245",
+          "#606165",
+          "#818286",
+          "#A3A5A9",
+          "#C8C9CC",
+          "#EDEEF1"
+        ],
+        "note": "The physical clip; drawn as it is."
+      },
+      "oled-pixel": {
+        "role": "neutral",
+        "displayName": "OLED Pixel",
+        "canonical": "#EAF1FF",
+        "oklch": "oklch(95.7% 0.020 264)",
+        "tonalRamp": [
+          "#090B0F",
+          "#22252C",
+          "#3E424B",
+          "#5C616C",
+          "#7D828E",
+          "#A0A5AF",
+          "#C5C9D2",
+          "#EBEFF5"
+        ],
+        "note": "Firmware-exact OLED content. Not themeable: the same value in both themes."
+      },
+      "dark-background": {
+        "role": "neutral",
+        "displayName": "Indigo Dabu",
+        "canonical": "#16234D",
+        "oklch": "oklch(27.1% 0.079 268)",
+        "tonalRamp": [
+          "#050A1B",
+          "#1A243E",
+          "#344163",
+          "#4F608B",
+          "#6F81AF",
+          "#94A4CD",
+          "#BBC9EB",
+          "#E3EEFF"
+        ]
+      },
+      "dark-surface": {
+        "role": "neutral",
+        "displayName": "Pressed Kora (indigo dabu)",
+        "canonical": "#1C2B5C",
+        "oklch": "oklch(30.6% 0.090 268)",
+        "tonalRamp": [
+          "#04091D",
+          "#192341",
+          "#324067",
+          "#4D5F91",
+          "#6D81B5",
+          "#92A4D2",
+          "#B9C9EF",
+          "#E2EEFF"
+        ]
+      },
+      "dark-surface-container": {
+        "role": "neutral",
+        "displayName": "Fold Shadow (indigo dabu)",
+        "canonical": "#233468",
+        "oklch": "oklch(34.1% 0.093 268)",
+        "tonalRamp": [
+          "#04091E",
+          "#182342",
+          "#314069",
+          "#4C5F93",
+          "#6C80B7",
+          "#91A4D4",
+          "#B8C9F1",
+          "#E1EEFF"
+        ]
+      },
+      "dark-surface-high": {
+        "role": "neutral",
+        "displayName": "Deep Fold (indigo dabu)",
+        "canonical": "#2C3F7A",
+        "oklch": "oklch(38.5% 0.103 268)",
+        "tonalRamp": [
+          "#040920",
+          "#172345",
+          "#2F3F6D",
+          "#4A5E97",
+          "#6A80BC",
+          "#8FA4D8",
+          "#B7C8F5",
+          "#E0EEFF"
+        ]
+      },
+      "dark-on-surface": {
+        "role": "neutral",
+        "displayName": "Iron-Black (indigo dabu)",
+        "canonical": "#EEEAE0",
+        "oklch": "oklch(93.7% 0.014 89)",
+        "tonalRamp": [
+          "#0C0B08",
+          "#272520",
+          "#44423B",
+          "#646159",
+          "#85827A",
+          "#A8A59D",
+          "#CBC9C3",
+          "#F0EEE9"
+        ]
+      },
+      "dark-on-surface-variant": {
+        "role": "neutral",
+        "displayName": "Faded Iron (indigo dabu)",
+        "canonical": "#C5C8DC",
+        "oklch": "oklch(83.7% 0.028 279)",
+        "tonalRamp": [
+          "#0A0B11",
+          "#23242E",
+          "#3F414E",
+          "#5E6070",
+          "#7F8192",
+          "#A2A4B3",
+          "#C6C8D5",
+          "#ECEEF8"
+        ]
+      },
+      "dark-outline": {
+        "role": "neutral",
+        "displayName": "Thread (indigo dabu)",
+        "canonical": "#8E95B8",
+        "oklch": "oklch(67.6% 0.052 276)",
+        "tonalRamp": [
+          "#080A16",
+          "#212435",
+          "#3C4058",
+          "#595F7D",
+          "#7A80A0",
+          "#9EA3BF",
+          "#C3C8DF",
+          "#E9EDFF"
+        ]
+      },
+      "dark-outline-variant": {
+        "role": "neutral",
+        "displayName": "Pale Thread (indigo dabu)",
+        "canonical": "#3E5090",
+        "oklch": "oklch(44.9% 0.107 270)",
+        "tonalRamp": [
+          "#040821",
+          "#182246",
+          "#313F6E",
+          "#4B5D9A",
+          "#6B7FBE",
+          "#90A3DA",
+          "#B8C8F7",
+          "#E0EEFF"
+        ]
+      },
+      "dark-primary": {
+        "role": "primary",
+        "displayName": "Indigo Ink (indigo dabu)",
+        "canonical": "#BCCBF7",
+        "oklch": "oklch(84.5% 0.064 270)",
+        "tonalRamp": [
+          "#070A18",
+          "#1D2439",
+          "#38415D",
+          "#546083",
+          "#7481A7",
+          "#99A4C5",
+          "#BFC8E4",
+          "#E6EEFF"
+        ]
+      },
+      "dark-on-primary": {
+        "role": "primary",
+        "displayName": "On Indigo (indigo dabu)",
+        "canonical": "#14244D",
+        "oklch": "oklch(27.2% 0.079 265)",
+        "tonalRamp": [
+          "#040A1B",
+          "#19243D",
+          "#324163",
+          "#4D608B",
+          "#6D82AF",
+          "#93A5CD",
+          "#BAC9EB",
+          "#E2EFFF"
+        ]
+      },
+      "dark-primary-container": {
+        "role": "primary",
+        "displayName": "Indigo Wash (indigo dabu)",
+        "canonical": "#3654A6",
+        "oklch": "oklch(46.8% 0.137 266)",
+        "tonalRamp": [
+          "#020727",
+          "#11214F",
+          "#273E7A",
+          "#3F5CA9",
+          "#5F7FCE",
+          "#86A3E9",
+          "#AFC8FF",
+          "#DAEEFF"
+        ]
+      },
+      "dark-on-primary-container": {
+        "role": "primary",
+        "displayName": "On Indigo Wash (indigo dabu)",
+        "canonical": "#E3E9FC",
+        "oklch": "oklch(93.5% 0.027 272)",
+        "tonalRamp": [
+          "#090B11",
+          "#22252D",
+          "#3E424D",
+          "#5C6170",
+          "#7D8292",
+          "#A0A5B2",
+          "#C5C9D5",
+          "#EBEEF8"
+        ]
+      },
+      "dark-bar-print": {
+        "role": "primary",
+        "displayName": "Resist White (indigo dabu)",
+        "canonical": "#D8DCE8",
+        "oklch": "oklch(89.5% 0.017 271)",
+        "tonalRamp": [
+          "#0A0B0F",
+          "#23252A",
+          "#3F4249",
+          "#5E616A",
+          "#7F828C",
+          "#A2A5AE",
+          "#C6C9D0",
+          "#ECEEF4"
+        ]
+      },
+      "dark-connected": {
+        "role": "secondary",
+        "displayName": "Bamboo Green (indigo dabu)",
+        "canonical": "#8FD19E",
+        "oklch": "oklch(80.3% 0.098 151)",
+        "tonalRamp": [
+          "#001002",
+          "#072D14",
+          "#1E4D2C",
+          "#357046",
+          "#579266",
+          "#82B38C",
+          "#ACD5B5",
+          "#D8F8DE"
+        ]
+      },
+      "dark-connected-container": {
+        "role": "secondary",
+        "displayName": "Bamboo Wash (indigo dabu)",
+        "canonical": "#1F4A2C",
+        "oklch": "oklch(36.9% 0.071 151)",
+        "tonalRamp": [
+          "#010F05",
+          "#132B1A",
+          "#2B4A33",
+          "#446C4E",
+          "#658E6F",
+          "#8CAF94",
+          "#B5D2BB",
+          "#DEF6E3"
+        ]
+      },
+      "dark-on-connected-container": {
+        "role": "secondary",
+        "displayName": "On Bamboo Wash (indigo dabu)",
+        "canonical": "#CFEFD5",
+        "oklch": "oklch(92.2% 0.048 151)",
+        "tonalRamp": [
+          "#040E06",
+          "#1A291D",
+          "#334838",
+          "#4F6954",
+          "#6F8A75",
+          "#95AC99",
+          "#BBCFBF",
+          "#E4F3E6"
+        ]
+      },
+      "dark-madder": {
+        "role": "secondary",
+        "displayName": "Madder Red (indigo dabu)",
+        "canonical": "#FFB4A8",
+        "oklch": "oklch(83.8% 0.090 29)",
+        "tonalRamp": [
+          "#1A0402",
+          "#3C1914",
+          "#62322C",
+          "#8A4E45",
+          "#AF6F65",
+          "#CD958C",
+          "#ECBCB4",
+          "#FFE4DE"
+        ]
+      },
+      "dark-madder-container": {
+        "role": "secondary",
+        "displayName": "Madder Wash (indigo dabu)",
+        "canonical": "#7A221B",
+        "oklch": "oklch(39.2% 0.123 29)",
+        "tonalRamp": [
+          "#1F0000",
+          "#44110D",
+          "#6C2A23",
+          "#97443A",
+          "#BD665A",
+          "#DB8E83",
+          "#F8B6AC",
+          "#FFE0D8"
+        ]
+      },
+      "dark-on-madder-container": {
+        "role": "secondary",
+        "displayName": "On Madder Wash (indigo dabu)",
+        "canonical": "#FFDAD4",
+        "oklch": "oklch(91.8% 0.042 29)",
+        "tonalRamp": [
+          "#130807",
+          "#31201E",
+          "#523C38",
+          "#765955",
+          "#997A75",
+          "#B99E99",
+          "#DAC3BF",
+          "#FCEAE7"
+        ]
+      },
+      "dark-turmeric": {
+        "role": "tertiary",
+        "displayName": "Turmeric (indigo dabu)",
+        "canonical": "#F2C35B",
+        "oklch": "oklch(83.9% 0.132 85)",
+        "tonalRamp": [
+          "#170700",
+          "#372000",
+          "#5B3B00",
+          "#815900",
+          "#A47B07",
+          "#C3A054",
+          "#E3C589",
+          "#FFECBD"
+        ]
+      },
+      "dark-turmeric-container": {
+        "role": "tertiary",
+        "displayName": "Turmeric Wash (indigo dabu)",
+        "canonical": "#5A3D00",
+        "oklch": "oklch(38.3% 0.080 78)",
+        "tonalRamp": [
+          "#140800",
+          "#322203",
+          "#543E17",
+          "#785C2D",
+          "#9B7D4E",
+          "#BBA179",
+          "#DCC6A5",
+          "#FDECD2"
+        ]
+      },
+      "dark-on-turmeric-container": {
+        "role": "tertiary",
+        "displayName": "On Turmeric Wash (indigo dabu)",
+        "canonical": "#FFE5B0",
+        "oklch": "oklch(93.1% 0.074 85)",
+        "tonalRamp": [
+          "#120900",
+          "#302306",
+          "#503F1B",
+          "#735E31",
+          "#957F52",
+          "#B6A37C",
+          "#D7C7A7",
+          "#FAEDD4"
+        ]
+      },
+      "dark-stamp-ink": {
+        "role": "neutral",
+        "displayName": "Stamp Ink (indigo dabu)",
+        "canonical": "#ECE9E1",
+        "oklch": "oklch(93.4% 0.011 90)",
+        "tonalRamp": [
+          "#0C0B09",
+          "#262521",
+          "#44423D",
+          "#63615B",
+          "#85827B",
+          "#A7A59F",
+          "#CBC9C4",
+          "#F0EEEA"
+        ]
+      },
+      "dark-stamp-offset": {
+        "role": "secondary",
+        "displayName": "Offset Block Ink (indigo dabu)",
+        "canonical": "#6F8BDB",
+        "oklch": "oklch(65.0% 0.124 268)",
+        "tonalRamp": [
+          "#030724",
+          "#15214B",
+          "#2C3E75",
+          "#455DA2",
+          "#657FC7",
+          "#8BA3E3",
+          "#B3C8FE",
+          "#DDEEFF"
+        ]
+      },
+      "dark-scrim": {
+        "role": "neutral",
+        "displayName": "Scrim (indigo dabu)",
+        "canonical": "rgba(5, 9, 24, 0.7)"
+      },
+      "dark-case-front": {
+        "role": "neutral",
+        "displayName": "Case Front (indigo dabu)",
+        "canonical": "#F3F2EE",
+        "oklch": "oklch(96.1% 0.005 95)",
+        "tonalRamp": [
+          "#0B0B0A",
+          "#252523",
+          "#43423F",
+          "#62615E",
+          "#83827F",
+          "#A6A5A2",
+          "#CAC9C7",
+          "#EFEEEC"
+        ],
+        "note": "The physical clip; drawn as it is."
+      },
+      "dark-case-front-edge": {
+        "role": "neutral",
+        "displayName": "Case Front Edge (indigo dabu)",
+        "canonical": "#BDBBB4",
+        "oklch": "oklch(79.2% 0.010 94)",
+        "tonalRamp": [
+          "#0C0B09",
+          "#262522",
+          "#43423D",
+          "#63615B",
+          "#84827C",
+          "#A6A5A0",
+          "#CAC9C5",
+          "#EFEEEB"
+        ],
+        "note": "The physical clip; drawn as it is."
+      },
+      "dark-case-back": {
+        "role": "neutral",
+        "displayName": "Case Back (indigo dabu)",
+        "canonical": "#05070D",
+        "oklch": "oklch(12.9% 0.015 266)",
+        "tonalRamp": [
+          "#0A0B0E",
+          "#23252A",
+          "#3F4248",
+          "#5D6169",
+          "#7E828B",
+          "#A2A5AD",
+          "#C6C9D0",
+          "#ECEEF4"
+        ],
+        "note": "The physical clip; drawn as it is."
+      },
+      "dark-case-rim": {
+        "role": "neutral",
+        "displayName": "Case Rim (indigo dabu)",
+        "canonical": "#8E95B8",
+        "oklch": "oklch(67.6% 0.052 276)",
+        "tonalRamp": [
+          "#080A16",
+          "#212435",
+          "#3C4058",
+          "#595F7D",
+          "#7A80A0",
+          "#9EA3BF",
+          "#C3C8DF",
+          "#E9EDFF"
+        ],
+        "note": "The physical clip; drawn as it is."
+      },
+      "dark-oled-glass": {
+        "role": "neutral",
+        "displayName": "OLED Glass (indigo dabu)",
+        "canonical": "#030406",
+        "oklch": "oklch(10.6% 0.008 260)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#242528",
+          "#404245",
+          "#5F6165",
+          "#808287",
+          "#A3A5A9",
+          "#C7C9CC",
+          "#EDEEF1"
+        ],
+        "note": "The physical clip; drawn as it is."
+      }
+    },
+    "typographyMeta": {
+      "app-bar-title": {
+        "displayName": "App Bar Title",
+        "purpose": "Screen title on the indigo band (Baloo 2 Bold)."
+      },
+      "headline-medium": {
+        "displayName": "Headline Medium",
+        "purpose": "Setup step heading, centred."
+      },
+      "headline-small": {
+        "displayName": "Headline Small",
+        "purpose": "Dialog titles."
+      },
+      "title-large": {
+        "displayName": "Title Large",
+        "purpose": "The caption beside the panda stamp on the Clip tab."
+      },
+      "title-medium": {
+        "displayName": "Title Medium",
+        "purpose": "Setting names."
+      },
+      "title-small": {
+        "displayName": "Title Small",
+        "purpose": "Section headers in the primary ink."
+      },
+      "body-large": {
+        "displayName": "Body Large",
+        "purpose": "List row titles."
+      },
+      "body-medium": {
+        "displayName": "Body Medium",
+        "purpose": "Captions, details, dialog body, snackbar."
+      },
+      "body-small": {
+        "displayName": "Body Small",
+        "purpose": "Help lines under settings."
+      },
+      "label-large": {
+        "displayName": "Label Large",
+        "purpose": "Buttons, chips, segments, the current setup station."
+      },
+      "label-medium": {
+        "displayName": "Label Medium",
+        "purpose": "Neighbouring setup stations under the stitch."
+      }
+    },
+    "themes": {
+      "light": {
+        "name": "Kora cotton",
+        "source": "src/theme.ts (light)",
+        "tokenPrefix": ""
+      },
+      "dark": {
+        "name": "Indigo dabu",
+        "source": "src/theme.ts (dark)",
+        "tokenPrefix": "dark-",
+        "note": "bar and on-bar are identical in both themes (Bag Indigo); oled-pixel is identical in both themes (firmware-exact)."
+      }
+    },
+    "units": "React Native density-independent pixels: 1px in tokens = 1dp on Android.",
+    "shadows": [
+      {
+        "name": "fab",
+        "value": "elevation 3; 0 2px 6px rgba(30,27,34,0.18)",
+        "purpose": "The extended FAB at rest. Removed when the FAB is struck."
+      },
+      {
+        "name": "snackbar",
+        "value": "elevation 6",
+        "purpose": "Transient feedback above the FAB."
+      }
+    ],
+    "strokes": [
+      {
+        "name": "strike",
+        "value": "1.5dp line through the vertical centre, inset 10dp each side, in the control's text colour",
+        "purpose": "Disabled or unavailable control: a cancelled mark on the cloth."
+      },
+      {
+        "name": "thread",
+        "value": "1dp outline / outline-variant",
+        "purpose": "Button, chip and segmented borders."
+      },
+      {
+        "name": "stitch",
+        "value": "2.5dp, dash 6 gap 5, round caps",
+        "purpose": "Setup progress line between knots."
+      }
+    ],
+    "motion": [
+      {
+        "name": "block-press",
+        "value": "520ms, Easing.out(Easing.exp); ink scale 1.06 to 1, opacity 0.35 to 1; offset block translate (2, 1.4) to (0.7, 0.5), opacity 0 to 0.55",
+        "purpose": "Panda stamp presses onto the cloth on a state change and each setup step. Reduced motion: instant cut."
+      },
+      {
+        "name": "ringing-dim",
+        "value": "240ms timing to opacity 0.28",
+        "purpose": "While the clip rings, everything but the preview and the Stop button steps back."
+      },
+      {
+        "name": "snackbar-in",
+        "value": "FadeInDown 220ms",
+        "purpose": "Snackbar entry; respects system reduce motion."
+      },
+      {
+        "name": "snackbar-out",
+        "value": "FadeOutDown 160ms",
+        "purpose": "Snackbar exit."
+      },
+      {
+        "name": "dialog",
+        "value": "Modal fade",
+        "purpose": "Confirm dialog."
+      },
+      {
+        "name": "preview-frame",
+        "value": "66ms interval (about 15 fps) while focused and app active",
+        "purpose": "OLED preview redraw, for the scrolling title."
+      },
+      {
+        "name": "press",
+        "value": "Android ripple (rgba(30,27,34,0.12) light, rgba(255,255,255,0.16) dark) plus opacity 0.88",
+        "purpose": "Pressed buttons and FAB."
+      }
+    ],
+    "breakpoints": [],
+    "layoutNotes": "Single portrait column. 16dp gutter on tabs, 24dp in setup. Setup body capped at 420dp, stitch at 360dp, dialog at 400dp, clip preview at 86% of content width capped at 400dp.",
+    "nonThemeable": [
+      {
+        "name": "OLED preview content",
+        "source": "src/oled (pixel-exact port of firmware ui.cpp)",
+        "note": "Always cool white pixels on black glass, firmware 5x7 font on 6px cells, ASCII only. Never recolour or restyle."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Top App Bar with Bamboo Border",
+      "kind": "nav",
+      "refersTo": "app-bar",
+      "description": "Bag Indigo band with a Baloo 2 title and the bamboo-leaf resist-print repeat along its hem.",
+      "html": "<header class=\"ds-appbar\"><div class=\"ds-appbar-row\">My petPanda</div><svg class=\"ds-bamboo\" width=\"100%\" height=\"22\" aria-hidden=\"true\"><defs><pattern id=\"ds-bamboo-tile\" width=\"34\" height=\"22\" patternUnits=\"userSpaceOnUse\"><rect width=\"34\" height=\"22\" fill=\"#233C7A\"/><rect x=\"1\" y=\"15.4\" width=\"30\" height=\"3.2\" rx=\"1.6\" fill=\"#E3E6EE\"/><path d=\"M31 15 Q22 3 12 4 Q20 10 31 15z\" fill=\"#E3E6EE\"/><path d=\"M31 15 Q28 2 22 0 Q25 9 31 15z\" fill=\"#E3E6EE\" opacity=\"0.8\"/><circle cx=\"7\" cy=\"8\" r=\"1.6\" fill=\"#E3E6EE\"/></pattern></defs><rect width=\"100%\" height=\"22\" fill=\"url(#ds-bamboo-tile)\"/></svg></header>",
+      "css": ".ds-appbar { background: #233C7A; width: 360px; } .ds-appbar-row { min-height: 64px; display: flex; align-items: center; padding: 8px 16px 4px; color: #F4F2EC; font-family: 'Baloo 2', Roboto, sans-serif; font-weight: 700; font-size: 24px; line-height: 32px; } .ds-bamboo { display: block; }"
+    },
+    {
+      "name": "Filled Button",
+      "kind": "button",
+      "refersTo": "button-filled",
+      "description": "Material 3 filled button in Indigo Ink.",
+      "html": "<button class=\"ds-btn ds-btn-filled\">Save to clip</button>",
+      "css": ".ds-btn { min-height: 48px; padding: 0 24px; border-radius: 999px; border: 1px solid transparent; font: 500 14px/20px Roboto, sans-serif; letter-spacing: 0.1px; cursor: pointer; position: relative; overflow: hidden; } .ds-btn-filled { background: #233C7A; border-color: #233C7A; color: #F4F2EC; } .ds-btn-filled:hover { background: #2C4790; } .ds-btn-filled:active { opacity: 0.88; } .ds-btn-filled:focus-visible { outline: 2px solid #233C7A; outline-offset: 2px; }"
+    },
+    {
+      "name": "Tonal Button",
+      "kind": "button",
+      "refersTo": "button-tonal",
+      "description": "The one recovery action under the Clip caption.",
+      "html": "<button class=\"ds-btn-tonal\">Turn on Bluetooth</button>",
+      "css": ".ds-btn-tonal { min-height: 48px; padding: 0 24px; border-radius: 999px; border: 1px solid #D9DFF2; background: #D9DFF2; color: #14244D; font: 500 14px/20px Roboto, sans-serif; letter-spacing: 0.1px; cursor: pointer; } .ds-btn-tonal:hover { background: #CBD3EE; } .ds-btn-tonal:active { opacity: 0.88; } .ds-btn-tonal:focus-visible { outline: 2px solid #233C7A; outline-offset: 2px; }"
+    },
+    {
+      "name": "Disabled Button (struck)",
+      "kind": "button",
+      "refersTo": "button-disabled",
+      "description": "A disabled control is struck through, like a cancelled mark on the cloth.",
+      "html": "<button class=\"ds-btn-struck\" disabled>Save to clip</button>",
+      "css": ".ds-btn-struck { position: relative; min-height: 48px; padding: 0 24px; border-radius: 999px; border: 1px solid #C4BEB1; background: transparent; color: #4A4650; font: 500 14px/20px Roboto, sans-serif; letter-spacing: 0.1px; } .ds-btn-struck::after { content: ''; position: absolute; left: 10px; right: 10px; top: 50%; height: 1.5px; margin-top: -0.75px; background: #4A4650; }"
+    },
+    {
+      "name": "Extended FAB",
+      "kind": "button",
+      "refersTo": "fab",
+      "description": "Ring my clip: the Clip tab's one primary action. Madder while ringing, struck when the clip is not connected.",
+      "html": "<button class=\"ds-fab\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M21 19v1H3v-1l2-2v-6c0-3.1 2-5.8 5-6.7V4a2 2 0 0 1 4 0v.3c3 .9 5 3.6 5 6.7v6l2 2m-7 2a2 2 0 0 1-4 0\"/></svg>Ring my clip</button>",
+      "css": ".ds-fab { display: inline-flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 20px; border-radius: 16px; border: none; background: #D9DFF2; color: #14244D; font: 500 14px/20px Roboto, sans-serif; letter-spacing: 0.1px; box-shadow: 0 2px 6px rgba(30,27,34,0.18); cursor: pointer; } .ds-fab:hover { background: #CBD3EE; } .ds-fab:active { opacity: 0.88; } .ds-fab:focus-visible { outline: 2px solid #233C7A; outline-offset: 2px; }"
+    },
+    {
+      "name": "Status Chip",
+      "kind": "chip",
+      "refersTo": "chip-status-connected",
+      "description": "Connected is the only tone with a filled dot; other tones use a ring dot in their ink.",
+      "html": "<span class=\"ds-status\"><span class=\"ds-status-dot\"></span>Connected</span> <span class=\"ds-status ds-status-idle\"><span class=\"ds-status-dot\"></span>Asleep</span>",
+      "css": ".ds-status { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px; border-radius: 8px; background: #D3E8D5; color: #123A1E; font: 500 14px/20px Roboto, sans-serif; letter-spacing: 0.1px; } .ds-status-dot { width: 10px; height: 10px; border-radius: 5px; background: #2F6B3F; box-sizing: border-box; } .ds-status-idle { background: #DDD7CA; color: #4A4650; } .ds-status-idle .ds-status-dot { background: transparent; border: 2px solid #77737D; }"
+    },
+    {
+      "name": "Filter Chips",
+      "kind": "chip",
+      "refersTo": "chip-filter",
+      "description": "Pick one preset: outline when off, Indigo Wash with a check when on.",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip\">Never</button><button class=\"ds-chip ds-chip-on\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M21 7 9 19l-5.5-5.5 1.4-1.4L9 16.2 19.6 5.6z\"/></svg>8 s</button><button class=\"ds-chip\">30 s</button></div>",
+      "css": ".ds-chips { display: flex; flex-wrap: wrap; gap: 8px; } .ds-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 14px; border-radius: 8px; border: 1px solid #77737D; background: transparent; color: #4A4650; font: 500 14px/20px Roboto, sans-serif; cursor: pointer; } .ds-chip:hover { background: rgba(35,60,122,0.06); } .ds-chip:focus-visible { outline: 2px solid #233C7A; outline-offset: 2px; } .ds-chip-on { background: #D9DFF2; border-color: #D9DFF2; color: #14244D; }"
+    },
+    {
+      "name": "Segmented Buttons",
+      "kind": "custom",
+      "refersTo": "segmented-button",
+      "description": "Material 3 segmented control; the selected segment is a filled stamp with a check.",
+      "html": "<div class=\"ds-seg\"><button>1</button><button>2</button><button class=\"ds-seg-on\">&#10003; 3</button><button>4</button><button>5</button></div>",
+      "css": ".ds-seg { display: flex; width: 340px; min-height: 48px; border: 1px solid #77737D; border-radius: 999px; overflow: hidden; } .ds-seg button { flex: 1; border: none; border-left: 1px solid #77737D; background: transparent; color: #1E1B22; font: 500 14px/20px Roboto, sans-serif; cursor: pointer; } .ds-seg button:first-child { border-left: none; } .ds-seg button:hover { background: rgba(35,60,122,0.06); } .ds-seg button:focus-visible { outline: 2px solid #233C7A; outline-offset: -2px; } .ds-seg .ds-seg-on { background: #D9DFF2; color: #14244D; }"
+    },
+    {
+      "name": "Panda Stamp",
+      "kind": "custom",
+      "refersTo": "panda-stamp",
+      "description": "Firmware panda printed as a carved block with a mis-registered second ink; presses on state change (520ms exp-out). Sample shows the block press on a pixel fragment; the real stamp uses the firmware bitmap.",
+      "html": "<div class=\"ds-stamp\"><svg class=\"ds-stamp-off\" viewBox=\"0 0 8 8\" width=\"64\" height=\"64\"><path fill=\"#A8322A\" d=\"M0.07 0.07h.86v.86h-.86zM1.07 0.07h.86v.86h-.86zM6.07 0.07h.86v.86h-.86zM7.07 0.07h.86v.86h-.86zM0.07 1.07h.86v.86h-.86zM7.07 1.07h.86v.86h-.86zM2.07 3.07h.86v.86h-.86zM5.07 3.07h.86v.86h-.86zM2.07 4.07h.86v.86h-.86zM5.07 4.07h.86v.86h-.86zM3.07 6.07h.86v.86h-.86zM4.07 6.07h.86v.86h-.86z\"/></svg><svg class=\"ds-stamp-ink\" viewBox=\"0 0 8 8\" width=\"64\" height=\"64\"><path fill=\"#1E1B22\" d=\"M0.07 0.07h.86v.86h-.86zM1.07 0.07h.86v.86h-.86zM6.07 0.07h.86v.86h-.86zM7.07 0.07h.86v.86h-.86zM0.07 1.07h.86v.86h-.86zM7.07 1.07h.86v.86h-.86zM2.07 3.07h.86v.86h-.86zM5.07 3.07h.86v.86h-.86zM2.07 4.07h.86v.86h-.86zM5.07 4.07h.86v.86h-.86zM3.07 6.07h.86v.86h-.86zM4.07 6.07h.86v.86h-.86z\"/></svg></div>",
+      "css": ".ds-stamp { position: relative; width: 64px; height: 64px; } .ds-stamp svg { position: absolute; inset: 0; } .ds-stamp-off { opacity: 0.55; transform: translate(0.7px, 0.5px); animation: ds-off 520ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-stamp-ink { animation: ds-press 520ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-stamp:hover svg { animation-iteration-count: 1; } @keyframes ds-press { from { transform: scale(1.06); opacity: 0.35; } to { transform: scale(1); opacity: 1; } } @keyframes ds-off { from { transform: translate(2px, 1.4px); opacity: 0; } to { transform: translate(0.7px, 0.5px); opacity: 0.55; } } @media (prefers-reduced-motion: reduce) { .ds-stamp svg { animation: none; } }"
+    },
+    {
+      "name": "Stitch Progress",
+      "kind": "custom",
+      "refersTo": "stitch-progress",
+      "description": "Setup progress as a running stitch: tied-off knots done, ringed knot current, small thread rings to come.",
+      "html": "<svg class=\"ds-stitch\" width=\"300\" height=\"24\" role=\"progressbar\" aria-valuenow=\"2\" aria-valuemin=\"1\" aria-valuemax=\"4\"><line x1=\"17\" y1=\"12\" x2=\"103\" y2=\"12\" stroke=\"#233C7A\" stroke-width=\"2.5\" stroke-dasharray=\"6 5\" stroke-linecap=\"round\"/><line x1=\"117\" y1=\"12\" x2=\"193\" y2=\"12\" stroke=\"#C4BEB1\" stroke-width=\"2.5\" stroke-dasharray=\"6 5\" stroke-linecap=\"round\"/><line x1=\"207\" y1=\"12\" x2=\"283\" y2=\"12\" stroke=\"#C4BEB1\" stroke-width=\"2.5\" stroke-dasharray=\"6 5\" stroke-linecap=\"round\"/><circle cx=\"10\" cy=\"12\" r=\"5\" fill=\"#233C7A\"/><circle cx=\"110\" cy=\"12\" r=\"7\" fill=\"none\" stroke=\"#233C7A\" stroke-width=\"2.5\"/><circle cx=\"200\" cy=\"12\" r=\"4\" fill=\"none\" stroke=\"#77737D\" stroke-width=\"1.5\"/><circle cx=\"290\" cy=\"12\" r=\"4\" fill=\"none\" stroke=\"#77737D\" stroke-width=\"1.5\"/></svg>",
+      "css": ".ds-stitch { display: block; }"
+    },
+    {
+      "name": "Snackbar",
+      "kind": "custom",
+      "refersTo": "snackbar",
+      "description": "Inverse transient feedback above the FAB; 4s.",
+      "html": "<div class=\"ds-snack\" role=\"status\">The clip is asleep. Tap it to wake it, then ring.</div>",
+      "css": ".ds-snack { min-height: 48px; max-width: 328px; padding: 14px 16px; border-radius: 8px; background: #1E1B22; color: #F3F0E8; font: 400 14px/20px Roboto, sans-serif; letter-spacing: 0.25px; box-sizing: border-box; animation: ds-snack-in 220ms ease-out; } @keyframes ds-snack-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } } @media (prefers-reduced-motion: reduce) { .ds-snack { animation: none; } }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Block-Printed Jhola",
+    "overview": "The app is the bag the panda clip hangs on. Every screen is a length of hand block-printed cotton: undyed kora cotton in the light theme, indigo dabu-dyed cloth in the dark theme, printed in a small set of vegetable inks. The cloth is quiet and flat; the marks on it are what carry meaning. A connected clip is a green ink, a ringing clip is madder, a charging or warning state is turmeric, and everything structural is indigo. The world refuses the grey device dashboard with a blue accent and a battery gauge.\n\nUnder the cloth sit stock Material 3 controls on Android: a top app bar, filled, tonal, outlined and text buttons, an extended FAB, segmented buttons, filter chips, a switch, a slider, list rows, a navigation bar, snackbars and dialogs. The world does not replace them; it re-inks them. Three signature devices are what make it this world and not a re-coloured Material app: the bamboo-leaf block repeat along the app bar's hem, the pixel panda printed as a carved block that presses onto the cloth with a mis-registered second ink, and the panda case drawn around a live, pixel-exact copy of the clip's OLED. States read as printed marks: on is a filled stamp, off is an outlined stamp, disabled is struck through.\n\nDensity is low and the clip is the star: one hero per screen, one primary action, and state changes restyle elements in place rather than moving the layout.",
+    "keyCharacteristics": [
+      "Two cloths, one ink set: kora cotton (light) and indigo dabu (dark), both with an indigo app bar.",
+      "Inks carry meaning: indigo structure, bamboo green connected, madder ringing and destructive, turmeric charging and warning.",
+      "Material 3 controls, re-inked, never re-invented.",
+      "States as printed marks: filled, outlined, struck through.",
+      "The panda is always the firmware's own bitmap, never a lookalike.",
+      "Flat tonal surfaces; the only shadows are Material's own on the FAB and snackbar."
+    ],
+    "rules": [
+      {
+        "name": "The Ink Means Something Rule",
+        "body": "Green, madder and turmeric are state inks, not decoration. Green appears only when the clip is connected; madder only for ringing or for something that cannot be undone; turmeric only for charging or attention. The one exception is the panda stamp's offset block, which is a second printing ink, not a state.",
+        "section": "colors"
+      },
+      {
+        "name": "The No Pure Black Rule",
+        "body": "Text and stamp ink are iron-black (on-surface). Pure black exists only inside the drawn clip (case-back, oled-glass), because the clip is black.",
+        "section": "colors"
+      },
+      {
+        "name": "The Bag Band Rule",
+        "body": "The app bar is Bag Indigo in both themes. Never theme it to the cloth.",
+        "section": "colors"
+      },
+      {
+        "name": "The Baloo Stops At Titles Rule",
+        "body": "Baloo 2 is used for title-large and up only. Every control, label and line of body text is Roboto, so Material controls stay Material.",
+        "section": "typography"
+      },
+      {
+        "name": "The Clip Speaks Its Own Font Rule",
+        "body": "Text inside the OLED preview is the firmware's 5x7 GFX font on 6 px cells, ASCII only. The app's own text around it shows the phone's full Unicode.",
+        "section": "typography"
+      },
+      {
+        "name": "The Nothing Moves Rule",
+        "body": "A state change restyles elements in place (chip ink, FAB tone, strike line, the caption's words) and never shifts the layout.",
+        "section": "layout"
+      },
+      {
+        "name": "The Ringing Dims The Room Rule",
+        "body": "While the clip rings, everything except the drawn clip and the Stop button fades to 28% opacity over 240 ms.",
+        "section": "layout"
+      },
+      {
+        "name": "The Flat Cloth Rule",
+        "body": "Cards, notes, chips and lists have no shadow. If something needs to stand apart, step it one tonal surface up.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Strike Rule",
+        "body": "A disabled or unavailable control keeps its shape and gets a 1.5 dp horizontal line through its middle in its text colour, inset 10 dp from each side. It is a cancelled mark on the cloth, not a grey ghost.",
+        "section": "shapes"
+      },
+      {
+        "name": "The Block Press",
+        "body": "When the clip's state changes and on each setup step, the stamp presses: the ink scales from 1.06 to 1 and its opacity rises from 0.35 to 1, while the offset block lands 2 px off and settles to about 0.7 px, over 520 ms with an exponential ease-out. With reduced motion it is an instant cut.",
+        "section": "components"
+      }
+    ],
+    "dos": [
+      "Do ask the theme for a role or a named ink (`primary`, `connected`, `madder`), never a hex.",
+      "Do keep the app bar Bag Indigo (#233C7A) in both themes with the bamboo border under it.",
+      "Do strike through disabled and unavailable controls (1.5 dp line, inset 10 dp) instead of only fading them.",
+      "Do use the firmware's own bitmaps for every panda; print them with the carved-block pixel squares.",
+      "Do keep one primary action per screen, as an extended FAB on the Clip tab.",
+      "Do keep touch targets at least 48 dp (use hit slop on 32 dp chips) and keep AA contrast in both cloths.",
+      "Do give every press-style motion a reduced-motion instant cut."
+    ],
+    "donts": [
+      "Don't use pure black (#000) for text or ink; use iron-black (#1E1B22).",
+      "Don't use bamboo green for anything but \"connected\", or madder for anything but ringing, destructive actions and the panda stamp's offset block.",
+      "Don't theme, recolour or restyle the OLED preview's content; it mirrors the clip pixel for pixel.",
+      "Don't set controls or body text in Baloo 2; it is for titles only.",
+      "Don't add shadows to cards, notes or chips; step up a tonal surface instead.",
+      "Don't move the layout when state changes; restyle in place.",
+      "Don't draw a lookalike panda or a generic device icon where the real clip or panda belongs."
+    ]
+  }
+}
