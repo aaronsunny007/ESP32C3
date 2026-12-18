@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "docs/battery.html"
+        ],
+        "createdAt": "2026-12-05T00:58:39.760Z",
+        "reason": "Alert and status-chip styling copied verbatim from the project's existing docs/wiring.html (lines 52, 62-64) so the two build guides read as one manual; the alerts also carry a background tint, so the stripe is additive, not the only signal."
+      }
+    ]
+  }
+}
