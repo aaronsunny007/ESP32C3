@@ -46,6 +46,19 @@ export type ScanResult = {
   detail: string | null;
 };
 
+/** A reminder the user set in the app; it goes off on the phone and on the clip. */
+export type Reminder = {
+  id: number;
+  /** When it is due, as Date.now()-style milliseconds. */
+  atMs: number;
+  /** Plain ASCII, at most 24 characters (the clip's font). */
+  text: string;
+  /** 0 = once; otherwise it comes back every this many minutes. */
+  repeatMin: number;
+  /** Whether the clip beeps when it is due. */
+  sound: boolean;
+};
+
 export interface Engine {
   getSnapshot(): Snapshot;
   refresh(): void;
@@ -61,6 +74,16 @@ export interface Engine {
   openBluetoothSettings(): boolean;
   openLocationSettings(): boolean;
   openUrl(url: string): boolean;
+  /** Upcoming reminders, soonest first. */
+  getReminders(): Reminder[];
+  /** Null when the list is full (8) or the time is already past. */
+  addReminder(atMs: number, text: string, repeatMin: number, sound: boolean): Reminder | null;
+  removeReminder(id: number): boolean;
+  /** False on Android 12+ until the user allows exact alarms; reminders can then be a few minutes late. */
+  canScheduleExact(): boolean;
+  openExactAlarmSettings(): boolean;
+  /** Asks for permission to show notifications (Android 13+); resolves true when allowed. */
+  requestNotifications(): Promise<boolean>;
   /** Asks Android for the Bluetooth permissions; resolves true when granted. */
   requestBluetooth(): Promise<boolean>;
   onChange(cb: (s: Snapshot) => void): () => void;

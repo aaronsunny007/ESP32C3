@@ -17,9 +17,19 @@
     <!-- "Let it run in the background": asks Android directly instead of a settings list -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <!-- Reminders: a notification when one is due (Android 13+ asks the user), and exact timing
+         (Android 12+; the user can turn it off, then reminders may be a few minutes late). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
 
     <application>
+        <!-- Fires when a reminder is due (only the app's own alarms reach it). -->
+        <receiver
+            android:name="com.bagclip.app.ReminderReceiver"
+            android:exported="false" />
+
         <!-- "Notification access" is how Android lets an app see which song is playing in
              other apps (MediaSession) and press play/pause/skip for them. The app never
              reads the text of your notifications. -->

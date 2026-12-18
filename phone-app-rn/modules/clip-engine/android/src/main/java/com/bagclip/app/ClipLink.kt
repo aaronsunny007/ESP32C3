@@ -40,6 +40,7 @@ object ClipLink {
     private val NOW = uuid(5)
     private val ART = uuid(6)
     private val BUTTONS = uuid(7)
+    private val REMINDERS = uuid(8)
     private val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
 
     private lateinit var app: Context
@@ -54,6 +55,7 @@ object ClipLink {
     private var artPending: ByteArray? = null
     private var lastNow: String? = null       // what the clip has now (re-sent after reconnecting)
     private var lastArt: ByteArray? = null
+    private var lastReminders: ByteArray? = null   // the upcoming reminders, re-sent after reconnecting
 
     /** Taps on the clip: "toggle", "play", "pause", "next", "prev", "refresh". */
     var onButton: ((String) -> Unit)? = null
@@ -211,6 +213,13 @@ object ClipLink {
         notifyChange()
     }
 
+    /** The upcoming reminders: "<clock seconds>|<message>|<repeat minutes>|<sound>" per line (see Reminders.syncToClip). */
+    fun sendReminders(bytes: ByteArray) {
+        lastReminders = bytes
+        if (!ready) return
+        enqueue { write(REMINDERS, bytes) }
+    }
+
     /** Ring my clip: it beeps loudly (even with its sound off) until tapped, or [on] = false stops it. */
     fun ring(on: Boolean): Boolean {
         if (!ready) return false
@@ -326,6 +335,7 @@ object ClipLink {
             // connection after pairing, and a request from the phone would override it.
             lastNow?.let { sendNowPlaying(it) }
             lastArt?.let { sendArt(it) }
+            lastReminders?.let { sendReminders(it) }
             onButton?.invoke("refresh")   // the listener sends a fresh update
             false
         }

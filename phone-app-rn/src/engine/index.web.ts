@@ -2,7 +2,7 @@
 // made-up song so the screens can be designed and checked in a browser. Pick a state
 // with ?demo=connected|nothing|asleep|pairing|setup|setup-music|setup-find (default:
 // connected). Everything here is sample data, never shown in the real app.
-import type { Engine, ScanResult, Snapshot } from './types';
+import type { Engine, Reminder, ScanResult, Snapshot } from './types';
 
 const demo =
   (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('demo')) ||
@@ -79,6 +79,13 @@ function update(patch: Partial<Snapshot>) {
 
 let scanTimer: ReturnType<typeof setTimeout> | undefined;
 
+// Sample reminders for the design preview; they live in memory only.
+let demoReminders: Reminder[] = [
+  { id: 1, atMs: Date.now() + 2 * 3600_000, text: 'Drink water', repeatMin: 60, sound: true },
+  { id: 2, atMs: Date.now() + 26 * 3600_000, text: 'Call Amma', repeatMin: 0, sound: false },
+];
+let demoNextId = 3;
+
 export const engine: Engine = {
   getSnapshot: () => snap,
   refresh: () => update({}),
@@ -117,6 +124,21 @@ export const engine: Engine = {
     window.open(url, '_blank', 'noopener');
     return true;
   },
+  getReminders: () => demoReminders.map((r) => ({ ...r })),
+  addReminder: (atMs, text, repeatMin, sound) => {
+    if (demoReminders.length >= 8 || atMs <= Date.now()) return null;
+    const r: Reminder = { id: demoNextId++, atMs, text: text.slice(0, 24), repeatMin, sound };
+    demoReminders = [...demoReminders, r].sort((a, b) => a.atMs - b.atMs);
+    return { ...r };
+  },
+  removeReminder: (id) => {
+    const before = demoReminders.length;
+    demoReminders = demoReminders.filter((r) => r.id !== id);
+    return demoReminders.length !== before;
+  },
+  canScheduleExact: () => true,
+  openExactAlarmSettings: () => true,
+  requestNotifications: async () => true,
   requestBluetooth: async () => {
     update({ bluetoothGranted: true, phase: snap.address ? 'connected' : 'unset' });
     return true;

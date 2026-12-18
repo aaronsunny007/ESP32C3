@@ -44,6 +44,8 @@ class ClipEngineModule : Module() {
                 ClipScanner.onResult = { result, detail ->
                     try { sendEvent("onScan", mapOf("result" to result, "detail" to detail)) } catch (_: Exception) {}
                 }
+                // Alarms are lost on reboot and after an update: set them again for what's still due.
+                try { ReminderAlarms.scheduleAll(c, Reminders.upcoming(c)) } catch (e: Exception) { Log.w(TAG, "reminders", e) }
             }
         }
 
@@ -105,6 +107,43 @@ class ClipEngineModule : Module() {
             true
         }
 
+        // ---------- reminders ----------
+
+        Function("getReminders") {
+            val c = ctx() ?: return@Function emptyList<Map<String, Any?>>()
+            Reminders.upcoming(c).map { reminderMap(it) }
+        }
+
+        // Returns the saved reminder, or null when the list is full or the time is past.
+        Function("addReminder") { atMs: Double, text: String, repeatMin: Int, sound: Boolean ->
+            val c = ctx() ?: return@Function null
+            val now = System.currentTimeMillis()
+            val at = atMs.toLong()
+            if (at <= now) return@Function null
+            if (repeatMin != 0 && (repeatMin < Reminders.MIN_REPEAT_MIN || repeatMin > Reminders.MAX_REPEAT_MIN)) return@Function null
+            val r = Reminders.add(c, at, text, repeatMin, sound) ?: return@Function null
+            ReminderAlarms.channel(c)
+            ReminderAlarms.scheduleAll(c, listOf(r))
+            main.post { Reminders.syncToClip(c) }
+            reminderMap(r)
+        }
+
+        Function("removeReminder") { id: Int ->
+            val c = ctx() ?: return@Function false
+            Reminders.upcoming(c).firstOrNull { it.id == id }?.let { ReminderAlarms.cancel(c, it) }
+            Reminders.remove(c, id)
+            main.post { Reminders.syncToClip(c) }
+            true
+        }
+
+        // Exact alarms need the user's permission on Android 12+; without it reminders can be late.
+        Function("canScheduleExact") { ctx()?.let { ReminderAlarms.exactAllowed(it) } ?: false }
+
+        Function("openExactAlarmSettings") {
+            val c = ctx() ?: return@Function false
+            launch(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${c.packageName}")))
+        }
+
         // ---------- system screens ----------
 
         Function("openMusicAccess") {
@@ -140,6 +179,14 @@ class ClipEngineModule : Module() {
     }
 
     /** Opens a system screen; false if this phone has no such screen (or it was refused). */
+    private fun reminderMap(r: Reminder): Map<String, Any?> = mapOf(
+        "id" to r.id,
+        "atMs" to r.atMs.toDouble(),
+        "text" to r.text,
+        "repeatMin" to r.repeatMin,
+        "sound" to r.sound,
+    )
+
     private fun launch(i: Intent): Boolean {
         val activity = appContext.currentActivity
         return try {

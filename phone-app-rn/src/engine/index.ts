@@ -21,6 +21,12 @@ async function requestBluetooth(): Promise<boolean> {
   return wanted.every((p) => result[p] === PermissionsAndroid.RESULTS.GRANTED);
 }
 
+async function requestNotifications(): Promise<boolean> {
+  if (Number(Platform.Version) < 33) return true;   // before Android 13 it is allowed by default
+  const result = await PermissionsAndroid.request('android.permission.POST_NOTIFICATIONS' as Parameters<typeof PermissionsAndroid.request>[0]);
+  return result === PermissionsAndroid.RESULTS.GRANTED;
+}
+
 export const engine: Engine = {
   getSnapshot: () => native.getSnapshot(),
   refresh: () => native.refresh(),
@@ -37,6 +43,12 @@ export const engine: Engine = {
   openLocationSettings: () => native.openLocationSettings(),
   openUrl: (url) => native.openUrl(url),
   requestBluetooth,
+  getReminders: () => native.getReminders(),
+  addReminder: (atMs, text, repeatMin, sound) => native.addReminder(atMs, text, repeatMin, sound),
+  removeReminder: (id) => native.removeReminder(id),
+  canScheduleExact: () => native.canScheduleExact(),
+  openExactAlarmSettings: () => native.openExactAlarmSettings(),
+  requestNotifications,
   onChange: (cb) => {
     const sub = native.addListener('onChange', cb);
     return () => sub.remove();

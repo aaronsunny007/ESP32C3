@@ -9,6 +9,7 @@ import { type, useTheme } from '../../theme';
 
 const TABS: Record<string, { label: string; icon: IconName; iconOn: IconName }> = {
   clip: { label: 'Clip', icon: 'music-note-outline', iconOn: 'music-note' },
+  reminders: { label: 'Reminders', icon: 'alarm', iconOn: 'alarm' },
   settings: { label: 'Settings', icon: 'tune-variant', iconOn: 'tune-variant' },
   about: { label: 'About', icon: 'information-outline', iconOn: 'information' },
 };
@@ -47,6 +48,7 @@ export default function TabsLayout() {
   return (
     <Tabs tabBar={(p) => <NavBar {...p} />} screenOptions={{ headerShown: false }}>
       <Tabs.Screen name="clip" />
+      <Tabs.Screen name="reminders" />
       <Tabs.Screen name="settings" />
       <Tabs.Screen name="about" />
     </Tabs>
