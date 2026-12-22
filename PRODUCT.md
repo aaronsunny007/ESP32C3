@@ -7,14 +7,14 @@
 android
 
 ## Stack
-React Native (Expo SDK 58, TypeScript, expo-router) for the screens, in `phone-app-rn/`. The Bluetooth link, the music listener and album-art dithering stay native Kotlin (`phone-app-rn/modules/clip-engine/`), because only native code keeps working with the phone locked and the app closed. Chosen by the user (a React developer, so they can edit the screens).
+Native Android app in Kotlin, with no extra libraries, in `phone-app/`. The Bluetooth link, the music listener and album-art dithering run as native code, because only native code keeps working with the phone locked and the app closed. React Native was tried and removed: it made the app heavier for no gain.
 
 ## Users
 - **Kusuma**: the clip is a birthday gift to her. She carries it on her bag and uses the app day to day: setting it up once, seeing that it's connected, finding the clip, changing brightness or sound. She is not technical.
 - **The maker (Aaron)**: builds, flashes and tunes the clip and needs the technical details: firmware version, battery voltage, connection state and the clip's Bluetooth address.
 
 ## Product Purpose
-"My petPanda" is the phone companion for the Bag Clip, an ESP32-C3 wearable with a 128×64 one-colour OLED (0.96" SSD1306 or 1.3" SH1106) that shows the song playing on the phone. A touch pad on the clip does play/pause/skip. The app reads what any music app is playing (Spotify, YT Music and others) and sends it, with a 32×32 dithered cover, to the clip over Bluetooth LE. It then turns taps on the clip into play, pause and skip on the phone. It is a success when the song stays on the clip all day without anyone opening the app.
+The Bag Clip app is the phone companion for the clip, an ESP32-C3 wearable with a 128×64 one-colour OLED (0.96" SSD1306 or 1.3" SH1106) that shows the song playing on the phone. A touch pad on the clip does play/pause/skip. The app reads what any music app is playing (Spotify, YT Music and others) and sends it, with a 32×32 dithered cover, to the clip over Bluetooth LE. It then turns taps on the clip into play, pause and skip on the phone. It is a success when the song stays on the clip all day without anyone opening the app.
 
 ## Positioning
 A personal, handmade gift with a character: the panda that lives on the clip's screen (idle animation, moods, feeding, the birthday greeting). The app belongs to that panda; it is not a generic device-settings utility.
@@ -39,8 +39,8 @@ A personal, handmade gift with a character: the panda that lives on the clip's s
 - **Clip battery:** reads `bat=-1` until the battery divider resistors are fitted (`BATT_FITTED 0`).
 
 ## Brand Commitments
-- Launcher name: **My petPanda**. The clip's Bluetooth name stays `BagClip`.
-- The panda is the character in the app too, and it is the same panda as on the clip: the firmware's own bitmaps (`firmware/bag_clip/panda_anim.h`, `music_img.h`, `mood_img.h`) are the source.
+- Launcher name: **Bag Clip**. The clip's Bluetooth name stays `BagClip`.
+- The panda is the character on the clip's screen: the firmware's own bitmaps (`firmware/bag_clip/panda_anim.h`, `music_img.h`, `mood_img.h`) are the source.
 - The physical case is a panda, with a white front and a black back with ears.
 
 ## Evidence on Hand

@@ -2,7 +2,7 @@
  * ESP32-C3 "Now Playing" Bag Clip — firmware v3 (Bluetooth only)
  *
  * The clip talks to your phone over Bluetooth LE only. The Bag Clip Android app
- * (phone-app/ or phone-app-rn/) reads what's playing on the phone (Spotify or any music app) and sends
+ * (phone-app/) reads what's playing on the phone (Spotify or any music app) and sends
  * title, artist, next up, progress and album art; taps on the clip go back to the app,
  * which plays/pauses/skips on the phone. No Wi-Fi, no hotspot, no Spotify keys.
  * See PROJECT.md for wiring, libraries and the app.
