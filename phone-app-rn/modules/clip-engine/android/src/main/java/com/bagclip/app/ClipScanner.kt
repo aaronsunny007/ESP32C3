@@ -30,6 +30,8 @@ object ClipScanner {
 
     private val callback = object : ScanCallback() {
         override fun onScanResult(type: Int, result: ScanResult) {
+            // Low-latency scans can report the clip several times before stopScan takes effect.
+            if (!scanning) return
             stop()
             ClipLink.use(result.device)
             onResult?.invoke("found", result.device.address)

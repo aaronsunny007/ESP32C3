@@ -15,6 +15,8 @@ export type Snapshot = {
   phase: Phase;
   /** The engine's own sentence for the state, e.g. "Pairing: type the PIN shown on the clip". */
   stateText: string;
+  /** False when the clip connects but its tap pad can't be switched on (older firmware). */
+  tapsAvailable: boolean;
   address: string | null;
   scanning: boolean;
   /** Raw Settings characteristic: "brightness=200;dim=8;sleep=5;scroll=3;art=1;sound=2". */

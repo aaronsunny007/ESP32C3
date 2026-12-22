@@ -205,6 +205,7 @@ class ClipEngineModule : Module() {
         return mapOf(
             "phase" to ClipLink.phase,
             "stateText" to ClipLink.state,
+            "tapsAvailable" to ClipLink.tapsAvailable,
             "address" to ClipLink.address,
             "scanning" to ClipScanner.scanning,
             "settings" to ClipLink.clipSettings,

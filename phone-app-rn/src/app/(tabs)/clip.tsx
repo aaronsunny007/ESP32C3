@@ -18,6 +18,15 @@ import { space, type, useTheme } from '../../theme';
 type Caption = { pose: PandaPose; title: string; body: string; action?: { label: string; run: () => void } };
 
 function caption(snap: Snapshot): Caption {
+  const c = baseCaption(snap);
+  // Connected, but the clip's tap pad couldn't be switched on: say so, the song still plays.
+  if (snap.phase === 'connected' && !snap.tapsAvailable) {
+    return { ...c, body: `${c.body ? c.body + ' ' : ''}Taps aren’t available on this clip’s firmware, so its tap pad won’t skip songs.` };
+  }
+  return c;
+}
+
+function baseCaption(snap: Snapshot): Caption {
   switch (snap.phase) {
     case 'connected':
       if (snap.hasTrack && snap.title) {

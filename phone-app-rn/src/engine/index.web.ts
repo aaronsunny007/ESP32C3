@@ -27,6 +27,7 @@ function sampleArt(): string {
 const base: Snapshot = {
   phase: 'connected',
   stateText: 'Connected',
+  tapsAvailable: true,
   address: 'C8:F0:9E:4A:21:7B',
   scanning: false,
   settings: 'brightness=200;dim=8;sleep=5;scroll=3;art=1;sound=2',
