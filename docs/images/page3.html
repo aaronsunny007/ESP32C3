@@ -147,8 +147,8 @@ land on the pads exactly as drawn. Pin numbers come from <code>firmware/bag_clip
    <p>Multimeter on continuity (the beep). Touch <code>3.3</code> and <code>G</code> on the ESP:
    a short chirp that stops is a capacitor charging, a steady beep is a solder bridge.
    Then check each wire beeps between the two pads it is meant to join, and <i>only</i> those two.</p>
-   <p>With the 1.3" screen fitted, build with <code>OLED_TYPE OLED_SH1106</code> in
-   <code>config.h</code>, or the screen stays blank even with perfect joints.</p>
+   <p>The firmware is built for the 1.3" SH1106 screen. If the screen stays blank with perfect joints, check the wiring and <code>OLED_ADDR</code> in
+   <code>config.h</code>.</p>
   </div>
  </div>
  <div>

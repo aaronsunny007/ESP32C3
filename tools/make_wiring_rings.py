@@ -196,7 +196,7 @@ NOTES = [
      "Twist the two ends together and make one joint on that ring."),
     ("Use 3.3 and G, not 5V.", "5V is the battery feed through the diode, added in a later step."),
     ("Touch pad A and B stay bare.", "A solder blob there switches the sensor to toggle mode."),
-    ("Screen type.", "Build with <code>OLED_TYPE OLED_SH1106</code> in <code>firmware/bag_clip/config.h</code>."),
+    ("Screen type.", "The 1.3&quot; SH1106 screen. The firmware is built for it, nothing to set."),
 ]
 notes = "".join(f'<li><b class="h">{h}</b>{t}</li>' for h, t in NOTES)
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the idle panda's moods for the 0.96" OLED and writes firmware/bag_clip/mood_img.h.
+"""Draws the idle panda's moods for the 1.3" OLED and writes firmware/bag_clip/mood_img.h.
 
 Each picture is the same 64x64 panda as the greeting and the idle screen
 (panda() in make_oled_panda.py), with a different face or something extra:

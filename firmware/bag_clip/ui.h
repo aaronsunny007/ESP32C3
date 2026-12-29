@@ -1,4 +1,4 @@
-// Everything drawn on the 128x64 SSD1306.
+// Everything drawn on the 128x64 OLED (1.3" SH1106).
 #pragma once
 #include <Arduino.h>
 #include "state.h"

@@ -14,7 +14,7 @@ React Native (Expo SDK 58, TypeScript, expo-router) for the screens, in `phone-a
 - **The maker (Aaron)**: builds, flashes and tunes the clip and needs the technical details: firmware version, battery voltage, connection state and the clip's Bluetooth address.
 
 ## Product Purpose
-"My petPanda" is the phone companion for the Bag Clip, an ESP32-C3 wearable with a 128×64 one-colour OLED (0.96" SSD1306 or 1.3" SH1106) that shows the song playing on the phone. A touch pad on the clip does play/pause/skip. The app reads what any music app is playing (Spotify, YT Music and others) and sends it, with a 32×32 dithered cover, to the clip over Bluetooth LE. It then turns taps on the clip into play, pause and skip on the phone. It is a success when the song stays on the clip all day without anyone opening the app.
+"My petPanda" is the phone companion for the Bag Clip, an ESP32-C3 wearable with a 128×64 one-colour 1.3" OLED (SH1106) that shows the song playing on the phone. A touch pad on the clip does play/pause/skip. The app reads what any music app is playing (Spotify, YT Music and others) and sends it, with a 32×32 dithered cover, to the clip over Bluetooth LE. It then turns taps on the clip into play, pause and skip on the phone. It is a success when the song stays on the clip all day without anyone opening the app.
 
 ## Positioning
 A personal, handmade gift with a character: the panda that lives on the clip's screen (idle animation, moods, feeding, the birthday greeting). The app belongs to that panda; it is not a generic device-settings utility.

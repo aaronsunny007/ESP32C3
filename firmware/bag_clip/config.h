@@ -51,14 +51,8 @@
 #define SCREEN_HEIGHT 64
 #define OLED_ADDR     0x3C
 
-// Which OLED is fitted. Both are 128 x 64, so every screen looks the same, the 1.3" one
-// just bigger. Wiring is identical (GND, VCC, SCL, SDA).
-#define OLED_SSD1306  0            // the 0.96" board (SSD1306 chip)
-#define OLED_SH1106   1            // the 1.3" board (SH1106 chip; needs the "Adafruit SH110X" library)
-#ifndef OLED_TYPE
-#define OLED_TYPE     OLED_SH1106  // the 1.3" screen; change to OLED_SSD1306 for the 0.96" one
-                                   // (the wrong one gives a screen full of random dots)
-#endif
+// The screen is the 1.3" OLED (SH1106 chip, 128 x 64, needs the "Adafruit SH110X" library).
+// Wiring: GND, VCC, SCL, SDA.
 
 // ---------- Battery (see PROJECT.md "Battery level") ----------
 // 0 until the two 100k resistors (Step B2) are soldered on. Without them GPIO4 floats and

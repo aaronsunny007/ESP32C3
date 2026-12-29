@@ -9,7 +9,7 @@
  *
  * Board:     ESP32C3 Dev Module, USB CDC On Boot: Enabled,
  *            Partition Scheme: Minimal SPIFFS (1.9MB APP with OTA/190KB SPIFFS)
- * Libraries: Adafruit SSD1306, Adafruit GFX Library, NimBLE-Arduino 2.x
+ * Libraries: Adafruit SH110X, Adafruit GFX Library, NimBLE-Arduino 2.x
  *
  * Touch pad (TTP223 on GPIO3):
  *   1 tap -> play / pause    2 taps -> next    3 taps -> previous

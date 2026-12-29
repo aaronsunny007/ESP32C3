@@ -1,22 +1,19 @@
 // Panda case for the Bag Clip: a white body with the screen in front and a black back
 // with the ears. Two printed parts, no screws: the back clicks in.
 //
-// The 1.3" body is round-headed (12 mm corners) and wears ONE black mask piece instead
-// of two eye patches: the screen hides inside the mask, and the eyes are drawn by the
-// firmware on the OLED. The 0.96" body keeps the original shape, because a 12 mm corner
-// leaves no flat wall for the buzzer on the shorter case.
+// The body is round-headed (12 mm corners) and wears ONE black mask piece instead of two
+// eye patches: the screen hides inside the mask, and the eyes are drawn by the firmware
+// on the OLED. The screen is the 1.3" SH1106 board.
 //
 // HOW TO USE
-//   1. Set DISPLAY below to the screen you'll fit ("0.96" or "1.3").
-//   2. When your parts arrive, measure them with a ruler and check the numbers marked
+//   1. When your parts arrive, measure them with a ruler and check the numbers marked
 //      MEASURE (see case/README.md). Most cheap modules match, but some differ by ~1 mm.
-//   3. Export the two STLs (OpenSCAD: set PART, F6, File -> Export -> STL), or run
+//   2. Export the two STLs (OpenSCAD: set PART, F6, File -> Export -> STL), or run
 //      case/export.sh, and upload them to an online 3D printing service.
 //
 // Coordinates: x across (0 = middle), y up (0 = bottom outside edge), z from the front
 // face (z = 0) towards the back. Seen from the front, +x is on the LEFT.
 
-DISPLAY = "0.96";   // "0.96" (SSD1306 board) or "1.3" (SH1106 board)
 PART    = "both";   // "front", "back" (each laid flat for printing; "back" also holds the black face
                     // pieces), "plate" (everything side by side in one file, for services that take one
                     // file), "both" (assembled), "open" (exploded view)
@@ -24,16 +21,14 @@ PART    = "both";   // "front", "back" (each laid flat for printing; "back" also
 $fn = 64;
 fit = 0.25;         // clearance between the two parts (0.2-0.3 suits most print services)
 
-is13 = DISPLAY == "1.3";
-
 // ---------------- the screen module (MEASURE) ----------------
-pcb        = is13 ? [35.4, 33.5] : [27.3, 27.8];   // board width x height (pins along the top)
-glass      = is13 ? [34.5, 23.0] : [26.7, 19.3];   // the glass panel on the front
-glass_top  = is13 ? 4.6 : 4.3;    // board top edge (pin side) down to the top edge of the glass
-aa         = is13 ? [29.4, 14.7] : [21.7, 10.9];   // the lit area (128 x 64 pixels)
-aa_top     = is13 ? 2.2 : 1.9;    // top edge of the glass down to the first row of pixels
-oled_gap   = is13 ? 6.0 : 0.6;    // board top edge to the inside of the case top
-                                  // (the 1.3" screen sits low so it clears the round corners)
+pcb        = [35.4, 33.5];   // board width x height (pins along the top)
+glass      = [34.5, 23.0];   // the glass panel on the front
+glass_top  = 4.6;    // board top edge (pin side) down to the top edge of the glass
+aa         = [29.4, 14.7];   // the lit area (128 x 64 pixels)
+aa_top     = 2.2;    // top edge of the glass down to the first row of pixels
+oled_gap   = 6.0;    // board top edge to the inside of the case top
+                     // (the screen sits low so it clears the round corners)
 
 // ---------------- other parts (MEASURE) ----------------
 esp   = [18.0, 22.5];   // ESP32-C3 SuperMini, USB-C on a short edge
@@ -46,19 +41,19 @@ buzz_y = 30.5;          // its centre: height from the inside bottom...
 buzz_z = 8.8;           // ...and distance from the front face (clear of the back's lip)
 
 // ---------------- the case ----------------
-in_w   = is13 ? 39.4 : 38.5; // inside width
-in_h   = is13 ? 54.5 : 44;   // inside height
+in_w   = 39.4; // inside width
+in_h   = 54.5;   // inside height
 wall   = 1.6;                // side walls
 front  = 1.8;                // front wall (the touch pad senses through it)
 lid_t  = 1.6;                // back plate
 rim_z  = 17;                 // front face to the back plate: screen 5 + battery 6.3 + boards 5 + 0.7 spare
-r_top  = is13 ? 12 : 9;      // outside corner radius at the top (round panda head)...
+r_top  = 12;      // outside corner radius at the top (round panda head)...
 r_bot  = 4;                  // ...and the bottom (flatter, so the boards fit in the corners)
 out_w  = in_w + 2 * wall;
 out_h  = in_h + 2 * wall;
 depth  = rim_z + lid_t;
 
-ear_r  = is13 ? 10.5 : 8;
+ear_r  = 10.5;
 ear_x  = out_w / 2 - ear_r * 0.8125;
 ear_y  = out_h - ear_r * 0.1875;
 ear_z0 = 4;                  // ears start this far behind the front face
@@ -133,10 +128,10 @@ gl_bot = gl_top - glass[1] - 0.2;
 win      = aa + [2.4, 2.4];                 // the mask stops 1.2 mm short of the lit area
 mask_t   = 1.2;                             // the mask stands this far proud of the front
 mask_gap = 1.6;                             // mask bottom edge, below the screen window
-droop_r  = is13 ? 5.8 : 4.6;                // the rounded droop at each outer corner
-droop_x  = is13 ? 12.0 : 9.0;
+droop_r  = 5.8;                // the rounded droop at each outer corner
+droop_x  = 12.0;
 pin_d    = 1.5;
-pin_dx   = is13 ? 12.0 : 9.0;               // the two locating pins sit in the droops
+pin_dx   = 12.0;               // the two locating pins sit in the droops
 nose_y   = (gl_bot + wall + ttp_cy + ttp[1] / 2 + 0.3) / 2;
 nose_pocket = 0.8;                          // the nose sits in this, standing 0.4 mm proud
 mask_y0  = aa_cy - win[1] / 2 - mask_gap;   // bottom edge of the mask, between the droops

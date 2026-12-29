@@ -221,7 +221,7 @@ footer{color:var(--muted);font-size:13px;margin-top:24px}
     <div class="alert bad"><b>Trap 1: “3.3” and “3” are two holes apart</b>Power goes in the <span class="mono">3.3</span> column (third from the USB end). The touch signal goes in <span class="mono">3</span> (fifth from the USB end). Swapping them gives exactly your symptom: the pad's LED lights but taps never reach the chip.</div>
     <div class="alert warn"><b>Trap 2: each pin owns one short column</b>A pin connects only to the holes in <b>its own column, on its own side</b> of the centre channel. A wire one column over, or on the other side of the channel, is not connected to that pin. Two wires can share a pin: wires 1 and 5 both go in the <span class="mono">3.3</span> column, wires 2 and 6 both in the <span class="mono">G</span> column. Any free hole in that column works.</div>
   </div>
-  <div class="alert warn" style="margin-top:0"><b>Firmware setting for your screen</b>The 1.3" screen is an SH1106. In <code>firmware/bag_clip/config.h</code> set <code>#define OLED_TYPE OLED_SH1106</code> (the file ships with SSD1306) and keep <code>BATT_FITTED 0</code> until Step B2.</div>
+  <div class="alert warn" style="margin-top:0"><b>Firmware for your screen</b>The 1.3" screen is an SH1106, and the firmware is built for it, so there is nothing to set. Keep <code>BATT_FITTED 0</code> until Step B2.</div>
 </section>
 
 <section id="pins">
@@ -341,8 +341,8 @@ footer{color:var(--muted);font-size:13px;margin-top:24px}
   <div class="tbl"><table>
     <tr><th>Symptom</th><th>Check</th></tr>
     <tr><td>Touch LED lights, greeting never moves</td><td>Wire 7 in the <span class="mono">3.3</span> or <span class="mono">4</span> column instead of <span class="mono">3</span>; pad A or B bridged. Run <code>touch_test</code> (section 4).</td></tr>
-    <tr><td>Screen blank</td><td><code>OLED_TYPE</code> must be <code>OLED_SH1106</code> for the 1.3" screen; SDA/SCK swapped; VCC/GND swapped on the OLED pins (some boards print GND first; follow the labels on yours).</td></tr>
-    <tr><td>Screen garbled or shifted 2 pixels</td><td>Wrong <code>OLED_TYPE</code>: SSD1306 code on an SH1106 screen.</td></tr>
+    <tr><td>Screen blank</td><td>SDA/SCK swapped; VCC/GND swapped on the OLED pins (some boards print GND first; follow the labels on yours).</td></tr>
+    <tr><td>Screen garbled or shifted 2 pixels</td><td>Check the screen is the 1.3" SH1106 and that the firmware is the current one.</td></tr>
     <tr><td>Board not on a COM port</td><td>Use a data cable (not charge-only). Hold <b>BOOT</b>, tap <b>RST</b>, release BOOT, then upload. <b>USB CDC On Boot: Enabled</b> for Serial Monitor.</td></tr>
     <tr><td>Phone can't find “BagClip”</td><td>Bluetooth and Location on, app permissions allowed, clip awake (tap it). Pair with the PIN shown on the clip.</td></tr>
     <tr><td>Something gets warm</td><td>Unplug at once. Look for a wire on <span class="mono">5V</span> that should be on <span class="mono">3.3</span>, a backwards diode, or a solder bridge.</td></tr>
@@ -433,7 +433,7 @@ footer{color:var(--muted);font-size:13px;margin-top:24px}
     ["Meter check the headers","14 neighbour pairs: <b>no beep</b>. Every pin to its pad: <b>beep</b>."],
     ["SuperMini alone on the breadboard, USB in","Shows up as a COM port, a blink/serial sketch uploads <b>clean</b>."],
     ["USB in, meter on the 3.3 and G pins","Reads <b>3.2–3.4 V</b>. Unplug again before adding wires."],
-    ["Wires 1–4 (screen), OLED_TYPE = SH1106","Flash <code>touch_test</code>: screen shows <b>TOUCH no</b>."],
+    ["Wires 1–4 (screen), 1.3" SH1106","Flash <code>touch_test</code>: screen shows <b>TOUCH no</b>."],
     ["Wires 5–7 (touch pad)","Each tap: <b>TOUCH YES</b> and the rising-edge count goes up by 1."],
     ["Flash bag_clip (BATT_FITTED 0)","Greeting <b>advances</b> one step per tap; hold 1.5 s opens the menu."],
     ["Pair the phone app","Clip shows the <b>song</b> playing on the phone."],

@@ -224,7 +224,7 @@ footer{color:var(--ink-soft);font-size:.82rem;border-top:1px solid var(--line);p
     <ol class="flash">
       <li>Arduino IDE, board <b>ESP32C3 Dev Module</b> on <b>COM7</b> &mdash; COM3&ndash;6 are Bluetooth, and the IDE likes to jump to &quot;ESP32 Family Device&quot;, so reselect it.</li>
       <li><b>USB CDC On Boot: Enabled</b>, Partition Scheme <b>Minimal SPIFFS (1.9MB APP with OTA)</b>.</li>
-      <li>In <code>config.h</code>: <code>OLED_TYPE OLED_SH1106</code> for the 1.3&quot; screen, and leave <code>BATT_FITTED 0</code> &mdash; no divider fitted yet, so the clip hides the battery icon instead of reading a flat one.</li>
+      <li>In <code>config.h</code>: leave <code>BATT_FITTED 0</code> &mdash; no divider fitted yet, so the clip hides the battery icon instead of reading a flat one.</li>
       <li>Upload <code>firmware/bag_clip/bag_clip.ino</code>. If it boot-loops, hold BOOT while plugging in and upload with Erase All Flash on.</li>
     </ol>
     <div class="expect">Bag Clip v3.2.0 &rarr; greeting &rarr; &quot;Set me up!&quot;<br>then one tap on the pad should click through the greeting.</div>

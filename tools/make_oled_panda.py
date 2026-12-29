@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the power-on greeting for the 0.96" OLED and writes firmware/bag_clip/greeting_img.h.
+"""Draws the power-on greeting for the 1.3" OLED and writes firmware/bag_clip/greeting_img.h.
 
 What the clip shows at switch-on (one tap moves to the next step):
   1. Panda wearing its cap, "Happy" / "birthday" / "Kusuma."
