@@ -9,7 +9,7 @@
  *
  * Board:     ESP32C3 Dev Module, USB CDC On Boot: Enabled,
  *            Partition Scheme: Minimal SPIFFS (1.9MB APP with OTA/190KB SPIFFS)
- * Libraries: Adafruit SH110X, Adafruit GFX Library, NimBLE-Arduino 2.x
+ * Libraries: U8g2, NimBLE-Arduino 2.x
  *
  * Touch pad (TTP223 on GPIO3):
  *   1 tap -> play / pause    2 taps -> next    3 taps -> previous
@@ -69,6 +69,7 @@ static void IRAM_ATTR touchIsr() {
   if (loopTask) vTaskNotifyGiveFromISR(loopTask, &woken);
   portYIELD_FROM_ISR(woken);
 }
+static bool hatOffRunning = false;    // between the greeting screens: the paw takes the cap off
 static int8_t greetSounded = -1;      // which greeting screen has played its tune
 static unsigned long ringStart = 0;   // Ring my clip
 static bool ringShown = false;
@@ -85,6 +86,7 @@ static void markActivity() {
 static void greetNext() {
   if (greetStage == 1) soundPlay(SND_TAP);   // (0 -> 1 has the cap-off sound)
   greetStage++;
+  hatOffRunning = false;
   if (greetStage == GREET_DONE) forceRedraw = true;
   tapCount = 0;
   greetSince = millis();
@@ -115,13 +117,18 @@ static void sleepNow() {
   esp_deep_sleep_start();
 }
 
+// Rests until the next pass of the loop, leaving the CPU to the Bluetooth (and sound) tasks.
+// A touch ends it at once.
+static void rest(uint32_t ms) { ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(ms)); }
+
 static void enterDeepSleep(const char *line1, const char *line2) {
   bool battLow = strcmp(line1, "Battery low") == 0;
   if (battLow) soundPlay(SND_BATT_LOW);
   else if (strcmp(line1, "Power off") == 0) soundPlay(SND_POWER_OFF);
   uiSetContrast(settings.brightness);
   uiMessage(line1, line2);
-  delay(battLow ? 4000 : 1200);
+  const unsigned long shownAt = millis(), showMs = battLow ? 4000 : 1200;
+  while (millis() - shownAt < showMs) { uiUpdate(); delay(10); }   // the panel may still be starting up
   uiOff();
   soundStop();
 
@@ -311,6 +318,7 @@ void setup() {
 }
 
 void loop() {
+  uiUpdate();
   handleTouch();
   batteryUpdate();
   bleUpdate();
@@ -330,9 +338,9 @@ void loop() {
     lastActivity = now;
     uiSetContrast(settings.brightness);
     static unsigned long lastRingDraw = 0;
-    if (!ringShown || now - lastRingDraw >= 80) { uiRing(now - ringStart); lastRingDraw = now; }
+    if (!ringShown || now - lastRingDraw >= FRAME_MS) { uiRing(now - ringStart); lastRingDraw = now; }
     ringShown = true;
-    delay(5);
+    rest(LOOP_YIELD_MS);
     return;
   }
   // A reminder is due: its message stays on the screen until the pad is tapped (or a minute
@@ -342,7 +350,7 @@ void loop() {
     uiSetContrast(settings.brightness);
     uiReminder(remindersAlert().text, remindersAlert().at);
     reminderShown = true;
-    delay(20);
+    rest(FRAME_MS);
     return;
   }
   if (reminderShown) {   // the reminder is gone: put back whatever was under it
@@ -367,8 +375,13 @@ void loop() {
   if (greetStage < GREET_DONE && !st.blePasskey) {
     if (greetShown != greetStage) {
       if (greetShown == 0 && greetStage == 1) {   // the paw takes the cap off
-        soundPlay(SND_HAT_POP);
-        uiGreetingHatOff();
+        if (!hatOffRunning) {
+          hatOffRunning = true;
+          soundPlay(SND_HAT_POP);
+          uiGreetingHatOffStart();
+        }
+        if (uiGreetingHatOff()) { rest(LOOP_YIELD_MS); return; }
+        hatOffRunning = false;
       }
       greetShown = greetStage;
       uiSetContrast(settings.brightness);
@@ -382,7 +395,7 @@ void loop() {
     // No tap needed: move on by itself after GREET_AUTO_NEXT_MS.
     if (GREET_AUTO_NEXT_MS > 0 && greetShown == greetStage && millis() - greetSince > GREET_AUTO_NEXT_MS) {
       greetNext();
-      delay(5);
+      rest(LOOP_YIELD_MS);
       return;
     }
     if (batteryCritical()) enterDeepSleep("Battery low", "Charge or switch off");
@@ -390,7 +403,7 @@ void loop() {
     if (greetSleepMs > 0 && !st.playing && now - lastActivity > greetSleepMs) {
       enterDeepSleep("Sleeping...", "Tap to wake");
     }
-    delay(5);
+    rest(LOOP_YIELD_MS);
     return;
   }
   greetShown = -1;   // a PIN covered the greeting: draw it again afterwards
@@ -401,7 +414,7 @@ void loop() {
     handleMenu(menuLoop(st));
     lastActivity = now;   // no sleep while the menu is open; it closes itself after MENU_TIMEOUT_MS
     if (batteryCritical()) enterDeepSleep("Battery low", "Charge or switch off");
-    delay(5);
+    rest(LOOP_YIELD_MS);
     return;
   }
 
@@ -450,6 +463,6 @@ void loop() {
   }
   // Leave the CPU to the Bluetooth (and network) tasks. Dimmed or off, nothing on the
   // screen moves, so the loop dozes longer: a touch (interrupt) or LOOP_IDLE_MS wakes it.
-  if (dim && !st.playing && !soundRinging()) ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(LOOP_IDLE_MS));
-  else delay(5);
+  if (dim && !st.playing && !soundRinging()) rest(LOOP_IDLE_MS);
+  else rest(LOOP_YIELD_MS);
 }

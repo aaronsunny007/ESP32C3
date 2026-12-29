@@ -20,7 +20,7 @@ Built on an ESP32-C3 SuperMini with a TTP223 touch sensor, powered by a 450 mAh 
 ## Quick start
 
 1. Arduino IDE with the ESP32 core 3.x: board **ESP32C3 Dev Module**, **USB CDC On Boot: Enabled**, Partition Scheme **Minimal SPIFFS (1.9MB APP with OTA)**.
-2. Libraries: Adafruit SH110X, Adafruit GFX, NimBLE-Arduino 2.x. Open `firmware/bag_clip/bag_clip.ino` and upload. No `secrets.h` needed.
+2. Libraries: U8g2, NimBLE-Arduino 2.x. Open `firmware/bag_clip/bag_clip.ino` and upload. No `secrets.h` needed.
 3. On GitHub, **Actions → Build firmware and app →** latest run → download **bag-clip-app**, and install `app-debug.apk` on your Android phone.
 4. In the app: allow Bluetooth, allow reading what's playing, then **Find my clip** and type the PIN shown on the clip.
 5. Play a song.

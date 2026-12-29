@@ -1,9 +1,9 @@
 #include "ui.h"
+#include <math.h>
 #include <time.h>
 #include <Wire.h>
-#include <Adafruit_GFX.h>
+#include <U8g2lib.h>
 #include "config.h"
-#include <Adafruit_SH110X.h>
 #include "battery.h"
 #include "settings.h"
 #include "panda_anim.h"
@@ -17,8 +17,15 @@
 #define STR(x) STR_(x)
 #include "ble_link.h"
 
-// 100 kHz I2C: reliable over breadboard jumper wires. A full frame takes ~90 ms.
-static Adafruit_SH1106G display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1, 100000UL, 100000UL);
+// The whole picture is drawn in RAM (1 KB) and sent in one go. The I2C pins are given here
+// so that U8g2 never falls back to the board's default ones.
+static U8G2_SH1106_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, /* reset=*/ U8X8_PIN_NONE,
+                                               /* clock=*/ OLED_SCL, /* data=*/ OLED_SDA);
+
+#define FONT_BODY   u8g2_font_6x10_tf      // 6 px per character
+#define FONT_HEADER u8g2_font_helvB08_tr   // proportional, bold
+#define FONT_PIN    u8g2_font_helvB18_tn   // big digits
+
 static unsigned long lastFrame = 0;
 static uint32_t shownTrackVersion = 0;
 static unsigned long scrollStart = 0;
@@ -27,99 +34,264 @@ static const unsigned long SCROLL_PAUSE_MS = 1500;   // hold the start of a long
 static const int SCROLL_GAP_PX = 30;                 // gap before the title repeats
 static const uint8_t SCROLL_PX_PER_S[] = {0, 12, 20, 30, 42, 60};
 
-// ---------- 7x7 icons ----------
-static const uint8_t ICON_PLAY[]  PROGMEM = {0x40, 0x60, 0x70, 0x78, 0x70, 0x60, 0x40};
-static const uint8_t ICON_PAUSE[] PROGMEM = {0x6C, 0x6C, 0x6C, 0x6C, 0x6C, 0x6C, 0x6C};
-static const uint8_t ICON_BT[]    PROGMEM = {0x30, 0x28, 0xA8, 0x70, 0xA8, 0x28, 0x30};
-static const uint8_t ICON_NOTE[]  PROGMEM = {0x1E, 0x12, 0x12, 0x12, 0x76, 0xF6, 0x60};
-static const uint8_t ICON_HEART[] PROGMEM = {0x6C, 0xFE, 0xFE, 0x7C, 0x38, 0x10, 0x00};
-
-// Try display.begin() once. Split out so the failure path can retry it.
-static bool oledBegin() {
-  return display.begin(OLED_ADDR, true);
-}
-
-bool uiBegin() {
-  delay(300);                 // let the panel's own power-on reset finish
-  Wire.begin(OLED_SDA, OLED_SCL);
-  if (!oledBegin()) {
-    // Say what is actually on the bus, so "no power / open wire" can be told
-    // apart from "the panel is there but begin() did not take".
-    Serial.printf("OLED not found at 0x%02X. Scanning the bus...\n", OLED_ADDR);
-    int found = 0;
-    for (uint8_t a = 1; a < 127; a++) {
-      Wire.beginTransmission(a);
-      if (Wire.endTransmission() == 0) { Serial.printf("  I2C device at 0x%02X\n", a); found++; }
-    }
-    if (found == 0) {
-      Serial.println("  nothing answered -> no power at the panel, or SDA/SCL/GND open");
-      return false;
-    }
-    Serial.println("  the panel IS on the bus -> retrying begin()");
-    delay(100);
-    if (!oledBegin()) {
-      Serial.println("  second begin() failed too -> check the wiring and OLED_ADDR in config.h");
-      return false;
-    }
-    Serial.println("  second begin() worked");
-  }
-  display.setTextColor(SH110X_WHITE);
-  display.setTextWrap(false);
-  display.cp437(true);
-  uiSetContrast(settings.brightness);
-  return true;
-}
-
-void uiSetContrast(uint8_t contrast) {
-  static int current = -1;
-  if (current == contrast) return;
-  current = contrast;
-  display.oled_command(0x81);        // set contrast
-  display.oled_command(contrast);
-}
-
+// ---------- the panel ----------
+static bool panelReady = false;
 static bool screenOn = true;
-static void screenCommand(uint8_t c) {
-  display.oled_command(c);
-}
-void uiOff() {
-  if (!screenOn) return;
-  screenCommand(0xAE);   // display off (same command on both chips): ~0 mA instead of several
-  screenOn = false;
-}
-
-// Sends the picture to the screen, but only if it changed: most frames of a paused or
-// idle screen are identical, and each send keeps the I2C bus busy for ~23 ms. The screen
-// keeps the last picture in its own memory, so skipping is invisible. Also switches the
-// screen back on after uiOff().
+static uint8_t wantContrast = DEFAULT_BRIGHTNESS;
 static uint32_t shownHash = 0;
 static bool shownValid = false;
-static void show() {
-  if (!screenOn) { screenCommand(0xAF); screenOn = true; }
-  const uint8_t *p = display.getBuffer();
-  uint32_t h = 2166136261u;   // FNV-1a over the 1 KB frame buffer: ~10 us
+
+static void sendIfChanged() {
+  const uint8_t *p = u8g2.getBufferPtr();
+  uint32_t h = 2166136261u;   // FNV-1a over the 1 KB frame buffer
   for (int i = 0; i < SCREEN_WIDTH * SCREEN_HEIGHT / 8; i++) h = (h ^ p[i]) * 16777619u;
   if (shownValid && h == shownHash) return;
   shownHash = h;
   shownValid = true;
-  display.display();
+  u8g2.sendBuffer();
 }
 
-static void centered(const char *s, int y, int size = 1) {
-  display.setTextSize(size);
-  int w = strlen(s) * 6 * size;
-  display.setCursor(max(0, (SCREEN_WIDTH - w) / 2), y);
-  display.print(s);
-  display.setTextSize(1);
+// U8g2's begin() can't tell whether a panel is there, so ask the bus first.
+static bool panelAnswers() {
+  Wire.beginTransmission(OLED_ADDR);
+  return Wire.endTransmission() == 0;
 }
 
+// Say what is actually on the bus, so "no power / open wire" can be told apart from "the
+// panel is there at another address".
+static void scanBus() {
+  Serial.printf("OLED not found at 0x%02X. Scanning the bus...\n", OLED_ADDR);
+  int found = 0;
+  for (uint8_t a = 1; a < 127; a++) {
+    Wire.beginTransmission(a);
+    if (Wire.endTransmission() == 0) { Serial.printf("  I2C device at 0x%02X\n", a); found++; }
+  }
+  if (found == 0) Serial.println("  nothing answered -> no power at the panel, or SDA/SCL/GND open");
+  else Serial.println("  something IS on the bus -> check OLED_ADDR in config.h");
+}
+
+void uiUpdate() {
+  static unsigned long lastTry = 0;
+  static int tries = 0;
+  if (panelReady) return;
+  unsigned long now = millis();
+  if (now < OLED_SETTLE_MS || (tries && now - lastTry < OLED_RETRY_MS)) return;
+  lastTry = now;
+  if (!panelAnswers()) {
+    if (++tries == 2) scanBus();   // once; it keeps trying quietly after that
+    return;
+  }
+  // begin() clears the frame buffer: keep what was drawn while the panel was starting.
+  static uint8_t drawn[SCREEN_WIDTH * SCREEN_HEIGHT / 8];
+  memcpy(drawn, u8g2.getBufferPtr(), sizeof(drawn));
+  u8g2.setI2CAddress(OLED_ADDR << 1);   // U8g2 takes the 8-bit form
+  u8g2.begin();
+  u8g2.setBusClock(OLED_I2C_HZ);
+  u8g2.setContrast(wantContrast);
+  memcpy(u8g2.getBufferPtr(), drawn, sizeof(drawn));
+  panelReady = true;
+  shownValid = false;
+  if (screenOn) sendIfChanged();
+  else u8g2.setPowerSave(1);
+  if (tries) Serial.println("OLED found");
+}
+
+void uiBegin() {
+  Wire.begin(OLED_SDA, OLED_SCL);
+  Wire.setClock(OLED_I2C_HZ);
+  u8g2.setBitmapMode(1);   // only the lit pixels of a picture are drawn
+  u8g2.setFontMode(1);     // same for text
+  uiSetContrast(settings.brightness);
+  uiUpdate();
+}
+
+void uiSetContrast(uint8_t contrast) {
+  if (contrast == wantContrast) return;
+  wantContrast = contrast;
+  if (panelReady) u8g2.setContrast(contrast);
+}
+
+void uiOff() {
+  if (!screenOn) return;
+  if (panelReady) u8g2.setPowerSave(1);   // display off: ~0 mA instead of several
+  screenOn = false;
+}
+
+// Sends the picture to the screen, but only if it changed: most frames of a paused or
+// idle screen are identical, and each send keeps the I2C bus busy for over 23 ms. The
+// screen keeps the last picture in its own memory, so skipping is invisible. Also switches
+// the screen back on after uiOff().
+static void show() {
+  bool wake = !screenOn;
+  screenOn = true;
+  if (!panelReady) { uiUpdate(); return; }   // sent as soon as the panel is up
+  if (wake) u8g2.setPowerSave(0);
+  sendIfChanged();
+}
+
+// ---------- frames and easing ----------
+// Which screen the last frame showed: when it changes, moving parts start in place
+// instead of gliding over from wherever they were last time.
+enum View : uint8_t {
+  VIEW_NONE, VIEW_MESSAGE, VIEW_GREETING, VIEW_PLAYING, VIEW_PANDA, VIEW_SETUP, VIEW_PASSKEY, VIEW_INFO,
+  VIEW_LIST, VIEW_MUSIC, VIEW_DINO, VIEW_FEED, VIEW_MOTIVATION, VIEW_CHOICE, VIEW_RING, VIEW_REMINDER,
+  VIEW_REMINDERS,
+};
+static View shownView = VIEW_NONE;
+static float easeStep = 0.25f;   // how far Eased::to() moves this frame
+static bool easing = false;      // something is still on its way to its target
+
+// Starts a frame: empty picture, body font, white ink. True when this screen wasn't the
+// one on show. Every screen is one beginFrame() ... show().
+static bool beginFrame(View view) {
+  static unsigned long lastAt = 0;
+  unsigned long now = millis();
+  // 0.25 of the way per 20 ms frame, scaled by the real frame time so that the speed is the
+  // same however long a frame takes. A long pause counts as two frames, not as a jump.
+  float frames = constrain((float)(now - lastAt) / EASE_FRAME_MS, 0.0f, 2.0f);
+  lastAt = now;
+  easeStep = 1.0f - powf(1.0f - 0.25f, frames);
+  easing = false;
+  bool fresh = view != shownView;
+  shownView = view;
+  u8g2.clearBuffer();
+  u8g2.setDrawColor(1);
+  u8g2.setFont(FONT_BODY);
+  return fresh;
+}
+
+bool uiAnimating() { return easing; }
+
+// A position that glides to its target: quick at first, then slowing down (ease-out).
+struct Eased {
+  float current;
+  explicit Eased(float start = 0) : current(start) {}
+  void snap(float target) { current = target; }
+  int to(float target) {   // one frame closer; returns whole pixels
+    current += (target - current) * easeStep;
+    if (fabsf(target - current) < 0.5f) current = target;
+    else easing = true;
+    return px();
+  }
+  int px() const { return (int)lroundf(current); }
+};
+
+// ---------- pictures ----------
+// A picture made by tools/pack_oled_assets.py: SPRITE(PANDA_IDLE) is PANDA_IDLE_DATA with
+// its size, frames and delays.
+struct Sprite {
+  const unsigned char *data;
+  const uint16_t *delayMs;
+  uint16_t frameBytes;
+  uint8_t w, h, frames;
+};
+#define SPRITE(NAME) Sprite{NAME##_DATA, NAME##_DELAY_MS, NAME##_FRAME_BYTES, NAME##_W, NAME##_H, NAME##_FRAMES}
+
+// Where an animated sprite is: one of these for each GIF on the screen.
+struct SpriteClock {
+  uint8_t frame = 0;
+  unsigned long since = 0;   // when this frame started (0 = not started)
+};
+
+// Moves to the next frame when the current one's delay is over. True when it changed.
+static bool advanceSprite(const Sprite &s, SpriteClock &c) {
+  unsigned long now = millis();
+  if (!c.since) { c.since = now | 1; return true; }
+  if (s.frames < 2) return false;
+  unsigned long ms = max((unsigned long)pgm_read_word(&s.delayMs[c.frame]), FRAME_MS);   // a GIF may say 0
+  if (now - c.since < ms) return false;
+  c.since = (now - c.since > ms + 2000UL ? now : c.since + ms) | 1;   // don't replay a long absence
+  c.frame = (c.frame + 1) % s.frames;
+  return true;
+}
+
+static void drawSprite(int x, int y, const Sprite &s, uint8_t frame = 0) {
+  u8g2.drawXBMP(x, y, s.w, s.h, s.data + (size_t)frame * s.frameBytes);
+}
+
+// The older picture headers (panda_anim.h, mood_img.h, ...) and the album art from the phone
+// have the leftmost pixel in the top bit, XBM has it in the lowest: turn each row round.
+// (phone-app-rn reads those headers too, so they stay as they are.)
+static void drawMsb(int x, int y, const uint8_t *data, int w, int h) {
+  uint8_t row[SCREEN_WIDTH / 8];
+  const int bytes = (w + 7) / 8;
+  for (int r = 0; r < h; r++) {
+    for (int i = 0; i < bytes; i++) {
+      uint8_t b = pgm_read_byte(data++);
+      b = (b & 0xF0) >> 4 | (b & 0x0F) << 4;
+      b = (b & 0xCC) >> 2 | (b & 0x33) << 2;
+      row[i] = (b & 0xAA) >> 1 | (b & 0x55) << 1;
+    }
+    u8g2.drawXBM(x, y + r, w, 1, row);
+  }
+}
+
+// ---------- text and shapes ----------
+static void ink(bool lit) { u8g2.setDrawColor(lit ? 1 : 0); }
+
+// y is the top of the capitals, in whichever font is set.
+static void text(int x, int y, const char *s) { u8g2.drawStr(x, y + u8g2.getAscent(), s); }
+
+static void textRight(int xRight, int y, const char *s) { text(xRight - u8g2.getStrWidth(s), y, s); }
+
+static void centered(const char *s, int y, int x0 = 0, int w = SCREEN_WIDTH) {
+  text(x0 + max(0, (w - (int)u8g2.getStrWidth(s)) / 2), y, s);
+}
+
+static void header(const char *s, int y, int x0 = 0, int w = SCREEN_WIDTH) {   // centred, bold
+  u8g2.setFont(FONT_HEADER);
+  centered(s, y, x0, w);
+  u8g2.setFont(FONT_BODY);
+}
+
+static void headerAt(int x, int y, const char *s) {
+  u8g2.setFont(FONT_HEADER);
+  text(x, y, s);
+  u8g2.setFont(FONT_BODY);
+}
+
+// U8g2's drawLine() takes unsigned positions and goes wrong left of or above the screen.
+static void line(int x0, int y0, int x1, int y1) {
+  int dx = abs(x1 - x0), sx = x0 < x1 ? 1 : -1, dy = -abs(y1 - y0), sy = y0 < y1 ? 1 : -1, err = dx + dy;
+  while (true) {
+    if (x0 >= 0 && y0 >= 0) u8g2.drawPixel(x0, y0);
+    if (x0 == x1 && y0 == y1) return;
+    int e2 = 2 * err;
+    if (e2 >= dy) { err += dy; x0 += sx; }
+    if (e2 <= dx) { err += dx; y0 += sy; }
+  }
+}
+
+// An empty rounded card over whatever is there.
+static void card(int x, int y, int w, int h, int r) {
+  ink(false);
+  u8g2.drawRBox(x, y, w, h, r);
+  ink(true);
+  u8g2.drawRFrame(x, y, w, h, r);
+}
+
+// A filled pill over a row of labels: white labels outside it, black ones inside, wherever
+// it is on its way. labels() draws them all; yTop: nothing is drawn above this row. (Not
+// done with XOR: drawRBox() paints its corners twice, which XOR would undo.)
+template <typename F> static void pill(int x, int y, int w, int h, int yTop, F labels) {
+  u8g2.setClipWindow(0, yTop, SCREEN_WIDTH, SCREEN_HEIGHT);
+  labels();
+  u8g2.drawRBox(x, y, w, h, 3);
+  u8g2.setClipWindow(x, max(y, yTop), x + w, y + h);
+  ink(false);
+  labels();
+  ink(true);
+  u8g2.setMaxClipWindow();
+}
+
+// ---------- messages and the greeting ----------
 void uiMessage(const char *l1, const char *l2, const char *l3) {
-  display.clearDisplay();
+  beginFrame(VIEW_MESSAGE);
   int lines = 1 + (l2 ? 1 : 0) + (l3 ? 1 : 0);
   int y = (SCREEN_HEIGHT - lines * 12) / 2;
-  centered(l1, y);
-  if (l2) centered(l2, y + 12);
-  if (l3) centered(l3, y + 24);
+  header(l1, y);
+  if (l2) centered(l2, y + 13);
+  if (l3) centered(l3, y + 25);
   show();
 }
 
@@ -127,20 +299,40 @@ void uiMessage(const char *l1, const char *l2, const char *l3) {
 // The pictures and the animation come from tools/make_oled_panda.py (greeting_img.h):
 // change the text or the animation there, not here.
 void uiGreeting(uint8_t stage) {
-  display.clearDisplay();
-  display.drawBitmap(0, 0, stage == 0 ? GREET_BDAY : GREET_FROM, GREET_BDAY_W, GREET_BDAY_H, SH110X_WHITE);
+  beginFrame(VIEW_GREETING);
+  drawMsb(0, 0, stage == 0 ? GREET_BDAY : GREET_FROM, GREET_BDAY_W, GREET_BDAY_H);
   show();
 }
 
 // Between the two screens: the panda's paw takes the cap off (about 1.2 s). Only the
-// panda's square is redrawn; screen 1's text stays until screen 2 replaces it.
-void uiGreetingHatOff() {
-  for (uint8_t i = 0; i < GREET_ANIM_COUNT; i++) {
-    display.fillRect(0, 0, GREET_ANIM_W, GREET_ANIM_H, SH110X_BLACK);
-    display.drawBitmap(0, 0, GREET_ANIM_DATA[i], GREET_ANIM_W, GREET_ANIM_H, SH110X_WHITE);
-    show();
-    delay(pgm_read_word(&GREET_ANIM_MS[i]));
-  }
+// panda's square changes; screen 1's text stays until screen 2 replaces it.
+static uint8_t hatFrame = 0;
+static unsigned long hatFrameAt = 0;
+
+static void drawHatFrame() {
+  beginFrame(VIEW_GREETING);
+  drawMsb(0, 0, GREET_BDAY, GREET_BDAY_W, GREET_BDAY_H);
+  ink(false);
+  u8g2.drawBox(0, 0, GREET_ANIM_W, GREET_ANIM_H);
+  ink(true);
+  drawMsb(0, 0, GREET_ANIM_DATA[hatFrame], GREET_ANIM_W, GREET_ANIM_H);
+  show();
+}
+
+void uiGreetingHatOffStart() {
+  hatFrame = 0;
+  hatFrameAt = millis();
+  drawHatFrame();
+}
+
+bool uiGreetingHatOff() {
+  if (hatFrame >= GREET_ANIM_COUNT) return false;
+  uint16_t ms = pgm_read_word(&GREET_ANIM_MS[hatFrame]);
+  if (millis() - hatFrameAt < ms) return true;
+  hatFrameAt += ms;
+  if (++hatFrame >= GREET_ANIM_COUNT) return false;
+  drawHatFrame();
+  return true;
 }
 
 // ---------- small pieces ----------
@@ -154,71 +346,88 @@ static void drawBattery(int xRight, int y) {
   int pct = batteryPercent();
   if (pct < 0) return;                         // no divider fitted (USB bench test)
   int x = xRight - 13;
-  display.drawRect(x, y, 12, 7, SH110X_WHITE);
-  display.fillRect(x + 12, y + 2, 1, 3, SH110X_WHITE);
-  char txt[6];
+  u8g2.drawFrame(x, y, 12, 7);
+  u8g2.drawBox(x + 12, y + 2, 1, 3);
+  char txt[12];
   if (batteryOnUsb()) {
     // lightning bolt instead of a level
-    display.drawLine(x + 7, y + 1, x + 4, y + 3, SH110X_WHITE);
-    display.drawLine(x + 4, y + 3, x + 7, y + 3, SH110X_WHITE);
-    display.drawLine(x + 7, y + 3, x + 4, y + 5, SH110X_WHITE);
+    line(x + 7, y + 1, x + 4, y + 3);
+    line(x + 4, y + 3, x + 7, y + 3);
+    line(x + 7, y + 3, x + 4, y + 5);
     strcpy(txt, "USB");
   } else {
     int fill = (pct * 8 + 50) / 100;
-    if (fill) display.fillRect(x + 2, y + 2, fill, 3, SH110X_WHITE);
+    if (fill) u8g2.drawBox(x + 2, y + 2, fill, 3);
     snprintf(txt, sizeof(txt), "%d%%", pct);
   }
-  display.setCursor(x - 2 - strlen(txt) * 6, y);
-  display.print(txt);
+  textRight(x - 2, y, txt);
 }
 
 
 // Bluetooth rune; a small x next to it while the phone isn't connected.
 static void drawBt(int x, int y, bool connected) {
-  display.drawBitmap(x, y, ICON_BT, 7, 7, SH110X_WHITE);
+  drawSprite(x, y, SPRITE(ICON_BT));
   if (!connected) {
-    display.drawLine(x + 7, y, x + 9, y + 2, SH110X_WHITE);
-    display.drawLine(x + 9, y, x + 7, y + 2, SH110X_WHITE);
+    line(x + 7, y, x + 9, y + 2);
+    line(x + 9, y, x + 7, y + 2);
   }
 }
 
 static void drawPhoneBattery(int x, int y, int pct) {   // tiny phone outline + %
   if (pct < 0) return;
-  display.drawRect(x, y, 5, 7, SH110X_WHITE);
-  display.drawPixel(x + 2, y + 5, SH110X_WHITE);
-  display.setCursor(x + 7, y);
-  display.print(pct);
-  display.print('%');
+  u8g2.drawFrame(x, y, 5, 7);
+  u8g2.drawPixel(x + 2, y + 5);
+  char txt[12];
+  snprintf(txt, sizeof(txt), "%d%%", pct);
+  text(x + 7, y, txt);
 }
 
 static void drawStatusBar(const AppState &st) {
-  display.drawBitmap(0, 0, st.playing ? ICON_PLAY : ICON_PAUSE, 7, 7, SH110X_WHITE);
+  drawSprite(0, 0, st.playing ? SPRITE(ICON_PLAY) : SPRITE(ICON_PAUSE));
   drawBt(11, 0, st.bleConnected);
   drawBattery(SCREEN_WIDTH, 0);
 }
 
-// Draws text from x0 to the right edge; scrolls it (time-based, so speed stays even
-// however long a frame takes) when it doesn't fit.
-static void drawMarquee(const char *text, int x0, int y, int speedPx) {
-  int w = strlen(text) * 6;
-  int area = SCREEN_WIDTH - x0;
-  if (w <= area || speedPx <= 0) {
-    display.setCursor(x0, y);
-    display.print(text);
+// Draws text in the current font from x0 to the right edge; scrolls it (time-based, so speed
+// stays even however long a frame takes) when it doesn't fit. Nothing is drawn left of x0.
+static void drawMarquee(const char *s, int x0, int y, int speedPx) {
+  int w = u8g2.getStrWidth(s);
+  if (w <= SCREEN_WIDTH - x0 || speedPx <= 0) {
+    text(x0, y, s);
     return;
   }
   int loopPx = w + SCROLL_GAP_PX;
   unsigned long scrollMs = (unsigned long)loopPx * 1000UL / speedPx;
   unsigned long t = (millis() - scrollStart) % (SCROLL_PAUSE_MS + scrollMs);
   int off = t < SCROLL_PAUSE_MS ? 0 : (int)((t - SCROLL_PAUSE_MS) * speedPx / 1000UL);
-  display.setCursor(x0 - off, y);
-  display.print(text);
-  display.setCursor(x0 - off + loopPx, y);   // second copy for a seamless loop
-  display.print(text);
+  u8g2.setClipWindow(x0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+  text(x0 - off, y, s);
+  text(x0 - off + loopPx, y, s);   // second copy for a seamless loop
+  u8g2.setMaxClipWindow();
+}
+
+static void drawTitle(const char *s, int x0, int y, int speedPx) {   // the song, in bold
+  u8g2.setFont(FONT_HEADER);
+  drawMarquee(s, x0, y, speedPx);
+  u8g2.setFont(FONT_BODY);
+}
+
+// The short message ("Next", "Phone not connected") slides up from the bottom and back.
+static const long TOAST_OUT_MS = 300;   // time to slide away after it ends
+static bool toastShowing(const AppState &st) {
+  return st.toast[0] && (long)(millis() - st.toastUntil) < TOAST_OUT_MS;
+}
+static void drawToast(const AppState &st) {
+  static Eased y(SCREEN_HEIGHT);
+  if (!toastShowing(st)) { y.snap(SCREEN_HEIGHT); return; }
+  int top = y.to((long)(millis() - st.toastUntil) < 0 ? 22 : SCREEN_HEIGHT);
+  if (top >= SCREEN_HEIGHT) return;
+  card(2, top, SCREEN_WIDTH - 4, 20, 4);
+  header(st.toast, top + 6);
 }
 
 // ---------- screens ----------
-static void drawNowPlaying(const AppState &st) {
+static void drawNowPlaying(const AppState &st, bool fresh) {
   if (st.trackVersion != shownTrackVersion) {
     shownTrackVersion = st.trackVersion;
     scrollStart = millis();
@@ -230,26 +439,25 @@ static void drawNowPlaying(const AppState &st) {
   bool dance = !art || (st.playing && (millis() / 1000) % DANCE_EVERY_S >= DANCE_EVERY_S - DANCE_FOR_S);
   int x0 = ART_SIZE + 4;
 
-  drawMarquee(st.title, x0, 11, speed);
+  drawTitle(st.title, x0, 11, speed);
   drawMarquee(st.artist, x0, 22, speed);
   if (st.nextTitle[0]) {
-    char next[104];
-    snprintf(next, sizeof(next), "\x10 %s", st.nextTitle);   // cp437 right-pointing triangle
-    drawMarquee(next, x0, 33, speed);
+    u8g2.drawTriangle(x0, 33, x0, 40, x0 + 4, 36);   // "next up"
+    drawMarquee(st.nextTitle, x0 + 8, 33, speed);
   }
-  // Mask the scrolled text where the picture goes, then draw the picture.
-  display.fillRect(0, 9, x0, 34, SH110X_BLACK);
+  static Eased sway, bob;
   if (!dance) {
-    display.drawBitmap(0, 10, st.art, ART_SIZE, ART_SIZE, SH110X_WHITE);
+    drawMsb(0, 10, st.art, ART_SIZE, ART_SIZE);
   } else if (st.playing) {                     // dance: sway side to side, bob, a note pops up
     unsigned long beat = millis() / 300;
     static const int8_t SWAY[4] = {0, 1, 0, -1};
-    display.drawBitmap(1 + SWAY[beat % 4], 10 + (int)(beat % 2), MUSIC_PANDA_VIBE, MUSIC_PANDA_VIBE_W, MUSIC_PANDA_VIBE_H, SH110X_WHITE);
-    if (beat % 4 < 2) display.drawBitmap(27, 9 + (int)(beat % 2), ICON_NOTE, 7, 7, SH110X_WHITE);
+    int dx = sway.to(SWAY[beat % 4]), dy = bob.to(beat % 2);
+    drawMsb(1 + dx, 10 + dy, MUSIC_PANDA_VIBE, MUSIC_PANDA_VIBE_W, MUSIC_PANDA_VIBE_H);
+    if (beat % 4 < 2) drawSprite(27, 9 + dy, SPRITE(ICON_NOTE));
   } else {
-    display.drawBitmap(1, 10, MUSIC_PANDA_WAIT, MUSIC_PANDA_VIBE_W, MUSIC_PANDA_VIBE_H, SH110X_WHITE);
+    drawMsb(1, 10, MUSIC_PANDA_WAIT, MUSIC_PANDA_VIBE_W, MUSIC_PANDA_VIBE_H);
   }
-  drawStatusBar(st);   // drawn last so long text never covers it
+  drawStatusBar(st);
 
   // Progress: interpolated between polls so the bar and clock tick every second.
   // A length of 0 means the app doesn't know it (live streams, some podcasts): the
@@ -262,14 +470,15 @@ static void drawNowPlaying(const AppState &st) {
   formatTime(shown, el, sizeof(el));
   if (knownLength) formatTime(st.durationMs, tot, sizeof(tot));
   else strlcpy(tot, "--:--", sizeof(tot));
-  display.fillRect(0, 45, SCREEN_WIDTH, 19, SH110X_BLACK);
-  display.setCursor(0, 46);
-  display.print(el);
-  display.setCursor(SCREEN_WIDTH - strlen(tot) * 6, 46);
-  display.print(tot);
-  int barW = knownLength ? (int)((int64_t)shown * (SCREEN_WIDTH - 4) / st.durationMs) : 0;
-  display.drawRoundRect(0, 56, SCREEN_WIDTH, 8, 3, SH110X_WHITE);
-  display.fillRect(2, 58, barW, 4, SH110X_WHITE);
+  text(0, 46, el);
+  textRight(SCREEN_WIDTH, 46, tot);
+  static Eased bar;   // glides on a skip or a new song
+  float barW = knownLength ? (float)shown * (SCREEN_WIDTH - 4) / st.durationMs : 0;
+  if (fresh) bar.snap(barW);
+  int w = bar.to(barW);
+  u8g2.drawRFrame(0, 56, SCREEN_WIDTH, 8, 3);
+  if (w >= 4) u8g2.drawRBox(2, 58, w, 4, 1);
+  else if (w > 0) u8g2.drawBox(2, 58, w, 4);
 }
 
 // ---------- idle animation ----------
@@ -325,139 +534,142 @@ static bool pandaBusy() {
   return m == MOOD_LUNCH || m == MOOD_NIGHT;
 }
 
+// Connected, but the app isn't open: the panda looks around for it (assets/src/panda_idle.gif).
+static SpriteClock lookAround;
+static bool waitingForApp(const AppState &st) { return st.bleConnected && !st.appLinked && !pandaResting; }
+
 static void drawPanda(const AppState &st) {
   unsigned long now = millis();
   const uint8_t *pic = moodPicture();
   int py = (SCREEN_HEIGHT - PANDA_ANIM_H) / 2;
-  if (pic) display.drawBitmap(0, py, pic, PANDA_ANIM_W, PANDA_ANIM_H, SH110X_WHITE);
-  else display.drawBitmap(0, py, PANDA_ANIM_FRAMES_DATA[pgm_read_byte(&PANDA_ANIM_SEQ[pandaStep].frame)],
-                          PANDA_ANIM_W, PANDA_ANIM_H, SH110X_WHITE);
+  if (pic) drawMsb(0, py, pic, PANDA_ANIM_W, PANDA_ANIM_H);
+  else if (waitingForApp(st)) drawSprite(0, py, SPRITE(PANDA_IDLE), lookAround.frame);
+  else drawMsb(0, py, PANDA_ANIM_FRAMES_DATA[pgm_read_byte(&PANDA_ANIM_SEQ[pandaStep].frame)],
+                          PANDA_ANIM_W, PANDA_ANIM_H);
   // The hat for this time of day. Not while the panda is asleep (its z's sit where the hat
   // goes): the dimmed picture, or the last steps of the animation, which are the nap.
   uint8_t hat = outfitNow();
-  bool napping = !pic && (pandaResting || pandaStep + 3 >= PANDA_ANIM_REST);   // sleep starts 3 steps before the zzz rest step
+  bool napping = !pic && !waitingForApp(st) && (pandaResting || pandaStep + 3 >= PANDA_ANIM_REST);   // sleep starts 3 steps before the zzz rest step
   if (hat && hat <= OUTFIT_HATS && !napping) {
-    display.drawBitmap(OUTFIT_X, py + OUTFIT_Y, OUTFIT_CLEAR[hat - 1], OUTFIT_W, OUTFIT_H, SH110X_BLACK);
-    display.drawBitmap(OUTFIT_X, py + OUTFIT_Y, OUTFIT_LIT[hat - 1], OUTFIT_W, OUTFIT_H, SH110X_WHITE);
+    ink(false);
+    drawMsb(OUTFIT_X, py + OUTFIT_Y, OUTFIT_CLEAR[hat - 1], OUTFIT_W, OUTFIT_H);
+    ink(true);
+    drawMsb(OUTFIT_X, py + OUTFIT_Y, OUTFIT_LIT[hat - 1], OUTFIT_W, OUTFIT_H);
   }
   int x = PANDA_ANIM_W + 4;   // text to the right of the panda
   Mood mood = moodNow();
   if (patShowing()) {                          // petted: giggles, hearts float up
     unsigned long t = now - petPatAt();
-    display.setCursor(x, 6); display.print("Hehe!");
+    text(x, 6, "Hehe!");
     for (int k = 0; k < 3; k++) {
       long hy = 40 - (long)(t / 40) + k * 12;
-      if (hy > 14 && hy < 42) display.drawBitmap(x + 4 + k * 17, (int)hy, ICON_HEART, 7, 7, SH110X_WHITE);
+      if (hy > 14 && hy < 42) drawSprite(x + 4 + k * 17, (int)hy, SPRITE(ICON_HEART));
     }
   } else if (!st.bleConnected) {
-    display.setCursor(x, 6);  display.print("Phone not");
-    display.setCursor(x, 16); display.print("connected");
-    display.setCursor(x, 28); display.print("zzz");
+    text(x, 6, "Phone not");
+    text(x, 16, "connected");
+    text(x, 28, "zzz");
   } else if (!st.appLinked) {
-    display.setCursor(x, 6);  display.print("Open the");
-    display.setCursor(x, 16); display.print("Bag Clip");
-    display.setCursor(x, 26); display.print("app");
+    text(x, 6, "Open the");
+    text(x, 16, "Bag Clip");
+    text(x, 26, "app");
   } else if (st.hasTrack && !st.playing) {
-    display.setCursor(x, 6);  display.print("Paused");
-    display.setCursor(x, 18); display.print("tap to");
-    display.setCursor(x, 28); display.print("play");
+    text(x, 6, "Paused");
+    text(x, 18, "tap to");
+    text(x, 28, "play");
   } else if (petHungry()) {
-    display.setCursor(x, 6);  display.print("I'm hungry");
-    display.setCursor(x, 18); display.print("Feed me in");
-    display.setCursor(x, 28); display.print("the menu");
+    text(x, 6, "I'm hungry");
+    text(x, 18, "Feed me in");
+    text(x, 28, "the menu");
   } else if (mood == MOOD_NIGHT) {
-    display.setCursor(x, 6);  display.print("Good night");
+    text(x, 6, "Good night");
     int step = pandaResting ? 2 : (int)(now / 500) % 4;   // z, zZ, zZz drifting up
     const char *zs = "zZz";
     for (int k = 0; k < 3 && k <= step; k++) {
-      display.setCursor(x + 6 + k * 9, 30 - k * 5);
-      display.print(zs[k]);
+      const char z[2] = {zs[k], 0};
+      text(x + 6 + k * 9, 30 - k * 5, z);
     }
   } else if (mood == MOOD_MORNING) {
-    display.setCursor(x, 6);  display.print("Good");
-    display.setCursor(x, 16); display.print("morning!");
+    text(x, 6, "Good");
+    text(x, 16, "morning!");
   } else if (mood == MOOD_LUNCH) {
-    display.setCursor(x, 6);  display.print("Lunch");
-    display.setCursor(x, 16); display.print("time!");
-    display.setCursor(x, 28); display.print("nom nom");
+    text(x, 6, "Lunch");
+    text(x, 16, "time!");
+    text(x, 28, "nom nom");
   } else {
-    display.setCursor(x, 6);  display.print("Nothing");
-    display.setCursor(x, 16); display.print("playing");
-    display.drawBitmap(x + 46, 26, ICON_NOTE, 7, 7, SH110X_WHITE);
-    display.setCursor(x, 28); display.print("zzz");
+    text(x, 6, "Nothing");
+    text(x, 16, "playing");
+    drawSprite(x + 46, 26, SPRITE(ICON_NOTE));
+    text(x, 28, "zzz");
   }
   drawBt(x, 44, st.bleConnected);
   drawBattery(SCREEN_WIDTH, 55);
 }
 
 static void drawInfo(const AppState &st) {
-  char line[32];
-  display.setCursor(0, 0);
-  display.print("Bag Clip v" FW_VERSION);
+  char line[40];
+  headerAt(0, 0, "Bag Clip v" FW_VERSION);
   if (clockValid()) {                          // the time from the phone
     snprintf(line, sizeof(line), "%02d:%02d", clockHour(), clockMinute());
-    display.setCursor(SCREEN_WIDTH - 30, 0);
-    display.print(line);
+    textRight(SCREEN_WIDTH, 0, line);
   }
-  display.setCursor(0, 12);
-  display.print(st.appLinked ? "Phone: app linked" : st.bleConnected ? "Phone: connected" : "Phone: not connected");
-  display.setCursor(0, 22);
-  if (st.sourceApp[0]) { display.print("From "); display.print(st.sourceApp); }
-  drawPhoneBattery(SCREEN_WIDTH - 36, 22, st.phoneBattery);
-  display.setCursor(0, 34);
-  display.print("BT: " DEVICE_NAME);
-  display.setCursor(0, 46);
+  text(0, 12, st.appLinked ? "Phone: app linked" : st.bleConnected ? "Phone: connected" : "Phone: not connected");
+  if (st.sourceApp[0]) {
+    snprintf(line, sizeof(line), "From %s", st.sourceApp);
+    text(0, 23, line);
+  }
+  drawPhoneBattery(SCREEN_WIDTH - 36, 23, st.phoneBattery);
+  text(0, 34, "BT: " DEVICE_NAME);
   if (batteryPresent()) snprintf(line, sizeof(line), "Batt %d.%02d V %s", batteryMv() / 1000, (batteryMv() % 1000) / 10,
                                  batteryOnUsb() ? "USB" : "");
   else snprintf(line, sizeof(line), BATT_FITTED ? "Batt: switched off" : "Batt: off (config)");
-  display.print(line);
+  text(0, 46, line);
 }
 
 void uiRender(Screen screen, const AppState &st, bool force) {
-  // Moving screens get ~40 fps, static ones 4 fps to save power. The idle panda is only
-  // redrawn when its picture changes (a few times a second at most) or once a second for
-  // the battery / status text; while dimmed it stays on one picture.
+  // Moving screens are capped at 50 fps, static ones get 4 fps to save power. The idle panda
+  // is only redrawn when its picture changes (a few times a second at most) or once a second
+  // for the battery / status text; while dimmed it stays on one picture.
   bool due;
+  bool moving = toastShowing(st) || easing;
   if (screen == SCR_PANDA) {
     bool newPicture = pandaAdvance() || pandaDirty;
+    if (waitingForApp(st)) newPicture = advanceSprite(SPRITE(PANDA_IDLE), lookAround) || newPicture;
     pandaDirty = false;
-    bool hasToast = st.toast[0] && (long)(millis() - st.toastUntil) < 300;   // show and clear it promptly
-    unsigned long refresh = hasToast ? 250UL : pandaBusy() ? 100UL : pandaResting ? 5000UL : 1000UL;
+    unsigned long refresh = moving ? FRAME_MS : pandaBusy() ? 100UL : pandaResting ? 5000UL : 1000UL;
     due = newPicture || millis() - lastFrame >= refresh;
   } else {
-    unsigned long interval = screen == SCR_NOW_PLAYING ? FRAME_MS : 250;
+    unsigned long interval = moving || screen == SCR_NOW_PLAYING ? FRAME_MS : 250;
     due = millis() - lastFrame >= interval;
   }
   if (!force && !due) return;
   lastFrame = millis();
 
-  display.clearDisplay();
-  display.setTextSize(1);
+  static const View VIEWS[] = {VIEW_PLAYING, VIEW_PANDA, VIEW_SETUP, VIEW_PASSKEY, VIEW_INFO};   // as in enum Screen
+  bool fresh = beginFrame(VIEWS[screen]);
   char buf[24];
   switch (screen) {
-    case SCR_NOW_PLAYING: drawNowPlaying(st); break;
+    case SCR_NOW_PLAYING: drawNowPlaying(st, fresh); break;
     case SCR_PANDA:       drawPanda(st); break;
     case SCR_SETUP:
-      display.drawBitmap(0, 0, ICON_BT, 7, 7, SH110X_WHITE);
-      centered("Set me up!", 4);
-      centered("Open the Bag Clip", 22);
-      centered("app, tap Find clip,", 32);
+      drawSprite(0, 0, SPRITE(ICON_BT));
+      header("Set me up!", 4);
+      centered("Open the Bag Clip", 20);
+      centered("app, tap Find clip,", 31);
       centered("then type the PIN:", 42);
       centered(DEVICE_NAME, 54);
       break;
     case SCR_PASSKEY:
-      centered("Bluetooth PIN", 6);
+      header("Bluetooth PIN", 4);
       snprintf(buf, sizeof(buf), "%06lu", (unsigned long)st.blePasskey);
-      centered(buf, 24, 2);
+      u8g2.setFont(FONT_PIN);
+      centered(buf, 22);
+      u8g2.setFont(FONT_BODY);
       centered("type it on your phone", 50);
       break;
     case SCR_INFO: drawInfo(st); break;
   }
-  if (st.toast[0] && (long)(millis() - st.toastUntil) < 0) {
-    display.fillRoundRect(4, 22, SCREEN_WIDTH - 8, 20, 4, SH110X_BLACK);
-    display.drawRoundRect(4, 22, SCREEN_WIDTH - 8, 20, 4, SH110X_WHITE);
-    centered(st.toast, 28);
-  }
+  drawToast(st);
   show();
 }
 
@@ -465,45 +677,33 @@ void uiRender(Screen screen, const AppState &st, bool force) {
 // Every menu screen has the same title bar: white, the name on the left, a hint or a
 // count on the right in black.
 static void menuHeader(const char *left, const char *right) {
-  display.fillRect(0, 0, SCREEN_WIDTH, 11, SH110X_WHITE);
-  display.setTextColor(SH110X_BLACK);
-  display.setCursor(3, 2);
-  display.print(left);
-  if (right) {
-    display.setCursor(SCREEN_WIDTH - 3 - strlen(right) * 6, 2);
-    display.print(right);
-  }
-  display.setTextColor(SH110X_WHITE);
-}
-
-static void drawToast(const AppState &st) {
-  if (st.toast[0] && (long)(millis() - st.toastUntil) < 0) {
-    display.fillRoundRect(4, 22, SCREEN_WIDTH - 8, 20, 4, SH110X_BLACK);
-    display.drawRoundRect(4, 22, SCREEN_WIDTH - 8, 20, 4, SH110X_WHITE);
-    centered(st.toast, 28);
-  }
+  u8g2.drawRBox(0, 0, SCREEN_WIDTH, 12, 2);
+  ink(false);
+  headerAt(4, 2, left);
+  if (right) textRight(SCREEN_WIDTH - 4, 2, right);
+  ink(true);
 }
 
 void uiMenuList(const char *const *labels, int count, int selected) {
-  display.clearDisplay();
+  static Eased scroll, bar;                    // px the list and the pill have moved down
+  bool fresh = beginFrame(VIEW_LIST);
   menuHeader("Menu", "hold = OK");
   const int rows = 4, rowH = 13, top = 13;
   int first = constrain(selected - 1, 0, max(0, count - rows));
-  for (int r = 0; r < rows && first + r < count; r++) {
-    int i = first + r, y = top + r * rowH;
-    if (i == selected) {
-      display.fillRoundRect(0, y, SCREEN_WIDTH - 6, rowH - 1, 3, SH110X_WHITE);
-      display.setTextColor(SH110X_BLACK);
+  if (fresh) { scroll.snap(first * rowH); bar.snap(selected * rowH); }
+  int off = scroll.to(first * rowH);
+  int y = constrain(top + bar.to(selected * rowH) - off, top, top + (rows - 1) * rowH);
+  pill(0, y, SCREEN_WIDTH - 6, rowH - 1, top, [&]() {
+    for (int i = 0; i < count; i++) {
+      int rowY = top + i * rowH - off;
+      if (rowY > top - rowH && rowY < SCREEN_HEIGHT) text(5, rowY + 2, labels[i]);
     }
-    display.setCursor(5, y + 2);
-    display.print(labels[i]);
-    display.setTextColor(SH110X_WHITE);
-  }
+  });
   // scroll bar: where the four rows sit in the whole list
   int trackH = rows * rowH - 1, thumbH = max(6, trackH * rows / count);
-  int thumbY = top + (trackH - thumbH) * first / max(1, count - rows);
-  for (int y = top; y < top + trackH; y += 2) display.drawPixel(SCREEN_WIDTH - 2, y, SH110X_WHITE);
-  display.fillRect(SCREEN_WIDTH - 3, thumbY, 3, thumbH, SH110X_WHITE);
+  int thumbY = top + (trackH - thumbH) * off / max(1, (count - rows) * rowH);
+  for (int d = top; d < top + trackH; d += 2) u8g2.drawPixel(SCREEN_WIDTH - 2, d);
+  u8g2.drawBox(SCREEN_WIDTH - 3, thumbY, 3, thumbH);
   show();
 }
 
@@ -524,62 +724,66 @@ static void drawDisc(bool spinning) {
   unsigned long now = millis();
   if (spinning) discAngle += DISC_TURN_PER_S * (float)min(now - discMs, 200UL) / 1000.0f;
   discMs = now;
-  display.fillCircle(DISC_X, DISC_Y, DISC_R, SH110X_WHITE);
-  display.drawCircle(DISC_X, DISC_Y, DISC_R - 3, SH110X_BLACK);   // grooves
-  display.drawCircle(DISC_X, DISC_Y, DISC_R - 6, SH110X_BLACK);
+  u8g2.drawDisc(DISC_X, DISC_Y, DISC_R);
+  ink(false);
+  u8g2.drawCircle(DISC_X, DISC_Y, DISC_R - 3);   // grooves
+  u8g2.drawCircle(DISC_X, DISC_Y, DISC_R - 6);
   // two dark wedges across the record: they turn, so it looks like it spins
   const float half = 0.3f, r = DISC_R - 1;
   for (int k = 0; k < 2; k++) {
     float a = discAngle + k * PI;
-    display.fillTriangle(DISC_X, DISC_Y,
-                         DISC_X + cos(a - half) * r, DISC_Y + sin(a - half) * r,
-                         DISC_X + cos(a + half) * r, DISC_Y + sin(a + half) * r, SH110X_BLACK);
+    u8g2.drawTriangle(DISC_X, DISC_Y,
+                      DISC_X + cos(a - half) * r, DISC_Y + sin(a - half) * r,
+                      DISC_X + cos(a + half) * r, DISC_Y + sin(a + half) * r);
   }
-  display.fillCircle(DISC_X, DISC_Y, 3, SH110X_BLACK);           // label with the hole
-  display.drawPixel(DISC_X, DISC_Y, SH110X_WHITE);
+  u8g2.drawDisc(DISC_X, DISC_Y, 3);              // label with the hole
+  ink(true);
+  u8g2.drawPixel(DISC_X, DISC_Y);
 }
 
 static void drawMusicButtons(bool playing) {
   const int y = DISC_Y;                                        // centre line of the buttons
-  display.fillRect(72, y - 6, 2, 13, SH110X_WHITE);           // |<  previous
-  display.fillTriangle(83, y - 6, 83, y + 6, 75, y, SH110X_WHITE);
+  u8g2.drawBox(72, y - 6, 2, 13);           // |<  previous
+  u8g2.drawTriangle(83, y - 6, 83, y + 6, 75, y);
   if (playing) {                                               // ||  pause (big)
-    display.fillRoundRect(92, y - 8, 5, 17, 1, SH110X_WHITE);
-    display.fillRoundRect(100, y - 8, 5, 17, 1, SH110X_WHITE);
+    u8g2.drawRBox(92, y - 8, 5, 17, 1);
+    u8g2.drawRBox(100, y - 8, 5, 17, 1);
   } else {                                                     // >   play (big)
-    display.fillTriangle(92, y - 9, 92, y + 9, 106, y, SH110X_WHITE);
+    u8g2.drawTriangle(92, y - 9, 92, y + 9, 106, y);
   }
-  display.fillTriangle(114, y - 6, 114, y + 6, 122, y, SH110X_WHITE);   // >|  next
-  display.fillRect(123, y - 6, 2, 13, SH110X_WHITE);
+  u8g2.drawTriangle(114, y - 6, 114, y + 6, 122, y);   // >|  next
+  u8g2.drawBox(123, y - 6, 2, 13);
 }
 
 void uiMusic(const AppState &st) {
-  display.clearDisplay();
+  static Eased nod, bar;
+  bool fresh = beginFrame(VIEW_MUSIC);
   bool playing = st.hasTrack && st.playing;
   if (st.hasTrack) {
     if (st.trackVersion != shownTrackVersion) { shownTrackVersion = st.trackVersion; scrollStart = millis(); }
     int speed = SCROLL_PX_PER_S[constrain(settings.scrollSpeed, 1, 5)];
-    drawMarquee(st.title, 0, 0, speed);
-    drawMarquee(st.artist, 0, 9, speed);
+    drawTitle(st.title, 0, 0, speed);
+    drawMarquee(st.artist, 0, 10, speed);
   } else {
-    display.setCursor(0, 0); display.print("Nothing playing");
-    display.setCursor(0, 9); display.print("Start a song on phone");
+    headerAt(0, 0, "Nothing playing");
+    text(0, 10, "Start a song on phone");
   }
 
-  bool nodUp = playing && (millis() / BOB_MS) % 2;
-  display.drawBitmap(MUSIC_PANDA_X, MUSIC_PANDA_Y - (nodUp ? 1 : 0), playing ? MUSIC_PANDA_VIBE : MUSIC_PANDA_WAIT,
-                     MUSIC_PANDA_VIBE_W, MUSIC_PANDA_VIBE_H, SH110X_WHITE);
+  int up = nod.to(playing && (millis() / BOB_MS) % 2 ? 1 : 0);
+  drawMsb(MUSIC_PANDA_X, MUSIC_PANDA_Y - up, playing ? MUSIC_PANDA_VIBE : MUSIC_PANDA_WAIT,
+          MUSIC_PANDA_VIBE_W, MUSIC_PANDA_VIBE_H);
   drawDisc(playing);
   drawMusicButtons(playing);
 
   // progress: a thin line, filled up to where the song is
   if (st.hasTrack && st.durationMs > 1) {
     long shown = st.progressMs + (playing ? (long)(millis() - st.progressStamp) : 0);
-    int w = (int)((int64_t)constrain(shown, 0L, st.durationMs) * SCREEN_WIDTH / st.durationMs);
-    display.drawFastHLine(0, 52, SCREEN_WIDTH, SH110X_WHITE);
-    display.fillRect(0, 51, w, 3, SH110X_WHITE);
+    float w = (float)constrain(shown, 0L, st.durationMs) * SCREEN_WIDTH / st.durationMs;
+    if (fresh) bar.snap(w);
+    u8g2.drawHLine(0, 52, SCREEN_WIDTH);
+    u8g2.drawBox(0, 51, bar.to(w), 3);
   }
-  centered((millis() / HINT_SWAP_MS) % 2 ? "hold: back to menu" : "1:play 2:next 3:prev", 56);
+  centered((millis() / HINT_SWAP_MS) % 2 ? "hold: back to menu" : "1:play 2:next 3:prev", 55);
   drawToast(st);
   show();
 }
@@ -614,8 +818,11 @@ static void drawRows(int x, int y, const char *const *rows, int count) {
     const char *row = rows[r];
     int first = -1, last = -1;
     for (int c = 0; c < RUNNER_W; c++) if (row[c] == '#') { if (first < 0) first = c; last = c; }
-    for (int c = first; first >= 0 && c <= last; c++)
-      display.drawPixel(x + c, y + r, row[c] == '#' ? SH110X_WHITE : SH110X_BLACK);
+    for (int c = first; first >= 0 && c <= last; c++) {
+      ink(row[c] == '#');
+      u8g2.drawPixel(x + c, y + r);
+    }
+    ink(true);
   }
 }
 
@@ -624,7 +831,7 @@ static void drawDino(int x, int y, bool legsB, int pose = 0, bool chew = false) 
   drawRows(x, y, RUNNER_ROWS, 10);                             // the head, always the same
   if (pose == 1) {
     drawRows(x, y + 10, SIT_BODY, 8);
-    if (chew) display.drawFastHLine(x + 11, y + 10, 2, SH110X_BLACK);   // mouth open
+    if (chew) { ink(false); u8g2.drawHLine(x + 11, y + 10, 2); ink(true); }   // mouth open
   } else if (pose == 2) {
     drawRows(x, y + 10, DANCE_BODY, 8);
   } else {
@@ -638,36 +845,40 @@ static void drawLeaf(int x, int y) {
   static const char *const LEAF[4] = {"....##", "..####", ".####.", "##...."};
   for (int r = 0; r < 4; r++)
     for (int c = 0; c < 6; c++)
-      if (LEAF[r][c] == '#') display.drawPixel(x + c, y - 2 + r, SH110X_WHITE);
+      if (LEAF[r][c] == '#') u8g2.drawPixel(x + c, y - 2 + r);
 }
 
 // The sky: the sun and two drifting clouds by day, the moon and twinkling stars by night.
 static void drawSky(bool night, int run, bool clouds) {
   const int cx = 108, cy = 16;                                 // clear of the score and the texts
   if (night) {
-    display.fillCircle(cx, cy, 5, SH110X_WHITE);              // crescent moon
-    display.fillCircle(cx + 3, cy - 2, 5, SH110X_BLACK);
+    u8g2.drawDisc(cx, cy, 5);              // crescent moon
+    ink(false);
+    u8g2.drawDisc(cx + 3, cy - 2, 5);
+    ink(true);
     static const uint8_t STARS[][2] = {{20, 12}, {44, 22}, {66, 10}, {86, 30}, {58, 34}, {30, 30}, {120, 34}, {96, 12}};
     unsigned long tw = millis() / 350;
     for (int i = 0; i < 8; i++) {
       int sx = ((STARS[i][0] - run / 16) % SCREEN_WIDTH + SCREEN_WIDTH) % SCREEN_WIDTH;   // they drift slowly
-      if ((tw + i) % 4) display.drawPixel(sx, STARS[i][1], SH110X_WHITE);
-      else { display.drawPixel(sx - 1, STARS[i][1], SH110X_WHITE); display.drawPixel(sx + 1, STARS[i][1], SH110X_WHITE); }
+      if ((tw + i) % 4) u8g2.drawPixel(sx, STARS[i][1]);
+      else { u8g2.drawPixel(sx - 1, STARS[i][1]); u8g2.drawPixel(sx + 1, STARS[i][1]); }
     }
   } else {
-    display.drawCircle(cx, cy, 4, SH110X_WHITE);              // sun with rays
+    u8g2.drawCircle(cx, cy, 4);              // sun with rays
     for (int k = 0; k < 8; k++) {
       float a = k * PI / 4;
-      display.drawLine(cx + cos(a) * 6, cy + sin(a) * 6, cx + cos(a) * 8, cy + sin(a) * 8, SH110X_WHITE);
+      line(cx + cos(a) * 6, cy + sin(a) * 6, cx + cos(a) * 8, cy + sin(a) * 8);
     }
     for (int i = 0; clouds && i < 2; i++) {                    // clouds: an outline, filled shape minus a smaller one
       int x = SCREEN_WIDTH + 20 - ((run / 6 + i * 70) % (SCREEN_WIDTH + 40)), y = 10 + i * 5;
-      display.fillRoundRect(x, y + 3, 16, 5, 2, SH110X_WHITE);
-      display.fillCircle(x + 5, y + 3, 3, SH110X_WHITE);
-      display.fillCircle(x + 10, y + 2, 4, SH110X_WHITE);
-      display.fillRoundRect(x + 1, y + 4, 14, 3, 1, SH110X_BLACK);
-      display.fillCircle(x + 5, y + 3, 2, SH110X_BLACK);
-      display.fillCircle(x + 10, y + 2, 3, SH110X_BLACK);
+      u8g2.drawRBox(x, y + 3, 16, 5, 1);
+      u8g2.drawDisc(x + 5, y + 3, 3);
+      u8g2.drawDisc(x + 10, y + 2, 4);
+      ink(false);
+      u8g2.drawBox(x + 1, y + 4, 14, 3);
+      u8g2.drawDisc(x + 5, y + 3, 2);
+      u8g2.drawDisc(x + 10, y + 2, 3);
+      ink(true);
     }
   }
 }
@@ -677,26 +888,30 @@ static void drawSky(bool night, int run, bool clouds) {
 // leaf near the top.
 static void drawBamboo(int x, int ground, int h, bool leafRight) {
   int top = ground - h;
-  display.fillRect(x, top, 3, h, SH110X_WHITE);
-  display.drawPixel(leafRight ? x : x + 2, top, SH110X_BLACK);    // the cut
+  u8g2.drawBox(x, top, 3, h);
+  ink(false);
+  u8g2.drawPixel(leafRight ? x : x + 2, top);    // the cut
+  ink(true);
   for (int y = ground - 5; y > top + 2; y -= 5) {
-    display.drawPixel(x + 1, y - 1, SH110X_BLACK);
-    display.drawFastHLine(x - 1, y, 5, SH110X_WHITE);
+    ink(false);
+    u8g2.drawPixel(x + 1, y - 1);
+    ink(true);
+    u8g2.drawHLine(x - 1, y, 5);
   }
   int ly = top + 4, dir = leafRight ? 1 : -1, sx = leafRight ? x + 3 : x - 1;
-  display.drawLine(sx, ly, sx + 3 * dir, ly - 3, SH110X_WHITE);   // leaf
-  display.drawPixel(sx + 2 * dir, ly - 3, SH110X_WHITE);
+  line(sx, ly, sx + 3 * dir, ly - 3);   // leaf
+  u8g2.drawPixel(sx + 2 * dir, ly - 3);
 }
 
 void uiDino(const DinoGame &g) {
   const int ground = 60, px = 8;           // px: the panda's left edge (dino.cpp uses the same)
-  display.clearDisplay();
+  beginFrame(VIEW_DINO);
   int run = (int)g.distance;
   unsigned long now = millis();
   if (g.phase != DinoGame::OVER) drawSky(g.night(), run, g.phase == DinoGame::RUNNING);   // the game-over box goes there
   for (int x = 0; x < SCREEN_WIDTH; x++)   // the ground, with small stones moving past
-    if (((x + run) % 9) < 7) display.drawPixel(x, ground, SH110X_WHITE);
-  for (int i = 0; i < 4; i++) display.drawPixel((SCREEN_WIDTH - ((run / 2 + i * 37) % SCREEN_WIDTH)), ground + 2, SH110X_WHITE);
+    if (((x + run) % 9) < 7) u8g2.drawPixel(x, ground);
+  for (int i = 0; i < 4; i++) u8g2.drawPixel((SCREEN_WIDTH - ((run / 2 + i * 37) % SCREEN_WIDTH)), ground + 2);
   for (const auto &c : g.cacti) {          // bamboo: one stalk, or two side by side
     if (!c.used) continue;
     int x = (int)c.x;
@@ -711,43 +926,44 @@ void uiDino(const DinoGame &g) {
     unsigned long t = now - g.overAt;
     if (g.newBest) {                       // dance: hop and swap legs each beat
       bool beat = (t / 300) % 2;
-      drawDino(px, py - (beat ? 3 : 0), false, 2);
+      static Eased hop;
+      drawDino(px, py - hop.to(beat ? 3 : 0), false, 2);
       for (int k = 0; k < 3; k++)          // sparkles around it
         if ((t / 200 + k) % 3 == 0) {
           int sx = px + 3 + k * 8, sy = py - 6 - (k % 2) * 4;
-          display.drawFastHLine(sx - 1, sy, 3, SH110X_WHITE);
-          display.drawFastVLine(sx, sy - 1, 3, SH110X_WHITE);
+          u8g2.drawHLine(sx - 1, sy, 3);
+          u8g2.drawVLine(sx, sy - 1, 3);
         }
     } else {                               // sit and eat the stalk, bite by bite
       int bitten = min((int)(t / 700), 8);
       drawDino(px, py, false, 1, (t / 350) % 2);
-      display.fillRect(px + 17, py + 3 + bitten, 2, 15 - bitten, SH110X_WHITE);
-      if (bitten < 8) display.drawLine(px + 19, py + 5 + bitten, px + 21, py + 2 + bitten, SH110X_WHITE);   // its leaf
+      u8g2.drawBox(px + 17, py + 3 + bitten, 2, 15 - bitten);
+      if (bitten < 8) line(px + 19, py + 5 + bitten, px + 21, py + 2 + bitten);   // its leaf
     }
   } else {
     bool onGround = g.y < 0.5f;
     drawDino(px, py - (int)g.y, onGround && g.phase == DinoGame::RUNNING && (run / 6) % 2);
     if (now - g.munchAt < 500 && g.munchAt) {   // just caught a leaf: munch it, show the points
-      display.drawLine(px + 12, py - (int)g.y + 10, px + 15, py - (int)g.y + 8, SH110X_WHITE);
-      display.setCursor(px + 20, py - (int)g.y - 2);
-      display.print("+" STR(SNACK_POINTS));
+      line(px + 12, py - (int)g.y + 10, px + 15, py - (int)g.y + 8);
+      text(px + 20, py - (int)g.y - 2, "+" STR(SNACK_POINTS));
     }
   }
 
   char buf[24];
   snprintf(buf, sizeof(buf), "HI %05lu %05lu", (unsigned long)dinoHighScore, (unsigned long)g.score());
-  display.setCursor(SCREEN_WIDTH - strlen(buf) * 6, 0);
-  display.fillRect(SCREEN_WIDTH - strlen(buf) * 6 - 1, 0, strlen(buf) * 6 + 1, 8, SH110X_BLACK);
-  display.print(buf);
+  int w = u8g2.getStrWidth(buf);
+  ink(false);
+  u8g2.drawBox(SCREEN_WIDTH - w - 1, 0, w + 1, 9);
+  ink(true);
+  textRight(SCREEN_WIDTH, 0, buf);
   if (g.phase == DinoGame::READY) {
-    centered("Tap to jump", 18);
+    header("Tap to jump", 17);
     centered("hold = back", 30);
   } else if (g.phase == DinoGame::OVER) {
-    display.fillRoundRect(30, 12, SCREEN_WIDTH - 34, 26, 4, SH110X_BLACK);
-    display.drawRoundRect(30, 12, SCREEN_WIDTH - 34, 26, 4, SH110X_WHITE);
-    const char *top = g.newBest ? "NEW BEST!" : "Game over";
-    display.setCursor(30 + (SCREEN_WIDTH - 34 - (int)strlen(top) * 6) / 2, 16); display.print(top);
-    display.setCursor(30 + (SCREEN_WIDTH - 34 - 10 * 6) / 2, 27); display.print("tap: again");
+    const int cardX = 30, cardW = SCREEN_WIDTH - 34;
+    card(cardX, 11, cardW, 27, 4);
+    header(g.newBest ? "NEW BEST!" : "Game over", 15, cardX, cardW);
+    centered("tap: again", 26, cardX, cardW);
   }
   show();
 }
@@ -755,31 +971,30 @@ void uiDino(const DinoGame &g) {
 // Feed panda (menu): it munches the bamboo for a few seconds, then smiles. Already fed
 // today: it's full.
 void uiFeed(int result, int streak, unsigned long ms) {
-  display.clearDisplay();
+  beginFrame(VIEW_FEED);
   bool munching = result != FEED_FULL && ms < 3000;
   const uint8_t *pic = munching ? ((ms / 300) % 2 ? MOOD_EAT_B : MOOD_EAT_A) : MOOD_HAPPY;
-  display.drawBitmap(0, 0, pic, PANDA_ANIM_W, PANDA_ANIM_H, SH110X_WHITE);
+  drawMsb(0, 0, pic, PANDA_ANIM_W, PANDA_ANIM_H);
   int x = PANDA_ANIM_W + 4;
   char line[16];
   if (result == FEED_FULL) {
-    display.setCursor(x, 6);  display.print("I'm full!");
-    display.setCursor(x, 18); display.print("Come back");
-    display.setCursor(x, 28); display.print("tomorrow");
+    text(x, 6, "I'm full!");
+    text(x, 18, "Come back");
+    text(x, 28, "tomorrow");
   } else if (munching) {
-    display.setCursor(x, 6);  display.print("nom nom");
-    display.setCursor(x, 18); display.print("nom...");
+    text(x, 6, "nom nom");
+    text(x, 18, "nom...");
   } else {
-    display.setCursor(x, 6);  display.print("Yum!");
-    display.setCursor(x, 18); display.print("Thank you!");
+    text(x, 6, "Yum!");
+    text(x, 18, "Thank you!");
     if (result == FEED_YUM) {
       snprintf(line, sizeof(line), "%d day%s", streak, streak == 1 ? "" : "s");
-      display.setCursor(x, 32); display.print(line);
-      display.setCursor(x, 42); display.print("in a row");
+      text(x, 32, line);
+      text(x, 42, "in a row");
     }
-    display.drawBitmap(SCREEN_WIDTH - 9, 6, ICON_HEART, 7, 7, SH110X_WHITE);
+    drawSprite(SCREEN_WIDTH - 9, 6, SPRITE(ICON_HEART));
   }
-  display.setCursor(x, 56);
-  display.print("hold:back");
+  text(x, 55, "hold:back");
   show();
 }
 
@@ -804,60 +1019,54 @@ static int wrapLines(const char *text, char lines[][22], int maxLines) {
   return n;
 }
 
-void uiMotivation(const char *text, int number, int count) {
-  display.clearDisplay();
-  char right[8];
+void uiMotivation(const char *message, int number, int count) {
+  beginFrame(VIEW_MOTIVATION);
+  char right[24];
   snprintf(right, sizeof(right), "%d/%d", number, count);
   menuHeader("Motivation", right);
   char lines[4][22];
-  int n = wrapLines(text, lines, 4);
+  int n = wrapLines(message, lines, 4);
   int y = 14 + (40 - n * 10) / 2;
   for (int i = 0; i < n; i++) centered(lines[i], y + i * 10);
-  display.setCursor(0, 56);
-  display.print("tap: next hold: back");
+  text(0, 55, "tap: next hold: back");
   show();
 }
 
 void uiChoice(const char *title, const char *const *names, int count, int selected) {
-  display.clearDisplay();
+  static Eased slide;
+  bool fresh = beginFrame(VIEW_CHOICE);
   menuHeader(title, nullptr);
-  int w = 38, gap = 4, x0 = (SCREEN_WIDTH - count * w - (count - 1) * gap) / 2;
-  for (int i = 0; i < count; i++) {
-    int x = x0 + i * (w + gap);
-    if (i == selected) {
-      display.fillRoundRect(x, 20, w, 18, 3, SH110X_WHITE);
-      display.setTextColor(SH110X_BLACK);
-    } else {
-      display.drawRoundRect(x, 20, w, 18, 3, SH110X_WHITE);
-    }
-    display.setCursor(x + (w - strlen(names[i]) * 6) / 2, 25);
-    display.print(names[i]);
-    display.setTextColor(SH110X_WHITE);
-  }
-  display.setCursor(1, 52);
-  display.print("tap change  hold save");
+  const int w = 40, h = 18, y = 22, gap = 2, x0 = (SCREEN_WIDTH - count * w - (count - 1) * gap) / 2;
+  int target = x0 + selected * (w + gap);
+  if (fresh) slide.snap(target);
+  for (int i = 0; i < count; i++) u8g2.drawRFrame(x0 + i * (w + gap), y, w, h, 3);
+  pill(slide.to(target), y, w, h, 0, [&]() {
+    for (int i = 0; i < count; i++) centered(names[i], y + 5, x0 + i * (w + gap), w);
+  });
+  centered("tap change  hold save", 52);
   show();
 }
 
 // Ring my clip (the app's button): the giggling panda waves "Here I am!" with notes
 // floating up, until the pad is tapped or it rings out. ms = how long it has rung.
 void uiRing(unsigned long ms) {
-  display.clearDisplay();
-  display.drawBitmap(0, (ms / 250) % 2 ? 2 : 0, MOOD_HAPPY, PANDA_ANIM_W, PANDA_ANIM_H, SH110X_WHITE);   // bouncing
+  beginFrame(VIEW_RING);
+  static Eased bounce;
+  drawMsb(0, bounce.to((ms / 250) % 2 ? 2 : 0), MOOD_HAPPY, PANDA_ANIM_W, PANDA_ANIM_H);
   int x = PANDA_ANIM_W + 4;
-  display.setCursor(x, 6);  display.print("Here I am!");
+  text(x, 6, "Here I am!");
   for (int i = 0; i < 3; i++) {   // three notes drifting up
     int y = 46 - (int)((ms / 40 + i * 10) % 28);   // between the text lines
-    display.drawBitmap(x + 4 + i * 18, y, ICON_NOTE, 7, 7, SH110X_WHITE);
+    drawSprite(x + 4 + i * 18, y, SPRITE(ICON_NOTE));
   }
-  display.setCursor(x, 56); display.print("tap: stop");
+  text(x, 55, "tap: stop");
   show();
 }
 
 // A reminder from the app is due: the message in the middle, the time in the header,
 // until the pad is tapped (reminders.cpp ends it).
-void uiReminder(const char *text, uint32_t at) {
-  display.clearDisplay();
+void uiReminder(const char *message, uint32_t at) {
+  beginFrame(VIEW_REMINDER);
   char hhmm[8] = "";
   time_t t = (time_t)at;
   struct tm tmv;
@@ -865,19 +1074,18 @@ void uiReminder(const char *text, uint32_t at) {
   strftime(hhmm, sizeof(hhmm), "%H:%M", &tmv);
   menuHeader("Reminder", hhmm);
   char lines[2][22];
-  int n = wrapLines(text, lines, 2);
+  int n = wrapLines(message, lines, 2);
   int y = 22 + (30 - n * 12) / 2;
   for (int i = 0; i < n; i++) centered(lines[i], y + i * 12);
-  display.setCursor(0, 56);
-  display.print("tap: OK");
+  text(0, 55, "tap: OK");
   show();
 }
 
 // Menu -> Reminders: one upcoming reminder per screen (tap = next, hold = back).
 // entry = nullptr when there are none.
-void uiReminderEntry(const char *text, uint32_t at, int index, int total) {
-  display.clearDisplay();
-  if (!text) {
+void uiReminderEntry(const char *message, uint32_t at, int index, int total) {
+  beginFrame(VIEW_REMINDERS);
+  if (!message) {
     menuHeader("Reminders", nullptr);
     centered("No reminders set", 20);
     centered("Add them in the", 32);
@@ -885,7 +1093,7 @@ void uiReminderEntry(const char *text, uint32_t at, int index, int total) {
     show();
     return;
   }
-  char right[8];
+  char right[24];
   snprintf(right, sizeof(right), "%d/%d", index + 1, total);
   menuHeader("Reminders", right);
   char when[24] = "";
@@ -895,9 +1103,8 @@ void uiReminderEntry(const char *text, uint32_t at, int index, int total) {
   strftime(when, sizeof(when), "%a %d %b %H:%M", &tmv);
   centered(when, 16);
   char lines[2][22];
-  int n = wrapLines(text, lines, 2);
+  int n = wrapLines(message, lines, 2);
   for (int i = 0; i < n; i++) centered(lines[i], 30 + i * 11);
-  display.setCursor(0, 56);
-  display.print("tap: next hold: back");
+  text(0, 55, "tap: next hold: back");
   show();
 }

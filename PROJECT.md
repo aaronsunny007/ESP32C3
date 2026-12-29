@@ -259,7 +259,8 @@ The SuperMini's red power LED is on whenever the board has power, **including de
 
 | Library | Version | Needed for |
 |---|---|---|
-| Adafruit SH110X + Adafruit GFX Library | latest | always (1.3" SH1106 OLED) |
+| U8g2 (oliver) | **2.36.x** or newer | always (1.3" SH1106 OLED) |
+| Adafruit SH110X + Adafruit GFX Library | latest | only the bench sketches `oled_test` and `touch_test` |
 | NimBLE-Arduino (h2zero) | **2.x** | always |
 | ArduinoJson (Benoit Blanchon) | **7.x** | Wi-Fi mode only |
 | TJpg_Decoder (Bodmer) | latest (1.1.x) | Wi-Fi mode only |

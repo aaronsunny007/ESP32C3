@@ -32,7 +32,7 @@ ESP32-C3 "Now Playing" bag clip: 1.3" OLED shows the song playing on the phone; 
   - **Panda's life** (`pet.cpp`, `mood_img.h` from `tools/make_panda_moods.py`): 1 tap on the idle panda pets it; morning/lunch/night moods from the phone's clock (app sends `time=` local seconds); Feed panda menu item with a daily streak, hungry face if not fed; Now Playing shows the headphone panda dancing in the cover's place every 15 s.
   - **Music player screen** (redesigned): title + artist on top, panda with headphones (`music_img.h` from `tools/make_music_panda.py`, eyes closed and nodding while playing), spinning record, big buttons, progress line, hint alternating with "hold: back to menu".
   - Next step: user says "merge" -> open PR into `claude/project-thread-q67a4a` and merge when CI is green.
-- **Screen previews without hardware:** compile `firmware/bag_clip/ui.cpp` (+ menu/dino) on Linux against Adafruit-GFX with stub Arduino/SH110X headers that dump the 128x64 buffer (rebuild the stubs if needed; min/max stubs must return by value).
+- **Screen previews without hardware:** compile `firmware/bag_clip/ui.cpp` (+ menu/dino) on Linux against U8g2's `src/clib` with stub Arduino/Wire headers and dump `u8g2.getBufferPtr()` (128x64) (rebuild the stubs if needed; min/max stubs must return by value).
 
 ## Decisions made
 - **v3 (Bluetooth-only)** chosen over v2 (Wi-Fi) after a council review. User's phone: **Google Pixel** (stock Android 13+), so v3 works and no background-killer settings are needed.
