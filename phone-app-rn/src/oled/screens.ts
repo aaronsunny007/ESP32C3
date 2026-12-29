@@ -113,12 +113,12 @@ export function pickScreen(s: PreviewState, now: number): ScreenName {
   return 'panda';
 }
 
-function centered(g: Gfx, text: string, y: number, size = 1) {
+export function centered(g: Gfx, text: string, y: number, size = 1) {
   const w = text.length * 6 * size;
   g.printAt(Math.max(0, Math.trunc((W - w) / 2)), y, text, size);
 }
 
-function drawBattery(g: Gfx, s: PreviewState, xRight: number, y: number) {
+export function drawBattery(g: Gfx, s: PreviewState, xRight: number, y: number) {
   if (s.battery < 0) return;
   const x = xRight - 13;
   g.drawRect(x, y, 12, 7);
@@ -137,7 +137,7 @@ function drawBattery(g: Gfx, s: PreviewState, xRight: number, y: number) {
   g.printAt(x - 2 - txt.length * 6, y, txt);
 }
 
-function drawBt(g: Gfx, x: number, y: number, connected: boolean) {
+export function drawBt(g: Gfx, x: number, y: number, connected: boolean) {
   g.bitmap(x, y, ICON_BT, 7, 7);
   if (!connected) {
     g.line(x + 7, y, x + 9, y + 2);
@@ -145,7 +145,7 @@ function drawBt(g: Gfx, x: number, y: number, connected: boolean) {
   }
 }
 
-function drawMarquee(g: Gfx, text: string, x0: number, y: number, speedPx: number, sinceMs: number) {
+export function drawMarquee(g: Gfx, text: string, x0: number, y: number, speedPx: number, sinceMs: number) {
   const w = text.length * 6;
   const area = W - x0;
   if (w <= area || speedPx <= 0) {

@@ -13,6 +13,8 @@ export class Gfx {
   readonly px = new Uint8Array(W * H);
   private cx = 0;
   private cy = 0;
+  /** Ink for text: 1 = white (the default), 0 = black (text on a white bar). */
+  textOn = true;
 
   clear() {
     this.px.fill(0);
@@ -100,6 +102,111 @@ export class Gfx {
     this.circleHelper(x + r, y + h - r - 1, r, 8);
   }
 
+  /** Adafruit drawCircle (midpoint algorithm, one pixel outline). */
+  drawCircle(x0: number, y0: number, r: number, on = true) {
+    let f = 1 - r;
+    let ddFx = 1;
+    let ddFy = -2 * r;
+    let x = 0;
+    let y = r;
+    this.pixel(x0, y0 + r, on);
+    this.pixel(x0, y0 - r, on);
+    this.pixel(x0 + r, y0, on);
+    this.pixel(x0 - r, y0, on);
+    while (x < y) {
+      if (f >= 0) {
+        y--;
+        ddFy += 2;
+        f += ddFy;
+      }
+      x++;
+      ddFx += 2;
+      f += ddFx;
+      this.pixel(x0 + x, y0 + y, on); this.pixel(x0 - x, y0 + y, on);
+      this.pixel(x0 + x, y0 - y, on); this.pixel(x0 - x, y0 - y, on);
+      this.pixel(x0 + y, y0 + x, on); this.pixel(x0 - y, y0 + x, on);
+      this.pixel(x0 + y, y0 - x, on); this.pixel(x0 - y, y0 - x, on);
+    }
+  }
+
+  /** Adafruit fillCircleHelper: the half(s) of a filled circle named by cornermask (1 right, 2 left). */
+  private fillCircleHelper(x0: number, y0: number, r: number, cornermask: number, delta: number, on = true) {
+    let f = 1 - r;
+    let ddFx = 1;
+    let ddFy = -2 * r;
+    let x = 0;
+    let y = r;
+    while (x < y) {
+      if (f >= 0) {
+        y--;
+        ddFy += 2;
+        f += ddFy;
+      }
+      x++;
+      ddFx += 2;
+      f += ddFx;
+      if (cornermask & 1) {
+        this.vline(x0 + x, y0 - y, 2 * y + 1 + delta, on);
+        this.vline(x0 + y, y0 - x, 2 * x + 1 + delta, on);
+      }
+      if (cornermask & 2) {
+        this.vline(x0 - x, y0 - y, 2 * y + 1 + delta, on);
+        this.vline(x0 - y, y0 - x, 2 * x + 1 + delta, on);
+      }
+    }
+  }
+
+  /** Adafruit fillCircle. */
+  fillCircle(x0: number, y0: number, r: number, on = true) {
+    this.vline(x0, y0 - r, 2 * r + 1, on);
+    this.fillCircleHelper(x0, y0, r, 3, 0, on);
+  }
+
+  /** Adafruit fillRoundRect. */
+  fillRoundRect(x: number, y: number, w: number, h: number, r: number, on = true) {
+    r = Math.min(r, Math.trunc(Math.min(w, h) / 2));
+    this.fillRect(x + r, y, w - 2 * r, h, on);
+    this.fillCircleHelper(x + w - r - 1, y + r, r, 1, h - 2 * r - 1, on);
+    this.fillCircleHelper(x + r, y + r, r, 2, h - 2 * r - 1, on);
+  }
+
+  /** Adafruit fillTriangle (integer scanlines, the same rounding as the firmware). */
+  fillTriangle(x0: number, y0: number, x1: number, y1: number, x2: number, y2: number, on = true) {
+    const pts = [[x0, y0], [x1, y1], [x2, y2]].sort((p, q) => p[1] - q[1]);
+    const [ax, ay] = pts[0];
+    const [bx, by] = pts[1];
+    const [cx, cy] = pts[2];
+    const span = (xa: number, xb: number, y: number) => {
+      const lo = Math.min(xa, xb), hi = Math.max(xa, xb);
+      this.hline(lo, y, hi - lo + 1, on);
+    };
+    if (ay === cy) {
+      span(Math.min(ax, bx, cx), Math.max(ax, bx, cx), ay);
+      return;
+    }
+    const dx01 = bx - ax, dy01 = by - ay;
+    const dx02 = cx - ax, dy02 = cy - ay;
+    const dx12 = cx - bx, dy12 = cy - by;
+    let sa = 0, sb = 0;
+    const lastTop = by === cy ? by : by - 1;
+    for (let y = ay; y <= lastTop; y++) {
+      const a = ax + (dy01 ? Math.trunc(sa / dy01) : 0);
+      const b = ax + Math.trunc(sb / dy02);
+      sa += dx01;
+      sb += dx02;
+      span(a, b, y);
+    }
+    sa = dx12 * (by - by);
+    sb = dx02 * (by - ay);
+    for (let y = by; y <= cy; y++) {
+      const a = bx + (dy12 ? Math.trunc(sa / dy12) : 0);
+      const b = ax + Math.trunc(sb / dy02);
+      sa += dx12;
+      sb += dx02;
+      span(a, b, y);
+    }
+  }
+
   /** Adafruit drawBitmap: rows MSB-first, 1 = lit; 0 bits are left alone. */
   bitmap(x: number, y: number, data: Uint8Array | readonly number[], w: number, h: number) {
     const byteWidth = (w + 7) >> 3;
@@ -124,8 +231,8 @@ export class Gfx {
       let line = font[c * 5 + i];
       for (let j = 0; j < 8; j++, line >>= 1) {
         if (!(line & 1)) continue;
-        if (size === 1) this.pixel(x + i, y + j);
-        else this.fillRect(x + i * size, y + j * size, size, size);
+        if (size === 1) this.pixel(x + i, y + j, this.textOn);
+        else this.fillRect(x + i * size, y + j * size, size, size, this.textOn);
       }
     }
   }
