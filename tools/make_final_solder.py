@@ -74,7 +74,7 @@ PX = [716 + 64 * i for i in range(8)]
 TOP = dict(zip(["5", "6", "7", "8", "9", "10", "20", "21"], PX))
 BOT = dict(zip(["5V", "G", "3.3", "4", "3", "2", "1", "0"], PX))
 YT, YB = 740, 960
-OL = dict(VCC=690, GND=770, SCK=850, SDA=930)
+OL = dict(GND=690, VCC=770, SCL=850, SDA=930)      # order printed on the fitted 1.3" screen
 OY = 400
 G_Y, V_Y, IO_Y = 1100, 1170, 1040       # black join row, 3.3 V join row, touch signal row
 TX = 1440                               # touch pads
@@ -131,17 +131,17 @@ T(830, 1756, "3.7 V 450 mAh: solder LAST", 24, RED, 800, "middle")
 # ---------------------------------------------------------------- wires
 # 3.3 V
 wire([(BOT["3.3"], YB), (BOT["3.3"], V_Y)], RED)
-wire([(BOT["3.3"], V_Y), (430, V_Y), (430, 500), (OL["VCC"], 500), (OL["VCC"], OY)], RED)
+wire([(BOT["3.3"], V_Y), (490, V_Y), (490, 560), (OL["VCC"], 560), (OL["VCC"], OY)], RED)
 wire([(BOT["3.3"], V_Y), (TX, V_Y)], RED)
 # ground
-wire([(490, G_Y), (490, 560), (OL["GND"], 560), (OL["GND"], OY)], BLACK)
-wire([(490, G_Y), (TX, G_Y)], BLACK)
+wire([(430, G_Y), (430, 500), (OL["GND"], 500), (OL["GND"], OY)], BLACK)
+wire([(430, G_Y), (TX, G_Y)], BLACK)
 wire([(BOT["G"], YB), (BOT["G"], G_Y)], BLACK)
 wire([(1590, 742), (1590, 880), (1330, 880), (1330, G_Y)], BLACK)
 wire([(405, 1610), (450, 1610), (450, 1850), (1240, 1850), (1240, G_Y)], BLACK)
 # screen data
 wire([(TOP["8"], YT), (TOP["8"], 640), (OL["SDA"], 640), (OL["SDA"], OY)], GREEN)
-wire([(TOP["9"], YT), (TOP["9"], 580), (OL["SCK"], 580), (OL["SCK"], OY)], YELLOW)
+wire([(TOP["9"], YT), (TOP["9"], 580), (OL["SCL"], 580), (OL["SCL"], OY)], YELLOW)
 # touch signal
 wire([(BOT["3"], YB), (BOT["3"], IO_Y), (TX, IO_Y)], VIOLET)
 # buzzer
@@ -204,8 +204,8 @@ T(612, 1684, "+", 32, RED, 800, "end")
 T(612, 1794, "&#8722;", 32, INK, 800, "end")
 
 # ---------------------------------------------------------------- numbers
-num(430, 640, 1, RED)
-num(490, 720, 2, BLACK)
+num(490, 720, 1, RED)
+num(430, 640, 2, BLACK)
 num(930, 520, 3, GREEN)
 num(850, 490, 4, YELLOW)
 num(1130, V_Y, 5, RED)
@@ -257,7 +257,7 @@ T(1366, 1475, "gap = they only cross", 23, INK, 600)
 for i, (c, a, b) in enumerate([
         (RED, "red", "3.3 V, and battery +"), (BLACK, "black", "ground (G)"),
         (ORANGE, "orange", "battery power to 5V"), (GREEN, "green", "screen SDA"),
-        (YELLOW, "yellow", "screen SCK"), (VIOLET, "violet", "touch signal"),
+        (YELLOW, "yellow", "screen SCL"), (VIOLET, "violet", "touch signal"),
         (BLUE, "blue", "battery reading"), (PINK, "pink", "buzzer")]):
     y = 1522 + i * 34
     s.append(f'<rect x="1318" y="{y - 13}" width="36" height="9" rx="4" fill="{c}"/>')
@@ -338,8 +338,8 @@ Only the short wire goes to <b>G</b>.</li>
 <li><b>3.3 join.</b> Same for the screen and touch red wires. The short wire goes to <b>3.3</b>.</li></ul>
 <p>For the tests in steps 5 and 6, just twist the black join. Solder it and cover it with heat-shrink in step 8, once 12 and 15 are on it.</p>"""),
     step(5, "Screen", rows(
-        (1, RED, "ESP 3.3", "Screen VCC", ""), (2, BLACK, "ESP G", "Screen GND", ""),
-        (3, GREEN, "ESP 8", "Screen SDA", ""), (4, YELLOW, "ESP 9", "Screen SCK", "")) +
+        (1, RED, "ESP 3.3", "Screen VCC", "2nd pin"), (2, BLACK, "ESP G", "Screen GND", "1st pin, the square one"),
+        (3, GREEN, "ESP 8", "Screen SDA", ""), (4, YELLOW, "ESP 9", "Screen SCL", "")) +
         test("USB into the ESP32. The panda greeting shows. Unplug. &ldquo;Battery low&rdquo; is normal here until 13 to 15 are on.")),
 ])
 
