@@ -319,7 +319,7 @@ HEAD += ('<h2>Job 2 &mdash; <span>the four wires on the 1.3&quot; screen</span><
  '<div class="c">Strip about 4&nbsp;mm, twist the strands, and <b>tin the wire end first</b> &mdash; melt a little solder into it until it goes silver and stiff. '
  'Then poke it through the hole, bend it over, and do the four steps. A tinned wire goes in on the first try; a frayed one fights you.'
  '<br><br><b>Match your own board&rsquo;s printing</b>, not this drawing. Yours reads <b>VCC, GND, SCK, SDA</b>, '
- 'which is a different order from the 0.96&quot; board in the guide. Wire it by the labels: VCC&rarr;3.3, GND&rarr;G, SCK&rarr;GPIO&nbsp;9, SDA&rarr;GPIO&nbsp;8.</div></div>'
+ 'so wire it by the labels: VCC&rarr;3.3, GND&rarr;G, SCK&rarr;GPIO&nbsp;9, SDA&rarr;GPIO&nbsp;8.</div></div>'
  '<div class="wide"><span class="t">Or solder a 4-pin header instead</span>'
  '<ul>'
  '<li>If you would rather keep it swappable, solder a 4-pin bit of header into the screen and use female-to-male jumpers. '

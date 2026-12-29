@@ -51,14 +51,11 @@
 #define SCREEN_HEIGHT 64
 #define OLED_ADDR     0x3C
 
-// Which OLED is fitted. Both are 128 x 64, so every screen looks the same, the 1.3" one
-// just bigger. Wiring is identical (GND, VCC, SCL, SDA).
-#define OLED_SSD1306  0            // the 0.96" board (SSD1306 chip)
-#define OLED_SH1106   1            // the 1.3" board (SH1106 chip; needs the "Adafruit SH110X" library)
-#ifndef OLED_TYPE
-#define OLED_TYPE     OLED_SH1106  // the 1.3" screen; change to OLED_SSD1306 for the 0.96" one
-                                   // (the wrong one gives a screen full of random dots)
-#endif
+// The screen is the 1.3" OLED (SH1106 chip, 128 x 64, needs the "U8g2" library).
+// Wiring: GND, VCC, SCL, SDA.
+#define OLED_I2C_HZ    400000UL    // if the picture has noise or freezes on long jumper wires, try 100000UL
+#define OLED_SETTLE_MS 300UL       // after switch-on, before the first word to the panel (its own reset)
+#define OLED_RETRY_MS  500UL       // no answer from the panel: ask again this often
 
 // ---------- Battery (see PROJECT.md "Battery level") ----------
 // 0 until the two 100k resistors (Step B2) are soldered on. Without them GPIO4 floats and
@@ -119,7 +116,10 @@
 #define SOUND_HUNGRY_EVERY_MIN 60  // hungry panda: a sad chirp at most this often
 #define RING_MS        20000UL     // "Ring my clip" in the app: ring this long unless the pad is tapped
 #define BATT_WARN_PERCENT   15     // a warning beep once when the battery drops to this
-#define FRAME_MS             25UL  // ~40 fps cap; one full I2C frame takes ~23 ms at 400 kHz
+#define FRAME_MS             20UL  // 50 fps cap. A full picture takes over 23 ms to send at 400 kHz, so
+                                   // screens that change on every frame really get about 33 fps
+#define EASE_FRAME_MS        20    // eased movement goes a quarter of the way in this long (ui.cpp)
+#define LOOP_YIELD_MS         2    // the main loop rests this long each pass, for the Bluetooth tasks
 #define MAX_POLL_FAILURES      5   // then treat as "not playing" so the sleep timer runs
 #define STUCK_PAD_RECHECK_S   60   // pad still pressed at sleep time: check again this often
 #define SETUP_SLEEP_MS (10UL * 60UL * 1000UL) // never paired: sleep after 10 min
@@ -137,4 +137,4 @@
                                    // Still connected: a tap turns it back on at once (that tap does
                                    // nothing else), unlike deep sleep, which needs a reconnect.
 #define LOOP_IDLE_MS        100    // dimmed or off, the main loop wakes this often (a touch wakes it
-                                   // at once through an interrupt), instead of every 5 ms
+                                   // at once through an interrupt), instead of every LOOP_YIELD_MS

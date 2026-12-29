@@ -116,7 +116,6 @@ The two v1 sketches (`spotify_bag_clip_wifi`, `spotify_bag_clip_ble`) and the Wi
 | Part | What was ordered | ₹ | Check when it arrives |
 |---|---|---|---|
 | ESP32-C3 SuperMini | ESP32-C3 Super Mini Development Board, HW-466AB | 248 | The pin headers come loose: solder them on (short side into the board) before the jumper-wire bench test |
-| 0.96" OLED | OLED Display 0.96 inch I2C / 4 pin, blue, SSD1306 | 144 | 4-pin I2C. Wire by the pin labels printed on *your* board (GND/VCC order varies). Shows everything in blue |
 | TTP223 touch sensor | Red TTP223 1-channel capacitive touch sensor module | 9 | Leave the **A** and **B** solder pads open (the default). Bridging them changes the output mode and breaks tap detection and wake-from-sleep |
 | TP4056 charger | TP4056 battery charging protection module (Type-C) | 18 | Must have **6 pads** (B+, B−, OUT+, OUT− plus USB). A 4-pad board has no battery protection: don't use it with the LiPo |
 | LiPo battery | 3.7 V 450 mAh Li-Po, 602040 | 177 | 602040 = about 6 × 20 × 40 mm: 10 mm longer than planned and longer than the OLED board (~27 mm), so the case gets a little longer or the cell sits under the ESP32. Runtime about the same as 500 mAh |
@@ -180,7 +179,7 @@ Stages 1–4 of the pre-flight checklist need only the board, OLED, touch sensor
 | GPIO 9 | SCL | — | I2C clock |
 | GPIO 3 | — | I/O (SIG) | Touch input + deep-sleep wake (must be GPIO 0–5) |
 
-**Piezo buzzer (optional, for sound):** GPIO 10 → 100 Ω resistor → piezo (+, red) → piezo (−, black) → GND. It must be a **passive** piezo (a bare piezo disc, or a "passive buzzer"). An active buzzer only ever makes one tone. Without the 100 Ω it still works, just with no protection for the pin. In the case, a 12 mm disc sits between three nubs on the inside of the left wall (seen from the front), behind a paw-shaped sound grille; glue it round the edge only. (The 0.96" body keeps 9 mm head corners for this reason: a 12 mm corner would leave no flat wall for the disc.)
+**Piezo buzzer (optional, for sound):** GPIO 10 → 100 Ω resistor → piezo (+, red) → piezo (−, black) → GND. It must be a **passive** piezo (a bare piezo disc, or a "passive buzzer"). An active buzzer only ever makes one tone. Without the 100 Ω it still works, just with no protection for the pin. In the case, a 12 mm disc sits between three nubs on the inside of the left wall (seen from the front), behind a paw-shaped sound grille; glue it round the edge only.
 
 For this bench test leave `BATT_FITTED 0` in `config.h` (the default): with no battery resistors fitted the clip hides the battery icon instead of reading the empty pin as a flat battery.
 
@@ -260,8 +259,8 @@ The SuperMini's red power LED is on whenever the board has power, **including de
 
 | Library | Version | Needed for |
 |---|---|---|
-| Adafruit SSD1306 + Adafruit GFX Library | latest | always |
-| Adafruit SH110X | latest | only for the 1.3" OLED (`OLED_TYPE OLED_SH1106` in `config.h`) |
+| U8g2 (oliver) | **2.36.x** or newer | always (1.3" SH1106 OLED) |
+| Adafruit SH110X + Adafruit GFX Library | latest | only the bench sketches `oled_test` and `touch_test` |
 | NimBLE-Arduino (h2zero) | **2.x** | always |
 | ArduinoJson (Benoit Blanchon) | **7.x** | Wi-Fi mode only |
 | TJpg_Decoder (Bodmer) | latest (1.1.x) | Wi-Fi mode only |

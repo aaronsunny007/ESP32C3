@@ -1,4 +1,4 @@
-// Everything drawn on the 128x64 SSD1306.
+// Everything drawn on the 128x64 OLED (1.3" SH1106).
 #pragma once
 #include <Arduino.h>
 #include "state.h"
@@ -12,11 +12,17 @@ enum Screen : uint8_t {
   SCR_INFO,          // long press: battery, version
 };
 
-bool uiBegin();
+// Starts the screen. Never waits: the panel needs a moment after power-on, so what is drawn
+// before that is kept and shown by uiUpdate(), which the main loop calls on every pass.
+void uiBegin();
+void uiUpdate();
+bool uiAnimating();                // the last frame left something still gliding: draw again soon
 void uiSetContrast(uint8_t contrast);
 void uiOff();                      // screen off (it comes back on with the next picture drawn)
 void uiGreeting(uint8_t stage);
-void uiGreetingHatOff();
+// The paw takes the cap off: start it, then call uiGreetingHatOff() until it returns false.
+void uiGreetingHatOffStart();
+bool uiGreetingHatOff();
 void uiMessage(const char *line1, const char *line2 = nullptr, const char *line3 = nullptr);
 // Idle panda: true freezes the animation on its resting picture (screen dimmed),
 // false restarts it from the beginning.

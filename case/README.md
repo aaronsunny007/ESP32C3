@@ -15,16 +15,13 @@ It's two parts that click together, with no screws:
 
 ![panda case](../docs/images/panda_case_preview.png)
 
-| | 0.96" screen | 1.3" screen |
-|---|---|---|
-| Size (width x height x thickness) | 41.7 x 47.2 x 19 mm, 44.7 x 54 mm over the ears | 42.6 x 57.7 x 19 mm, 46.5 x 66 mm over the ears |
-| Head shape | 9 mm corners | 12 mm corners (rounder) |
-| Files to upload | `stl/panda_case_front_096.stl` + `stl/panda_case_back_096.stl` | `stl/panda_case_front_13.stl` + `stl/panda_case_back_13.stl` |
+| | 1.3" screen |
+|---|---|
+| Size (width x height x thickness) | 42.6 x 57.7 x 19 mm, 46.5 x 66 mm over the ears |
+| Head shape | 12 mm corners (rounder) |
+| Files to upload | `stl/panda_case_front_13.stl` + `stl/panda_case_back_13.stl` |
 
-Order only the pair that matches the screen you'll fit.
-
-If the printing service takes only one file, upload `stl/panda_case_plate_096.stl` or
-`stl/panda_case_plate_13.stl` instead. It has both parts side by side, so it prints in
+If the printing service takes only one file, upload `stl/panda_case_plate_13.stl` instead. It has both parts side by side, so it prints in
 one colour: choose white and colour the ears, eye patches and nose with a black paint marker, or ask the
 service whether it can print the back in black.
 
@@ -35,9 +32,9 @@ are off by about 1 mm, so measure yours with a ruler once they arrive:
 
 | Part | Expected size | Name in `panda_case.scad` |
 |---|---|---|
-| Screen board (pins along the top) | 0.96": 27.3 x 27.8 mm, 1.3": 35.4 x 33.5 mm | `pcb` |
-| Screen glass | 0.96": 26.7 x 19.3 mm, 1.3": 34.5 x 23.0 mm | `glass` |
-| Board top edge down to the top edge of the glass | 0.96": 4.3 mm, 1.3": 4.6 mm | `glass_top` |
+| Screen board (pins along the top) | 35.4 x 33.5 mm | `pcb` |
+| Screen glass | 34.5 x 23.0 mm | `glass` |
+| Board top edge down to the top edge of the glass | 4.6 mm | `glass_top` |
 | LiPo (with its little circuit board on the end) | 20 x 42 mm, no thicker than 6.3 mm | `batt` |
 | TP4056 charger board | 17.3 x 28 mm | `chg` |
 
@@ -62,7 +59,7 @@ upload STL").
   - No supports needed. The files are already laid flat in the right way: the front
     part face down, and the back part back down with the ears pointing up.
 - **Size check:** the service shows the part size after upload. It should match the
-  table above (front about 42 x 47 x 17 mm for the 0.96").
+  table above (front about 42 x 58 x 17 mm for the 1.3").
 
 ## Putting it together
 
@@ -114,7 +111,5 @@ the TP4056. The left opening is the ESP32's socket, for uploading new firmware.
   open.
 - `PART = "both"` or `"open"` in the .scad file shows the assembled or pulled-apart case
   in OpenSCAD; `"face"` shows just the black mask and nose.
-- The 1.3" body is the round-headed one (12 mm corners). The 0.96" body keeps 9 mm
-  corners: on the shorter case a 12 mm corner leaves no flat wall for the buzzer disc.
 - The file checks that everything fits: OpenSCAD stops with a message if a size change
   makes a part hit a corner.

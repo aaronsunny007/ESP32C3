@@ -133,9 +133,10 @@ MenuAction menuLoop(const AppState &st) {
   }
   lastStep = now;
 
-  // How often each screen is redrawn: the game smoothly, the player for its clock and
-  // scrolling title, the rest only when something changed.
-  unsigned long every = view == V_DINO ? 33 : view == V_MUSIC ? 100 : (view == V_FEED && now - fedAt < 3400) ? 150 : 0;
+  // How often each screen is redrawn: the game and the player at the full frame rate, the
+  // rest only when something changed, or while it is still gliding into place.
+  unsigned long every = (view == V_DINO || view == V_MUSIC || uiAnimating()) ? FRAME_MS
+                        : (view == V_FEED && now - fedAt < 3400) ? 150 : 0;
   if (!dirty && !(every && now - lastDraw >= every)) return MENU_NONE;
   dirty = false;
   lastDraw = now;
