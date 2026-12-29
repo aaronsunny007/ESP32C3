@@ -4,10 +4,11 @@
     python3 tools/make_final_solder.py [outdir]
 
 Writes to docs/images/ (or outdir):
-  final_solder_1_wiring.png   the whole clip on one picture, connections numbered 1-17
+  final_solder_1_wiring.png   the whole clip on one picture, connections numbered 1-14
   final_solder_2_steps.png    the same numbers as steps, with the meter checks and tests
   final_solder_guide.pdf      both, for printing
 
+The battery-level resistors (R1, R2) are left out: GPIO 4 stays empty, BATT_FITTED is 0.
 Pins come from firmware/bag_clip/config.h. The ESP32-C3 SuperMini (HW-466AB) is drawn from its
 BACK, the face the wires are soldered on: USB-C left puts the 5V row at the bottom. From the chip
 side, USB-C left, the 5V row is at the top. Needs node + Playwright.
@@ -23,7 +24,7 @@ os.makedirs(OUT, exist_ok=True)
 
 INK, MUTED, PAPER = "#15181d", "#4f5866", "#ffffff"
 RED, BLACK, GREEN, YELLOW = "#d7372b", "#1e1e1e", "#17874a", "#d99a00"
-VIOLET, PINK, ORANGE, BLUE = "#6d3df0", "#d0338f", "#e8590c", "#1769c9"
+VIOLET, PINK, ORANGE = "#6d3df0", "#d0338f", "#e8590c"
 COPPER, RIM, HOLE = "#d6973a", "#8a5a16", "#0d1117"
 
 s = []          # svg pieces, drawn in order
@@ -65,8 +66,7 @@ def resistor(x, y, bands, w=92):
         s.append(f'<rect x="{x - w / 2 + 16 + i * 17}" y="{y - 17}" width="8" height="34" fill="{c}"/>')
 
 
-BROWN, GOLD, YEL = "#7a4319", "#c79a2b", "#f2c200"
-K100 = [BROWN, "#111", YEL, GOLD]
+BROWN, GOLD = "#7a4319", "#c79a2b"
 R100 = [BROWN, "#111", BROWN, GOLD]
 
 # ---------------------------------------------------------------- positions
@@ -146,9 +146,6 @@ wire([(TOP["9"], YT), (TOP["9"], 580), (OL["SCL"], 580), (OL["SCL"], OY)], YELLO
 wire([(BOT["3"], YB), (BOT["3"], IO_Y), (TX, IO_Y)], VIOLET)
 # buzzer
 wire([(TOP["10"], YT), (TOP["10"], 650), (1498, 650)], PINK)
-# battery reading
-wire([(BOT["4"], YB), (BOT["4"], 1340)], BLUE)
-wire([(716, 1340), (1240, 1340)], BLUE)
 # power path
 wire([(BOT["5V"], YB), (BOT["5V"], 1480)], ORANGE)
 wire([(405, 1410), (652, 1410), (652, 1480)], ORANGE)
@@ -159,10 +156,6 @@ wire([(405, 1545), (490, 1545), (490, 1762), (620, 1762)], BLACK)
 # ---------------------------------------------------------------- parts on the wires
 resistor(1220, 650, R100)
 T(1220, 612, "100 &#937;", 25, INK, 800, "middle")
-resistor(826, 1340, K100)
-T(826, 1392, "R1 100 k&#937;", 25, INK, 800, "middle")
-resistor(1060, 1340, K100)
-T(1060, 1392, "R2 100 k&#937;", 25, INK, 800, "middle")
 # diode, vertical, stripe up towards the ESP32
 box(696, 1205, 40, 84, "#23272e", "#000", 7)
 box(696, 1213, 40, 15, "#f3f4f6", "none", 0)
@@ -174,12 +167,9 @@ T(680, 1292, "plain end to switch", 22, MUTED, 600, "end")
 dot(BOT["3.3"], V_Y, RED)
 for x in (BOT["G"], 1240, 1330):
     dot(x, G_Y, BLACK)
-dot(1240, 1340, BLACK)
-dot(716, 1340, ORANGE)
-dot(BOT["4"], 1340, BLUE)
 
 # ---------------------------------------------------------------- pads and names (on top)
-used_t, used_b = {"8", "9", "10"}, {"5V", "G", "3.3", "4", "3"}
+used_t, used_b = {"8", "9", "10"}, {"5V", "G", "3.3", "3"}
 for k, x in TOP.items():
     pad(x, YT)
     T(x, YT + 45, k, 27 if k in used_t else 22, "#ffd166" if k in used_t else "#8791a0", 800 if k in used_t else 500, "middle")
@@ -217,11 +207,8 @@ num(560, 1410, 10, ORANGE)
 num(716, 1140, 11, ORANGE)
 num(1000, 1850, 12, BLACK)
 num(1240, 1500, 12, BLACK)
-num(752, 1340, 13, BLUE)
-num(BOT["4"], 1255, 14, BLUE)
-num(1160, 1340, 15, BLUE)
-num(530, 1575, 17, RED)
-num(490, 1650, 16, BLACK)
+num(530, 1575, 14, RED)
+num(490, 1650, 13, BLACK)
 
 # ---------------------------------------------------------------- call-outs
 T(530, 1078, "black join", 24, INK, 800)
@@ -239,7 +226,7 @@ T(364, 285, "chip", 20, "#c3cad6", 600, "middle")
 for i in range(8):
     for y in (226, 328):
         s.append(f'<circle cx="{166 + i * 33}" cy="{y}" r="7" fill="{COPPER}"/>')
-for i, k in enumerate(["5V", "G", "3.3", "4", "3"]):
+for i, k in enumerate(["5V", "G", "3.3", "", "3"]):
     T(166 + i * 33, 253, k, 16, "#ffd166", 800, "middle")
 for i, k in ((3, "8"), (4, "9"), (5, "10")):
     T(166 + i * 33, 315, k, 16, "#ffd166", 800, "middle")
@@ -258,7 +245,7 @@ for i, (c, a, b) in enumerate([
         (RED, "red", "3.3 V, and battery +"), (BLACK, "black", "ground (G)"),
         (ORANGE, "orange", "battery power to 5V"), (GREEN, "green", "screen SDA"),
         (YELLOW, "yellow", "screen SCL"), (VIOLET, "violet", "touch signal"),
-        (BLUE, "blue", "battery reading"), (PINK, "pink", "buzzer")]):
+        (PINK, "pink", "buzzer")]):
     y = 1522 + i * 34
     s.append(f'<rect x="1318" y="{y - 13}" width="36" height="9" rx="4" fill="{c}"/>')
     T(1366, y, f'<tspan font-weight="800">{a}</tspan>: {b}', 22, INK, 500)
@@ -320,7 +307,6 @@ LEFT = "".join([
 Can't do it? Ask a phone repair shop. Don't charge until it's done.</li>
 <li><b>Diode.</b> It must be a real <b>1N5819</b>. Meter on diode mode, red probe on the plain end, black on the stripe:
 <b>0.15 to 0.35</b> is right. About 0.6 or 0.7 is the wrong type (1N4007).</li>
-<li><b>Resistors.</b> R1 and R2 each read <b>98 to 102 k&#937;</b>.</li>
 <li><b>Buzzer.</b> The one you bought is <b>active</b>, so it can't play the tunes. Skip 8 and 9 until you have a passive one.</li></ul>""", "warn"),
     step(2, "Get the boards ready", """
 <ul><li><b>ESP32 pins.</b> With the pin strips on, it's too thick for the case. Cut the black plastic between the pins,
@@ -333,14 +319,14 @@ Leave the blue one.</li>
 into the join, take the solder away, then the iron. <b>3 seconds at most.</b> Trim the end, then tug it.</p>
 <p><b>Slide heat-shrink on before</b> you solder the second end.</p>"""),
     step(4, "Make the two joins", """
-<ul><li><b>Black join.</b> Twist these ends together with one short wire: screen, touch, OUT&#8722;, R2, buzzer.
+<ul><li><b>Black join.</b> Twist these ends together with one short wire: screen, touch, OUT&#8722;, buzzer.
 Only the short wire goes to <b>G</b>.</li>
 <li><b>3.3 join.</b> Same for the screen and touch red wires. The short wire goes to <b>3.3</b>.</li></ul>
-<p>For the tests in steps 5 and 6, just twist the black join. Solder it and cover it with heat-shrink in step 8, once 12 and 15 are on it.</p>"""),
+<p>For the tests in steps 5 and 6, just twist the black join. Solder it and cover it with heat-shrink in step 8, once 12 is on it.</p>"""),
     step(5, "Screen", rows(
         (1, RED, "ESP 3.3", "Screen VCC", "2nd pin"), (2, BLACK, "ESP G", "Screen GND", "1st pin, the square one"),
         (3, GREEN, "ESP 8", "Screen SDA", ""), (4, YELLOW, "ESP 9", "Screen SCL", "")) +
-        test("USB into the ESP32. The panda greeting shows. Unplug. &ldquo;Battery low&rdquo; is normal here until 13 to 15 are on.")),
+        test("USB into the ESP32. Upload the new firmware (<b>BATT_FITTED 0</b>). The panda greeting shows. Unplug.")),
 ])
 
 RIGHT = "".join([
@@ -353,10 +339,8 @@ RIGHT = "".join([
     step(8, "Power path (battery still off)", rows(
         (10, ORANGE, "Charger OUT+", "Switch middle pin", ""),
         (11, ORANGE, "Switch outer pin", "Diode, then ESP 5V", "plain end to switch, stripe to 5V"),
-        (12, BLACK, "Charger OUT&#8722;", "ESP G", ""),
-        (13, BLUE, "Switch outer pin", "R1", "same pin as 11"),
-        (14, BLUE, "R1 + R2 twisted", "ESP 4", ""),
-        (15, BLUE, "R2 other end", "ESP G", ""))),
+        (12, BLACK, "Charger OUT&#8722;", "ESP G", "")) +
+        "<p style='margin-top:12px'>ESP pin <b>4</b> stays empty. Never put a wire on it.</p>"),
     step(9, "Meter check before the battery", """
 <p>USB out. Beep mode, switch <b>on</b>, then <b>off</b>. <b>None of these may beep steadily:</b></p>
 <ul class="chk"><li>OUT+ to OUT&#8722;</li><li>B+ to B&#8722;</li><li>ESP 5V to G</li><li>ESP 3.3 to G</li><li>Switch outer pin to G</li></ul>
@@ -364,13 +348,13 @@ RIGHT = "".join([
     step(10, "Battery, last of all", """
 <p>Switch <b>OFF</b>, no USB. Meter the leads: red to black reads <b>+3.6 to 4.2&nbsp;V</b>.
 Do one lead at a time, with tape over the other.</p>""" + rows(
-        (16, BLACK, "Battery black", "Charger B&#8722;", ""), (17, RED, "Battery red", "Charger B+", ""))),
+        (13, BLACK, "Battery black", "Charger B&#8722;", ""), (14, RED, "Battery red", "Charger B+", ""))),
     step(11, "First switch-on", """
 <ol><li><b>Switch on, no USB.</b> The greeting shows and nothing gets warm. Nothing at all? Plug USB into the <b>charger</b> for a few
 seconds to wake its protection, then try again. Still nothing: check the diode's stripe.</li>
 <li><b>Switch off, USB into the charger.</b> Red light means charging, blue means full. Stay with it for the first charge.</li>
 <li><b>Switch on, USB into the ESP32.</b> It keeps running and nothing gets warm. Only do this with the 1N5819 fitted.</li>
-<li><b>Hold the touch pad 1.5 s, choose Info.</b> The battery voltage should match your meter.</li></ol>
+<li><b>From now on:</b> the clip shows no battery level, so charge it often and slide the switch off when you put it away.</li></ol>
 <p class="stop"><b>Anything hot, puffed up or smelling?</b> Switch off, unplug, and move the battery onto a tile or metal tin.</p>"""),
 ])
 
@@ -403,7 +387,7 @@ def page(body):
 
 SHEETS = {
     "final_solder_1_wiring": page(f"""<div class="sheet"><h1>Solder everything: the whole clip</h1>
-<p class="lede"><b>Follow the numbers 1 to 17.</b> Both main boards are drawn from the back, the side you solder on.
+<p class="lede"><b>Follow the numbers 1 to 14.</b> Both main boards are drawn from the back, the side you solder on.
 Sheet 2 has the steps and tests in the same order.</p>{WIRING}</div>"""),
     "final_solder_2_steps": page(f"""<div class="sheet"><h1>Solder everything: the steps</h1>
 <p class="lede"><b>Work from step 1 to step 11.</b> The coloured numbers match the picture on sheet 1. Tick each box once the joint is soldered and tugged.</p>

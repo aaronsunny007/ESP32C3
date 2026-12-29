@@ -210,6 +210,8 @@ The price is ~0.3 V lost across the diode, so the board sees about 3.4 V from a 
 
 ### Step B2: battery level (2 resistors, 4 solder joints)
 
+**Left out of the finished clip (29 Dec 2026).** `BATT_FITTED` is 0 and GPIO 4 stays empty, so there is no battery %, no low-battery warning and no low-battery sleep. To add it later, fit the two resistors as below and set `BATT_FITTED 1`.
+
 A voltage divider halves the battery voltage (max 4.2 V → 2.1 V) so the ESP32-C3's ADC can read it. It goes on the **battery side of the diode** (the switch's outer pin), so it measures the real battery voltage, not the diode's output or USB.
 
 ```
