@@ -162,6 +162,7 @@ Stages 1–4 of the pre-flight checklist need only the board, OLED, touch sensor
 
 ## Safety rules (read before wiring)
 
+0. **Change the charger's current resistor before charging.** Stock TP4056 boards have R3 = 1.2 kΩ (marked "122"), which charges at about 1000 mA: more than twice what this 450 mAh battery should get. Replace R3 with **4.7 kΩ** ("472", about 270 mA).
 1. **Battery goes to the 5V pin only.** TP4056 OUT+ (through the switch and the diode) → ESP32-C3 **5V**. Never 3.3V: a full LiPo is 4.2 V and will damage the 3.3 V rail.
 2. **Never wire the battery straight to GPIO4.** It must go through the two resistors; 4.2 V on a GPIO pin will damage the chip.
 3. **Check the OLED pin labels.** Some print GND, VCC, SCL, SDA and others VCC, GND, SCL, SDA. Wire by the text on *your* board.
@@ -169,6 +170,8 @@ Stages 1–4 of the pre-flight checklist need only the board, OLED, touch sensor
 5. **Never put the red "Soldering Paste" on the boards.** Those tins are usually acid-based (zinc chloride), sold for plumbing and sheet metal. On electronics the acid keeps working after the joint cools and eats copper tracks over the following months. The 50 g solder wire is **cored**, so the rosin it needs is already inside. Keep the tin for household metal work.
 
 ## Wiring
+
+**Soldering the finished clip: use the final sheets.** Every part on one picture ([`docs/images/final_solder_1_wiring.png`](docs/images/final_solder_1_wiring.png)), the steps in order ([`docs/images/final_solder_2_steps.png`](docs/images/final_solder_2_steps.png)), and both for printing (`docs/images/final_solder_guide.pdf`). Drawn by `tools/make_final_solder.py`. They replace the older sheets in `docs/images/`, which draw the ESP32's pin rows as seen from the **back** (USB-C left, 5V row at the bottom) but call it the top face. From the chip side, USB-C left, the 5V row is at the top.
 
 ### Step A: bench test with jumper wires (USB powered, no solder)
 
