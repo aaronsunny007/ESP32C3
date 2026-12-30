@@ -15,9 +15,13 @@
 #define BLE_ART_UUID      "b4c1a006-6f1a-4a8e-9c3e-2f5d7a0e1c00"  // app writes 128-byte 32x32 1-bit album art
 #define BLE_BUTTONS_UUID  "b4c1a007-6f1a-4a8e-9c3e-2f5d7a0e1c00"  // clip notifies toggle | play | pause | next | prev | refresh
 #define BLE_REMINDERS_UUID "b4c1a008-6f1a-4a8e-9c3e-2f5d7a0e1c00"  // app writes the reminder list: "<clock secs>|<text>|<repeat min>|<sound>" per line (reminders.h)
+#define BLE_OTA_UUID       "b4c1a009-6f1a-4a8e-9c3e-2f5d7a0e1c00"  // app writes a new firmware image in pieces (ota.h)
+#define BLE_OTA_STATUS_UUID "b4c1a00a-6f1a-4a8e-9c3e-2f5d7a0e1c00" // read/notify: idle, erasing, ready, receiving N, checking, done, err ...
 
 void bleBegin();
 void bleUpdate();                    // call from loop(): refreshes the status characteristic
 bool bleHasBonds();                  // a phone has paired before
 void bleSetIdle(bool idle);          // idle: ask the phone for the slower connection (config.h BLE_IDLE_*)
 bool bleSendToPhone(Command c);      // tell the app to play/pause/skip; false if the app isn't listening
+void bleOtaStatus(const String &s); // firmware update: the text the phone reads (ota.cpp)
+void bleOtaLink(bool fast);         // firmware update: fast connection while the image is sent

@@ -45,7 +45,7 @@ v2 needed Wi-Fi (usually your phone's hotspot) because the clip asked Spotify's 
 | Settings (brightness, dim, sleep, scroll speed, album art) | App (or the phone page) → clip over BLE |
 | Phone battery % | App → clip, shown on the info screen |
 | Pairing | Once, with the 6-digit PIN shown on the clip. Everything after that is encrypted |
-| Firmware updates | USB cable (or Wi-Fi mode, below) |
+| Firmware updates | Over Bluetooth from the app (Settings → Clip firmware, from firmware 3.5.0 on), or USB cable |
 
 What you gain: no hotspot, no Spotify developer app or keys, no Premium needed for the controls (they go through the Spotify app on your phone, so Free works with its usual skip limits), works with **any** music app, and both the phone and the clip use less battery.
 
@@ -293,12 +293,36 @@ Service `b4c1a000-6f1a-4a8e-9c3e-2f5d7a0e1c00`. All characteristics need the PIN
 |---|---|---|
 | `b4c1a002…` Settings | read / write | `brightness=200;dim=8;sleep=5;scroll=3;art=1;sound=2` (any subset; sound 0 off, 1 low, 2 high) |
 | `b4c1a003…` Control | phone → clip | `toggle`, `play`, `pause`, `next`, `prev`, `refresh` (the clip passes them on to the app); `ring` / `ringstop` (Ring my clip, handled on the clip) |
-| `b4c1a004…` Status | read / notify | `fw=`, `mode=`, `bat=`, `mv=`, `usb=`, `app=`, `playing=`, `title=` … lines |
+| `b4c1a004…` Status | read / notify | `fw=`, `mode=`, `bat=`, `mv=`, `usb=`, `app=`, `playing=`, `title=`, `oled=` (`ssd1306` = 0.96-inch screen, `sh1106` = 1.3-inch) … lines |
 | `b4c1a005…` Now playing | phone → clip | newline-separated `key=value`, any subset: `title`, `artist`, `next`, `dur` (ms, 0 = unknown length), `pos` (ms), `play` (1/0), `app`, `pbat` (%), `time` (the phone's local time in seconds since 1970, shifted into its time zone: the clip's clock), or `clear=1` for nothing playing. Up to 512 bytes |
 | `b4c1a006…` Album art | phone → clip | exactly 128 bytes: 32×32, 1 bit per pixel, rows top to bottom, MSB = leftmost, 1 = lit. An empty write (0 bytes) clears the art; longer writes are rejected |
 | `b4c1a007…` Buttons | clip → phone (notify) | `toggle`, `next`, `prev`, `refresh` when the pad is tapped. Subscribing marks the app as linked |
 | `b4c1a001…` Wi-Fi | read / write | Wi-Fi mode only: `add` ⏎ `SSID` ⏎ `password`, or `del` ⏎ `SSID` |
+| `b4c1a009…` Firmware update | phone → clip | Binary requests for a firmware update, see "Firmware update over Bluetooth" below. Needs the PIN pairing |
+| `b4c1a00a…` Firmware update status | read / notify | `idle`, `erasing`, `ready`, `receiving <bytes>`, `checking`, `done`, or `err <reason>` |
 | `b4c1a008…` Reminders | phone → clip | The whole list, one `<clock seconds>|<message>|<repeat minutes>|<sound 1 or 0>` per line (up to 8 lines; message up to 24 ASCII characters, no `|`; repeat 0 = once, otherwise 5 to 525600). Clock seconds are the phone's local time, as for `time=`. Send the list again after every change and on every connect. Up to 512 bytes |
+
+### Firmware update over Bluetooth
+
+From firmware 3.5.0, the Android app can install a new firmware on the clip without a cable: Settings → Clip firmware → **Install a firmware file**, pick the `.bin` file, check it, then **Install**. The clip must be awake and near the phone, and the app stays open until it says done. The new firmware starts about 1.5 s after "done". Settings, reminders and the pairing are kept (they live in flash outside the firmware slots). How long a 0.7 MB image takes over the air is not measured yet.
+
+The `.bin` files come from the **firmware-latest** pre-release on GitHub (one per screen: `bag_clip-ble-ssd1306.bin` for the 0.96-inch screen, `bag_clip-ble-sh1106.bin` for the 1.3-inch one). The app refuses a file for the other screen, and any file that isn't an ESP32-C3 Bag Clip image.
+
+How it works (`firmware/bag_clip/ota.cpp`, `FirmwareUpdate.kt`). Every request is written to the update characteristic, and all of them need the PIN pairing:
+
+| Request | Bytes |
+|---|---|
+| Begin | `0x01`, image size (u32 little-endian), CRC-32 of the whole image (u32 LE) |
+| Data | `0x02`, byte offset (u32 LE), then up to 200 bytes of image |
+| Finish | `0x03`, CRC-32 (u32 LE) |
+| Abort | `0x04` |
+
+The clip erases its spare partition after Begin (a few seconds; the phone polls the status until it says `ready`), writes each piece in order, and checks the CRC and the ESP32-C3 image header at Finish before it switches the boot partition. Any problem (a wrong size, a piece out of order, a bad CRC, the phone going out of range) is refused, and the clip keeps the firmware it has. While an update runs the clip stays awake, and the connection is kept at about 15 ms for speed.
+
+Limits to know about:
+- **Trust:** the image is not signed. Anyone who has the PIN can install any firmware, the same as they can change the settings. Pair only with your own phone.
+- **No automatic rollback:** a firmware that installs but misbehaves is not reverted by the clip. If that happens, flash over USB (the cable is always the way back).
+- **Needs firmware 3.5.0 on the clip.** Older firmware has no update characteristic, so its first update is over USB.
 
 ### Reminders
 

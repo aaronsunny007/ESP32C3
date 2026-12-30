@@ -64,7 +64,16 @@ export type ClipStatus = {
   millivolts: number | null;
   onUsb: boolean;
   appLinked: boolean;
+  /** Which screen the clip has: "ssd1306" (0.96") or "sh1106" (1.3"); null on older firmware. */
+  oled: string | null;
 };
+
+/** "ssd1306" → "0.96-inch screen", "sh1106" → "1.3-inch screen". */
+export function screenName(oled: string | null): string | null {
+  if (oled === 'ssd1306') return '0.96-inch screen';
+  if (oled === 'sh1106') return '1.3-inch screen';
+  return null;
+}
 
 /** "fw=3.2.0\nmode=ble\nbat=80\nmv=3950\nusb=0\napp=1\n…" → status. */
 export function parseStatus(text: string | null): ClipStatus | null {
@@ -83,5 +92,6 @@ export function parseStatus(text: string | null): ClipStatus | null {
     millivolts: mv !== null && mv > 0 ? mv : null,
     onUsb: kv.usb === '1',
     appLinked: kv.app === '1',
+    oled: kv.oled?.trim() || null,
   };
 }

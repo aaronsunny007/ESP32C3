@@ -1,11 +1,12 @@
 // The real engine on Android: the Kotlin module in modules/clip-engine.
 import { PermissionsAndroid, Platform } from 'react-native';
 import { requireNativeModule, type EventSubscription } from 'expo-modules-core';
-import type { Engine, ScanResult, Snapshot } from './types';
+import type { Engine, FirmwareProgress, ScanResult, Snapshot } from './types';
 
-type NativeEngine = Omit<Engine, 'onChange' | 'onScan' | 'requestBluetooth'> & {
+type NativeEngine = Omit<Engine, 'onChange' | 'onScan' | 'onFirmware' | 'requestBluetooth'> & {
   addListener(event: 'onChange', cb: (s: Snapshot) => void): EventSubscription;
   addListener(event: 'onScan', cb: (r: ScanResult) => void): EventSubscription;
+  addListener(event: 'onUpdate', cb: (p: FirmwareProgress) => void): EventSubscription;
 };
 
 const native = requireNativeModule<NativeEngine>('ClipEngine');
@@ -42,6 +43,9 @@ export const engine: Engine = {
   openBluetoothSettings: () => native.openBluetoothSettings(),
   openLocationSettings: () => native.openLocationSettings(),
   openUrl: (url) => native.openUrl(url),
+  inspectFirmware: (uri) => native.inspectFirmware(uri),
+  startFirmwareUpdate: (uri) => native.startFirmwareUpdate(uri),
+  cancelFirmwareUpdate: () => native.cancelFirmwareUpdate(),
   requestBluetooth,
   getReminders: () => native.getReminders(),
   addReminder: (atMs, text, repeatMin, sound) => native.addReminder(atMs, text, repeatMin, sound),
@@ -55,6 +59,10 @@ export const engine: Engine = {
   },
   onScan: (cb) => {
     const sub = native.addListener('onScan', cb);
+    return () => sub.remove();
+  },
+  onFirmware: (cb) => {
+    const sub = native.addListener('onUpdate', cb);
     return () => sub.remove();
   },
 };

@@ -42,6 +42,9 @@ object ClipLink {
     private val ART = uuid(6)
     private val BUTTONS = uuid(7)
     private val REMINDERS = uuid(8)
+    // Firmware update (FirmwareUpdate.kt). Written out in full: the uuid() helper only fits one digit.
+    private val OTA: UUID = UUID.fromString("b4c1a009-6f1a-4a8e-9c3e-2f5d7a0e1c00")
+    private val OTA_STATUS: UUID = UUID.fromString("b4c1a00a-6f1a-4a8e-9c3e-2f5d7a0e1c00")
     private val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
 
     private lateinit var app: Context
@@ -78,6 +81,9 @@ object ClipLink {
 
     /** Taps on the clip: "toggle", "play", "pause", "next", "prev", "refresh". */
     var onButton: ((String) -> Unit)? = null
+    /** Called (main thread) when the link goes down while a firmware update is in progress. */
+    var onLinkLost: (() -> Unit)? = null
+    private var readResult: ByteArray? = null   // value of the last OTA status read
     /** Called (on the main thread) whenever anything the screens show changes. */
     val listeners = mutableSetOf<() -> Unit>()
     fun notifyChange() { listeners.toList().forEach { it() } }
@@ -174,6 +180,7 @@ object ClipLink {
     }
 
     private fun close() {
+        val inFlight = currentDone != null || ops.isNotEmpty()
         discovered = false
         ready = false
         ops.clear()
@@ -189,6 +196,7 @@ object ClipLink {
         main.removeCallbacks(mtuTimeout)
         try { gatt?.close() } catch (_: SecurityException) {}
         gatt = null
+        if (inFlight) main.post { onLinkLost?.invoke() }
     }
 
     private fun reconnectSoon() {
@@ -256,6 +264,21 @@ object ClipLink {
         if (!ready) return
         enqueue { setNotify(STATUS, on) }
         if (on) enqueue { read(STATUS) }
+    }
+
+    // ---------- firmware update (see FirmwareUpdate.kt) ----------
+
+    /** The clip has the update characteristic (firmware 3.5.0 or newer). */
+    val hasFirmwareUpdate: Boolean get() = char(OTA) != null
+
+    /** Writes one firmware request (ota.cpp); [done] gets whether the write was acknowledged. */
+    fun firmwareWrite(data: ByteArray, done: (Boolean) -> Unit) {
+        enqueue(done = done) { write(OTA, data) }
+    }
+
+    /** Reads the update status ("ready", "receiving 4096", "err …"); null if the read failed. */
+    fun firmwareStatus(done: (String?) -> Unit) {
+        enqueue(done = { ok -> done(if (ok) readResult?.let { String(it) } else null) }) { read(OTA_STATUS) }
     }
 
     fun saveSettings(text: String): Boolean {
@@ -499,6 +522,7 @@ object ClipLink {
             clipStatus = String(value)
             notifyChange()
         }
+        if (id == OTA_STATUS) readResult = if (ok) value else null
         opDone(ok)
     }
 

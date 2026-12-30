@@ -33,6 +33,7 @@
 #include "battery.h"
 #include "ui.h"
 #include "ble_link.h"
+#include "ota.h"
 #include "menu.h"
 #include "pet.h"
 #include "sound.h"
@@ -314,6 +315,7 @@ void loop() {
   handleTouch();
   batteryUpdate();
   bleUpdate();
+  otaUpdate();        // firmware update over Bluetooth: erase / finish / reboot (ota.cpp)
   remindersCheck();   // applies a new list from the app, and starts a reminder when one is due
 
   AppState st = stateGet();
@@ -387,7 +389,7 @@ void loop() {
     }
     if (batteryCritical()) enterDeepSleep("Battery low", "Charge or switch off");
     unsigned long greetSleepMs = settings.sleepAfterMin * 60000UL;
-    if (greetSleepMs > 0 && !st.playing && now - lastActivity > greetSleepMs) {
+    if (greetSleepMs > 0 && !st.playing && !otaBusy() && now - lastActivity > greetSleepMs) {
       enterDeepSleep("Sleeping...", "Tap to wake");
     }
     delay(5);
@@ -445,7 +447,8 @@ void loop() {
   // Sleep when nothing has played for a while, even with the phone connected: the app
   // reconnects by itself a second or two after a tap wakes the clip.
   unsigned long sleepMs = (screen == SCR_SETUP) ? SETUP_SLEEP_MS : settings.sleepAfterMin * 60000UL;
-  if (sleepMs > 0 && !st.playing && !st.blePasskey && now - lastActivity > sleepMs) {
+  // Never while a firmware update is running: the sleep would cut the connection mid-image.
+  if (sleepMs > 0 && !st.playing && !st.blePasskey && !otaBusy() && now - lastActivity > sleepMs) {
     enterDeepSleep("Sleeping...", "Tap to wake");
   }
   // Leave the CPU to the Bluetooth (and network) tasks. Dimmed or off, nothing on the

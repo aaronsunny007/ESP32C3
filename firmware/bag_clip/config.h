@@ -2,7 +2,7 @@
 #pragma once
 #include <Arduino.h>
 
-#define FW_VERSION   "3.4.0"
+#define FW_VERSION   "3.5.0"
 
 // Birthday greeting at switch-on (pictures, text and animation: tools/make_oled_panda.py).
 // 1 = show it, 0 = skip it and start straight on the normal screens.
@@ -39,6 +39,10 @@
 // is usually within a metre or two, so +3 is plenty and saves a little on every packet.
 // If the clip drops the connection when the phone is in a pocket, try 6 or 9.
 #define BLE_TX_POWER_DBM         3
+// Firmware update over Bluetooth (ota.cpp): while the image is being sent the connection is
+// asked for a fast link, so a 1 MB image takes about a minute instead of several.
+#define BLE_OTA_INTERVAL        12   // x 1.25 ms = 15 ms
+#define OTA_MAX_IMAGE_BYTES  0x1E0000UL   // the biggest app partition (Minimal SPIFFS scheme)
 
 // ---------- Pins (ESP32-C3 SuperMini) ----------
 #define OLED_SDA      8
@@ -58,6 +62,11 @@
 #ifndef OLED_TYPE
 #define OLED_TYPE     OLED_SH1106  // the 1.3" screen; change to OLED_SSD1306 for the 0.96" one
                                    // (the wrong one gives a screen full of random dots)
+#endif
+#if OLED_TYPE == OLED_SH1106
+#define OTA_OLED_NAME "sh1106"     // the phone checks this against the firmware file before an update
+#else
+#define OTA_OLED_NAME "ssd1306"
 #endif
 
 // ---------- Battery (see PROJECT.md "Battery level") ----------

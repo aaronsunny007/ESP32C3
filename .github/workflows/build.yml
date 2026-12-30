@@ -55,6 +55,33 @@ jobs:
           name: bag_clip-firmware-${{ matrix.mode }}
           path: build/bag_clip.ino.bin
 
+  # Both firmware images on one pre-release, so the app can point at them (Settings → Get the
+  # latest firmware). Only on pushes; the file names say which screen each one is for.
+  publish-firmware:
+    needs: firmware
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # publishes the release
+      actions: read     # downloads the two firmware artifacts of this run
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download the firmware images from this run
+        run: |
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n bag_clip-firmware-ble -D fw-ssd1306
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n bag_clip-firmware-ble-sh1106 -D fw-sh1106
+          mv fw-ssd1306/bag_clip.ino.bin bag_clip-ble-ssd1306.bin
+          mv fw-sh1106/bag_clip.ino.bin bag_clip-ble-sh1106.bin
+
+      - name: Publish on the firmware-latest pre-release
+        run: |
+          gh release delete firmware-latest --yes --cleanup-tag || true
+          gh release create firmware-latest bag_clip-ble-ssd1306.bin bag_clip-ble-sh1106.bin \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "Clip firmware (latest build)" \
+            --notes "Built from ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}. Pick the file that matches your screen in the app: bag_clip-ble-ssd1306.bin for the 0.96-inch screen, bag_clip-ble-sh1106.bin for the 1.3-inch one."
+
   android-app:
     runs-on: ubuntu-latest
     steps:

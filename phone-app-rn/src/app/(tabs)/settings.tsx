@@ -2,9 +2,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import Slider from '@react-native-community/slider';
+import * as DocumentPicker from 'expo-document-picker';
 import { engine } from '../../engine';
+import type { FirmwareInfo } from '../../engine/types';
 import { useClip } from '../../clip/useClip';
-import { DEFAULT_SETTINGS, formatSettings, sameSettings, type ClipSettings } from '../../clip/protocol';
+import { progressLabel, RUNNING, useFirmwareUpdate } from '../../clip/firmware';
+import { DEFAULT_SETTINGS, formatSettings, sameSettings, screenName, type ClipSettings } from '../../clip/protocol';
 import { AppBar } from '../../ui/AppBar';
 import { Button, ChoiceChips, Icon, ListItem, SectionTitle, Segmented } from '../../ui/controls';
 import { ConfirmDialog, Snackbar, useSnackbar } from '../../ui/feedback';
@@ -35,7 +38,7 @@ const SOUND = [
   { value: 2 as const, label: 'High' },
 ];
 
-function Field({ label, help, children }: { label: string; help?: string; children: React.ReactNode }) {
+function Field({ label, help, children }: { label: string; help?: string; children?: React.ReactNode }) {
   const t = useTheme();
   return (
     <View style={styles.field}>
@@ -48,10 +51,13 @@ function Field({ label, help, children }: { label: string; help?: string; childr
 
 export default function SettingsScreen() {
   const t = useTheme();
-  const { snap, settings, connected } = useClip();
+  const { snap, settings, status, connected } = useClip();
   const [draft, setDraft] = useState<ClipSettings>(settings ?? DEFAULT_SETTINGS);
   const [saving, setSaving] = useState(false);
   const [forgetOpen, setForgetOpen] = useState(false);
+  const firmware = useFirmwareUpdate();
+  const [chosen, setChosen] = useState<{ uri: string; info: FirmwareInfo } | null>(null);
+  const updating = RUNNING.includes(firmware.state);
   const snack = useSnackbar();
   const pendingRef = useRef<string | null>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -93,6 +99,36 @@ export default function SettingsScreen() {
   };
 
   const off = !connected || !settings;
+
+  useEffect(() => {
+    if (firmware.state === 'done') snack.show('Firmware updated. The clip is restarting.');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firmware.state]);
+
+  // The file picker, then a check of the file, then a confirmation. Nothing is sent until "Install".
+  const chooseFirmware = async () => {
+    if (!connected) return snack.show('Tap the clip to wake it, then try again.');
+    if (status && status.battery >= 0 && status.battery < 25 && !status.onUsb) {
+      return snack.show('Charge the clip above 25% first.');
+    }
+    const res = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true, multiple: false });
+    if (res.canceled || !res.assets?.[0]) return;
+    const uri = res.assets[0].uri;
+    try {
+      const info = await engine.inspectFirmware(uri);
+      if (status?.oled && info.oled !== status.oled) {
+        return snack.show(`That file is for the ${screenName(info.oled)}. Your clip has the ${screenName(status.oled)}.`);
+      }
+      setChosen({ uri, info });
+    } catch (e) {
+      snack.show(e instanceof Error ? e.message : 'That file can’t be read.');
+    }
+  };
+
+  const installedText = status?.firmware
+    ? `Version ${status.firmware}${screenName(status.oled) ? `, ${screenName(status.oled)}` : ''}`
+    : 'Connect to the clip to see its version.';
+  const pct = firmware.total > 0 ? Math.min(100, Math.round((firmware.sent / firmware.total) * 100)) : 0;
 
   return (
     <View style={[styles.fill, { backgroundColor: t.c.background }]}>
@@ -170,6 +206,39 @@ export default function SettingsScreen() {
           ) : null}
         </View>
 
+        <SectionTitle>Clip firmware</SectionTitle>
+        <Field label="Installed" help={installedText} />
+        <ListItem
+          icon="file-download-outline"
+          title="Install a firmware file"
+          detail="Pick the .bin file you downloaded. The clip must be awake and near the phone. The app stays open until it says done."
+          onPress={() => (updating ? snack.show('An update is already running.') : chooseFirmware())}
+        />
+        <ListItem
+          icon="cloud-download-outline"
+          title="Get the latest firmware"
+          detail="Opens the newest firmware file on GitHub."
+          onPress={() => engine.openUrl('https://github.com/aaronsunny007/ESP32C3/releases/tag/firmware-latest')}
+        />
+        {firmware.state !== 'idle' ? (
+          <View style={[styles.note, { backgroundColor: t.c.surfaceContainer }]} accessibilityLiveRegion="polite">
+            <View style={styles.noteText}>
+              <Text style={[type.bodyMedium, { color: t.c.onSurface }]}>{progressLabel(firmware)}</Text>
+              {firmware.state === 'sending' ? (
+                <View
+                  accessible
+                  accessibilityRole="progressbar"
+                  accessibilityValue={{ min: 0, max: 100, now: pct }}
+                  style={[styles.bar, { backgroundColor: t.c.surfaceHigh }]}
+                >
+                  <View style={{ width: `${pct}%`, height: 6, borderRadius: 3, backgroundColor: t.c.primary }} />
+                </View>
+              ) : null}
+            </View>
+            {updating ? <Button kind="text" label="Cancel" onPress={() => engine.cancelFirmwareUpdate()} /> : null}
+          </View>
+        ) : null}
+
         <SectionTitle>On this phone</SectionTitle>
         <ListItem
           icon="battery-heart-variant"
@@ -197,6 +266,22 @@ export default function SettingsScreen() {
           engine.forget();
         }}
       />
+      <ConfirmDialog
+        visible={!!chosen}
+        title={chosen ? `Install firmware ${chosen.info.version}?` : ''}
+        body={
+          chosen
+            ? `For the ${screenName(chosen.info.oled)} clip. Keep the clip near the phone and charged. It takes about a minute, then it restarts. Your settings and reminders stay.`
+            : ''
+        }
+        confirm="Install"
+        onCancel={() => setChosen(null)}
+        onConfirm={() => {
+          const pick = chosen;
+          setChosen(null);
+          if (pick && !engine.startFirmwareUpdate(pick.uri)) snack.show('Can’t start the update right now.');
+        }}
+      />
       <Snackbar text={snack.msg} id={snack.id} bottom={16} />
     </View>
   );
@@ -212,4 +297,5 @@ const styles = StyleSheet.create({
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingHorizontal: space.lg, paddingVertical: space.md, minHeight: 64 },
   switchText: { flex: 1, gap: 2 },
   saveRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.lg },
+  bar: { height: 6, borderRadius: 3, overflow: 'hidden', marginTop: space.sm },
 });

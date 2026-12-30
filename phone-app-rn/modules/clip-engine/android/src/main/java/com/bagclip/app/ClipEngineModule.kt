@@ -34,7 +34,7 @@ class ClipEngineModule : Module() {
 
     override fun definition() = ModuleDefinition {
         Name("ClipEngine")
-        Events("onChange", "onScan")
+        Events("onChange", "onScan", "onUpdate")
 
         OnCreate {
             main.post {
@@ -44,6 +44,14 @@ class ClipEngineModule : Module() {
                 ClipScanner.onResult = { result, detail ->
                     try { sendEvent("onScan", mapOf("result" to result, "detail" to detail)) } catch (_: Exception) {}
                 }
+                FirmwareUpdate.onProgress = { p ->
+                    try {
+                        sendEvent("onUpdate", mapOf(
+                            "state" to p.state, "sent" to p.sent.toDouble(), "total" to p.total.toDouble(), "message" to p.message,
+                        ))
+                    } catch (_: Exception) {}
+                }
+                ClipLink.onLinkLost = { FirmwareUpdate.onLinkLost() }
                 // Alarms are lost on reboot and after an update: set them again for what's still due.
                 try { ReminderAlarms.scheduleAll(c, Reminders.upcoming(c)) } catch (e: Exception) { Log.w(TAG, "reminders", e) }
             }
@@ -98,6 +106,26 @@ class ClipEngineModule : Module() {
         Function("ring") { on: Boolean ->
             if (!ClipLink.isReady) return@Function false
             main.post { ClipLink.ring(on) }
+            true
+        }
+
+        // ---------- firmware update (FirmwareUpdate.kt) ----------
+
+        // Reads the file and checks it; rejects with a sentence for the user if it isn't a Bag Clip image.
+        AsyncFunction("inspectFirmware") { uri: String ->
+            val c = ctx() ?: throw IllegalStateException("The app isn't ready yet. Try again.")
+            val img = FirmwareUpdate.inspect(c, uri)
+            mapOf("version" to img.version, "oled" to img.oled, "size" to img.bytes.size.toDouble())
+        }
+
+        // Progress comes through the onUpdate event. Returns false only if the start was refused outright.
+        Function("startFirmwareUpdate") { uri: String ->
+            val c = ctx() ?: return@Function false
+            FirmwareUpdate.start(c, uri)
+        }
+
+        Function("cancelFirmwareUpdate") {
+            FirmwareUpdate.cancel()
             true
         }
 

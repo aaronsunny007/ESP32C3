@@ -5,9 +5,12 @@
 #include "battery.h"
 #include "pet.h"
 #include "reminders.h"
+#include "ota.h"
 
 static NimBLECharacteristic *statusChar = nullptr;
 static NimBLECharacteristic *buttonsChar = nullptr;
+static NimBLECharacteristic *otaStatusChar = nullptr;
+static bool otaFastLink = false;               // the firmware update asked for the fast link
 static unsigned long lastStatus = 0;
 static String lastStatusText;
 static int connections = 0;
@@ -50,7 +53,8 @@ class ServerCallbacks : public NimBLEServerCallbacks {
   void onDisconnect(NimBLEServer *, NimBLEConnInfo &info, int) override {
     stateLock();
     pendingRemove(info.getConnHandle());
-    if (info.getConnHandle() == phoneConn) { phoneConn = NO_CONN; slowParams = false; }
+    const bool wasPhone = info.getConnHandle() == phoneConn;
+    if (wasPhone) { phoneConn = NO_CONN; slowParams = false; }
     AppState &s = stateRef();
     s.blePasskey = 0;
     connections = max(0, connections - 1);
@@ -62,6 +66,7 @@ class ServerCallbacks : public NimBLEServerCallbacks {
       s.playing = false;
     }
     stateUnlock();
+    if (wasPhone) otaConnectionLost();   // an update in progress is dropped
     NimBLEDevice::startAdvertising();
   }
   // The phone asks for a PIN: show a fresh random one on the OLED.
@@ -187,6 +192,14 @@ class ArtCallbacks : public NimBLECharacteristicCallbacks {
   }
 };
 
+// The new firmware image (ota.cpp). Only a PIN-paired phone can write here (secure characteristic).
+class OtaCallbacks : public NimBLECharacteristicCallbacks {
+  void onWrite(NimBLECharacteristic *c, NimBLEConnInfo &) override {
+    NimBLEAttValue v = c->getValue();
+    otaCommand(v.data(), v.size());
+  }
+};
+
 class ButtonsCallbacks : public NimBLECharacteristicCallbacks {
   void onSubscribe(NimBLECharacteristic *, NimBLEConnInfo &info, uint16_t subValue) override {
     if (subValue && !info.isAuthenticated()) return;   // only a PIN-paired phone counts
@@ -208,7 +221,8 @@ static String statusText() {
   s += "playing=" + String(st.playing ? 1 : 0) + "\n";
   s += "title=" + String(st.title) + "\n";
   s += "artist=" + String(st.artist) + "\n";
-  s += "next=" + String(st.nextTitle);
+  s += "next=" + String(st.nextTitle) + "\n";
+  s += String("oled=") + OTA_OLED_NAME;
   return s;
 }
 
@@ -241,7 +255,12 @@ void bleBegin() {
   buttonsChar->setCallbacks(new ButtonsCallbacks());
   // Added last, so the layout the phone knows doesn't move.
   svc->createCharacteristic(BLE_REMINDERS_UUID, secureW, 512)->setCallbacks(new RemindersCallbacks());
+  // Firmware update (ota.cpp): added last, like the rest.
+  svc->createCharacteristic(BLE_OTA_UUID, secureW, 256)->setCallbacks(new OtaCallbacks());
+  otaStatusChar = svc->createCharacteristic(BLE_OTA_STATUS_UUID, secureRN, 40);
+  setText(otaStatusChar, otaStatusText());
   svc->start();
+  Serial.println(otaMarker());
 
   NimBLEAdvertising *adv = NimBLEDevice::getAdvertising();
   adv->setName(DEVICE_NAME);
@@ -257,11 +276,29 @@ bool bleHasBonds() { return NimBLEDevice::getNumBonds() > 0; }
 
 void bleSetIdle(bool idle) {
   uint16_t h = phoneConn;
-  if (h == NO_CONN || idle == slowParams) return;
+  if (h == NO_CONN || idle == slowParams || otaFastLink) return;
   slowParams = idle;
   if (idle) NimBLEDevice::getServer()->updateConnParams(h, BLE_IDLE_MIN_INTERVAL, BLE_IDLE_MAX_INTERVAL, BLE_IDLE_LATENCY, BLE_CONN_TIMEOUT);
   else      NimBLEDevice::getServer()->updateConnParams(h, BLE_CONN_MIN_INTERVAL, BLE_CONN_MAX_INTERVAL, BLE_CONN_LATENCY, BLE_CONN_TIMEOUT);
   Serial.printf("[ble] %s connection\n", idle ? "idle (slow)" : "fast");
+}
+
+void bleOtaStatus(const String &s) {
+  if (!otaStatusChar) return;
+  setText(otaStatusChar, s);
+  otaStatusChar->notify();
+}
+
+void bleOtaLink(bool fast) {
+  uint16_t h = phoneConn;
+  otaFastLink = fast;
+  if (h == NO_CONN) return;
+  if (fast) {
+    slowParams = false;
+    NimBLEDevice::getServer()->updateConnParams(h, BLE_OTA_INTERVAL, BLE_OTA_INTERVAL, 0, BLE_CONN_TIMEOUT);
+  } else {
+    NimBLEDevice::getServer()->updateConnParams(h, BLE_CONN_MIN_INTERVAL, BLE_CONN_MAX_INTERVAL, BLE_CONN_LATENCY, BLE_CONN_TIMEOUT);
+  }
 }
 
 bool bleSendToPhone(Command c) {

@@ -61,6 +61,25 @@ export type Reminder = {
   sound: boolean;
 };
 
+/** A firmware file that passed the checks (see FirmwareUpdate.kt). */
+export type FirmwareInfo = {
+  /** The version the file is, e.g. "3.5.0". */
+  version: string;
+  /** Which screen it is for: "ssd1306" (0.96") or "sh1106" (1.3"). */
+  oled: string;
+  size: number;
+};
+
+export type FirmwareState = 'idle' | 'reading' | 'erasing' | 'sending' | 'finishing' | 'done' | 'failed' | 'cancelled';
+
+export type FirmwareProgress = {
+  state: FirmwareState;
+  sent: number;
+  total: number;
+  /** For failed: what went wrong, in plain words. Null otherwise. */
+  message: string | null;
+};
+
 export interface Engine {
   getSnapshot(): Snapshot;
   refresh(): void;
@@ -88,6 +107,12 @@ export interface Engine {
   requestNotifications(): Promise<boolean>;
   /** Asks Android for the Bluetooth permissions; resolves true when granted. */
   requestBluetooth(): Promise<boolean>;
+  /** Reads a firmware file the user picked; rejects with a sentence if it isn't a Bag Clip image. */
+  inspectFirmware(uri: string): Promise<FirmwareInfo>;
+  /** Starts sending the file to the clip. Progress comes through onFirmware. */
+  startFirmwareUpdate(uri: string): boolean;
+  cancelFirmwareUpdate(): boolean;
   onChange(cb: (s: Snapshot) => void): () => void;
   onScan(cb: (r: ScanResult) => void): () => void;
+  onFirmware(cb: (p: FirmwareProgress) => void): () => void;
 }

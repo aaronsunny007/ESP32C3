@@ -140,6 +140,12 @@ export const engine: Engine = {
   canScheduleExact: () => true,
   openExactAlarmSettings: () => true,
   requestNotifications: async () => true,
+  // Firmware updates need the phone's Bluetooth, so the browser demo only says so.
+  inspectFirmware: async () => {
+    throw new Error('Firmware updates need the Android app.');
+  },
+  startFirmwareUpdate: () => false,
+  cancelFirmwareUpdate: () => false,
   requestBluetooth: async () => {
     update({ bluetoothGranted: true, phase: snap.address ? 'connected' : 'unset' });
     return true;
@@ -152,6 +158,7 @@ export const engine: Engine = {
     scanListeners.add(cb);
     return () => scanListeners.delete(cb);
   },
+  onFirmware: () => () => {},
 };
 
 export const isDemo = true;
