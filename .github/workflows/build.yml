@@ -1,4 +1,4 @@
-# Compiles the firmware (Bluetooth-only default, and the optional Wi-Fi mode) and builds
+# Compiles the firmware (the 0.96" and 1.3" Bluetooth builds) and builds
 # the Android app on every push and pull request, so errors show up on GitHub before you
 # flash or install anything. The .bin files and the APK are attached to each run.
 # Also runs the security checks: secret scan, CodeQL, Android lint and cppcheck.

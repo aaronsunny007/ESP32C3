@@ -155,6 +155,10 @@ footer{color:var(--ink-soft);font-size:.82rem;border-top:1px solid var(--line);p
       <button id="all" type="button" aria-pressed="true">Show all</button>
     </div>
   </figure>
+  <div class="note care" style="margin:0 0 16px">
+    <h3>Check GND and VCC on your own board first.</h3>
+    <p>1.3&quot; boards come in both orders, so wire by the printed labels: GND → G, VCC/VDD → 3.3, SCL/SCK → GPIO 9, SDA → GPIO 8. The drawing shows one board's order.</p>
+  </div>
 
   <section>
     <h2>The nine wires</h2>
@@ -173,7 +177,7 @@ footer{color:var(--ink-soft);font-size:.82rem;border-top:1px solid var(--line);p
     </div>
     <div class="note care">
       <h3>Read your own OLED's labels</h3>
-      <p>This drawing shows <b>VCC GND SCK SDA</b>, the order printed on your 1.3&quot; board. Plenty of modules print GND first. Go by the text next to the pins, not by position.</p>
+      <p>This drawing shows <b>VCC GND SCK SDA</b>, one 1.3&quot; board's order. Boards come in both orders, so go by the printed text next to the pins, not by position: GND → G, VCC/VDD → 3.3, SCL/SCK → GPIO 9, SDA → GPIO 8.</p>
     </div>
     <div class="note">
       <h3>Top rails are a separate pair</h3>

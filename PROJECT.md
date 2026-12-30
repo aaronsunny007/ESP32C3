@@ -2,8 +2,7 @@
 
 A wearable clip that shows the song playing on your phone on a small OLED screen, with album art, what's playing next and a battery gauge. Tap once to play/pause, twice to skip, three times to go back. When nothing is playing it shows a little animated panda (blinks, waves, eats bamboo, dozes off), dims, and then sleeps (tap to wake). Runs on a rechargeable LiPo.
 
-**Since v3 the clip talks to your phone over Bluetooth only.** No Wi-Fi, no phone hotspot, no Spotify developer keys. A small Android app (`phone-app/`) sends the song to the clip and plays/pauses/skips when you tap the clip. Wi-Fi is still in the firmware as an optional build setting, off by default.
-
+**Since v3 the clip talks to your phone over Bluetooth only.** No Wi-Fi, no phone hotspot, no Spotify developer keys. A small Android app (`phone-app/`) sends the song to the clip and plays/pauses/skips when you tap the clip.
 Source of truth for the hardware: *Spotify Bag Clip Complete Guide v6* (in `docs/`). This file summarises it, tracks progress, and records where the firmware differs from the PDF.
 
 ## Status
@@ -12,12 +11,11 @@ Source of truth for the hardware: *Spotify Bag Clip Complete Guide v6* (in `docs
 |---|---|
 | Project file + firmware v1 saved | Done (25 Nov 2026) |
 | Firmware v2 (Bluetooth setup, battery, panda, album art, queue, settings, OTA) | Written 25 Nov 2026, superseded by v3 |
-| Firmware v3: Bluetooth only + Android app (Wi-Fi optional, off) | Written 25 Nov 2026. Firmware and APK build on GitHub (see "Build check"), **not yet tested on hardware or a phone** |
+| Firmware v3: Bluetooth only + Android app | Written 25 Nov 2026. Firmware and APK build on GitHub (see "Build check"), **not yet tested on hardware or a phone** |
 | Animated idle panda + GIF converter (`tools/gif_to_frames.py`) | Written 25 Nov 2026. Compile checked on GitHub, **not yet seen on a real OLED** |
-| Parts ordered | Main parts ordered 24–25 Nov 2026 and **arrived 29 Nov 2026** (see "Parts"). Second shop run 29 Nov: **1.3" SH1106 OLED** (pins GND, VCC, SCL, SDA, read off the board 29 Dec; earlier notes had VCC and GND swapped), jumper wires (M-M, F-F), 5 × 1N5819-type diodes, 5 resistors (look like 100 kΩ, to measure), a buzzer that turned out **active** (one tone only), multimeter. The ₹251 soldering kit **arrived defective and was returned** (30 Nov). Third shop run **arrived 1 Dec 2026** (₹555): 830-point breadboard with power rails, 20 × M-F jumper wires, soldering iron, 50 g cored solder wire, flux paste. The ESP32 and OLED headers are still unsoldered, but the iron is now in hand. **Still to buy:** see "Still to buy" below |
+| Parts ordered | Main parts ordered 24–25 Nov 2026 and **arrived 29 Nov 2026** (see "Parts"). Second shop run 29 Nov: **1.3" SH1106 OLED** (pin order not yet confirmed: 1.3" boards come in both orders, so wire by the printed labels), jumper wires (M-M, F-F), 5 × 1N5819-type diodes, 5 resistors (look like 100 kΩ, to measure), a buzzer that turned out **active** (one tone only), multimeter. The ₹251 soldering kit **arrived defective and was returned** (30 Nov). Third shop run **arrived 1 Dec 2026** (₹555): 830-point breadboard with power rails, 20 × M-F jumper wires, soldering iron, 50 g cored solder wire, flux paste. The ESP32 and OLED headers are still unsoldered, but the iron is now in hand. **Still to buy:** see "Still to buy" below |
 | Pre-flight stage 1: USB & board | **Passed 29 Nov 2026** (Blink on GPIO 8, core 3.1.1). Notes: the first USB-C cable was charge-only; COM3–6 on the laptop are Bluetooth, the ESP32 is COM7; the factory firmware boot-looped, so the first upload needed BOOT held while plugging in, with Erase All Flash on |
-| Pre-flight stage 2: OLED & touch | **Screen works** (29 Nov 2026, 1.3" SH1106 at 0x3C, wires press-fitted, no solder; firmware shows the greeting and advertises over Bluetooth). Touch pad not wired yet: waiting for a breadboard |
-| Pre-flight stage 2: OLED & touch | To do |
+| Pre-flight stage 2: OLED & touch | The earlier 1.3" screen worked on 29 Nov 2026 (SH1106 at 0x3C, wires press-fitted, no solder; firmware showed the greeting and advertised over Bluetooth). **New screen and touch not tested yet.** Touch pad not wired yet: waiting for a breadboard |
 | Pre-flight stage 3: install app, pair, song shows on the clip | To do |
 | Pre-flight stage 4: touch, dim & sleep | To do |
 | Pre-flight stage 5: battery smoke test + battery level | To do |
@@ -42,29 +40,20 @@ v2 needed Wi-Fi (usually your phone's hotspot) because the clip asked Spotify's 
 | Song title, artist, next up, progress, play/pause state | App → clip over BLE, on every change, plus a position re-sync every 30 s while playing (the clip counts along in between) |
 | Album art | App shrinks the cover to a 32×32 black-and-white thumbnail (128 bytes) and sends it once per song |
 | Play / pause / next / previous | Tap the clip → BLE notification → app presses the button on whatever is playing |
-| Settings (brightness, dim, sleep, scroll speed, album art) | App (or the phone page) → clip over BLE |
+| Settings (brightness, dim, sleep, scroll speed, album art) | App → clip over BLE |
 | Phone battery % | App → clip, shown on the info screen |
 | Pairing | Once, with the 6-digit PIN shown on the clip. Everything after that is encrypted |
-| Firmware updates | USB cable (or Wi-Fi mode, below) |
+| Firmware updates | USB cable |
 
 What you gain: no hotspot, no Spotify developer app or keys, no Premium needed for the controls (they go through the Spotify app on your phone, so Free works with its usual skip limits), works with **any** music app, and both the phone and the clip use less battery.
 
 What you give up: the phone needs the Bag Clip app, and it has to be within Bluetooth range (a few metres; fine in a bag).
 
-**Battery on the clip.** With Wi-Fi off the CPU runs at 80 MHz, and after pairing the clip asks for a slow connection (an exchange every 100–150 ms; the clip may skip up to 4 of them when idle). The OLED is now one of the bigger loads. Firmware 3.2.0 adds four more savings: (1) a minute after the panda dims, the **screen switches off** while staying connected, and a tap turns it straight back on (that tap does nothing else); (2) a picture is only sent to the screen when it changed; (3) after 15 s with nothing playing and no touch, the clip asks for an **even slower connection** (every 500 ms, may skip 2), and goes back to the fast one on a touch or when a song plays; (4) the radio sends at +3 dBm instead of +9, and the main loop dozes for 100 ms at a time while the screen is dim or off (a touch interrupt wakes it at once). The chip's automatic light sleep isn't available, because the Arduino ESP32 build has power management switched off. When nothing has played for the sleep time (default 5 min) the clip goes into deep sleep **even if the phone is connected**; tap it and the app reconnects by itself within a second or two. Real numbers still need measuring on the hardware.
+**Battery on the clip.** The CPU runs at 80 MHz, and after pairing the clip asks for a slow connection (an exchange every 100–150 ms; the clip may skip up to 4 of them when idle). The OLED is now one of the bigger loads. Firmware 3.2.0 adds four more savings: (1) a minute after the panda dims, the **screen switches off** while staying connected, and a tap turns it straight back on (that tap does nothing else); (2) a picture is only sent to the screen when it changed; (3) after 15 s with nothing playing and no touch, the clip asks for an **even slower connection** (every 500 ms, may skip 2), and goes back to the fast one on a touch or when a song plays; (4) the radio sends at +3 dBm instead of +9, and the main loop dozes for 100 ms at a time while the screen is dim or off (a touch interrupt wakes it at once). The chip's automatic light sleep isn't available, because the Arduino ESP32 build has power management switched off. When nothing has played for the sleep time (default 5 min) the clip goes into deep sleep **even if the phone is connected**; tap it and the app reconnects by itself within a second or two. Real numbers still need measuring on the hardware.
 
 ### iPhone
 
-**iPhone can't do this.** iOS doesn't let an app read what other apps (Spotify, Apple Music) are playing, and doesn't let it press their buttons, so there is no way to write the companion app for iPhone. (Apple's own protocol for this, AMS, works for Bluetooth accessories, but it's a different design; noted as a possible future step.) On an iPhone the options are Wi-Fi mode with Spotify keys (below), or the v2 firmware from git history.
-
-### Optional Wi-Fi mode (off by default)
-
-Set `WIFI_MODE 1` at the top of `firmware/bag_clip/config.h` to compile Wi-Fi back in. It then:
-- joins a saved Wi-Fi network (added from the phone page over Bluetooth, up to 5),
-- serves the settings page at http://bagclip.local and accepts over-the-air firmware updates,
-- if you fill in Spotify keys in `secrets.h`, reads Spotify directly whenever the phone app isn't connected (the v2 behaviour: album art from Spotify, queue, Premium needed for controls). With the keys left empty, Wi-Fi is only used for OTA and the web page.
-
-Wi-Fi mode needs `secrets.h` (copy `secrets.example.h`; at least change `ADMIN_PASSWORD`) and the ArduinoJson and TJpg_Decoder libraries. It uses a lot more battery on the clip, so turn it on only when you need it.
+**iPhone can't do this.** iOS doesn't let an app read what other apps (Spotify, Apple Music) are playing, and doesn't let it press their buttons, so there is no way to write the companion app for iPhone. (Apple's own protocol for this, AMS, works for Bluetooth accessories, but it's a different design; noted as a possible future step.) There is no Wi-Fi fallback either: Wi-Fi is gone for good.
 
 ## Files
 
@@ -73,26 +62,19 @@ esp32c3/
 ├── README.md                 ← quick start
 ├── PROJECT.md                ← this file
 ├── .gitignore                ← keeps secrets.h and build output out of git
-├── .github/workflows/build.yml ← builds the firmware (both modes) and the Android app on every push
+├── .github/workflows/build.yml ← builds the firmware (both screen builds) and the Android apps on every push
 ├── docs/
 │   ├── Spotify_Bag_Clip_Complete_Guide_v6.pdf
 │   └── images/panda_idle.gif, panda_idle_preview.gif, panda_poses.png
 ├── firmware/bag_clip/        ← the firmware (one Arduino sketch, several tabs)
 │   ├── bag_clip.ino          ← setup/loop, touch, sleep, sending taps to the phone
-│   ├── config.h              ← pins, timings, defaults, WIFI_MODE switch  (edit for hardware changes)
+│   ├── config.h              ← pins, timings, defaults  (edit for hardware changes)
 │   ├── ble_link.cpp/.h       ← Bluetooth service: song in, taps out, settings, status
 │   ├── ui.cpp/.h             ← every screen, icons, scrolling
 │   ├── panda_anim.h          ← idle-screen animation frames, generated (swap for your own GIF)
 │   ├── battery.cpp/.h        ← battery voltage and %
-│   ├── settings.cpp/.h       ← settings (and Wi-Fi list) stored in flash
-│   ├── state.cpp/.h          ← shared state between tasks
-│   │   — only compiled in Wi-Fi mode —
-│   ├── wifi_link.cpp/.h      ← Wi-Fi connection and the Spotify polling task
-│   ├── spotify.cpp/.h        ← Spotify Web API (now playing, queue, controls, art)
-│   ├── art.cpp/.h            ← album art JPEG → black-and-white thumbnail
-│   ├── web_portal.cpp/.h     ← settings web page + OTA
-│   ├── certs.h               ← root certificates for Spotify's HTTPS
-│   └── secrets.example.h     ← copy to secrets.h (Wi-Fi mode only)
+│   ├── settings.cpp/.h       ← settings stored in flash
+│   └── state.cpp/.h          ← shared state between tasks
 ├── phone-app/                ← the Bag Clip Android app (Kotlin, no extra libraries)
 │   └── app/src/main/java/com/bagclip/app/
 │       ├── MainActivity.kt   ← setup steps, status, clip settings
@@ -100,14 +82,13 @@ esp32c3/
 │       ├── ClipLink.kt       ← Bluetooth connection to the clip
 │       └── ArtDither.kt      ← cover → 32×32 black-and-white thumbnail
 ├── case/                     ← panda case to 3D print: panda_case.scad (OpenSCAD), stl/ (ready to upload), README.md
-├── phone/index.html          ← optional settings page in the browser (Web Bluetooth)
 └── tools/
     ├── gif_to_frames.py      ← turn any GIF into panda_anim.h (the idle animation)
     ├── png_to_bitmap.py      ← turn a still picture into an OLED bitmap
     └── draw_panda.py         ← draws the default animated panda (docs/images/panda_idle.gif)
 ```
 
-The two v1 sketches (`spotify_bag_clip_wifi`, `spotify_bag_clip_ble`) and the Wi-Fi-first v2 are in git history.
+The two v1 sketches (`spotify_bag_clip_wifi`, `spotify_bag_clip_ble`) and the v2 firmware are in git history.
 
 ## Parts
 
@@ -165,7 +146,7 @@ Stages 1–4 of the pre-flight checklist need only the board, OLED, touch sensor
 0. **Change the charger's current resistor before charging.** Stock TP4056 boards have R3 = 1.2 kΩ (marked "122"), which charges at about 1000 mA: more than twice what this 450 mAh battery should get. Replace R3 with **4.7 kΩ** ("472", about 270 mA).
 1. **Battery goes to the 5V pin only.** TP4056 OUT+ (through the switch and the diode) → ESP32-C3 **5V**. Never 3.3V: a full LiPo is 4.2 V and will damage the 3.3 V rail.
 2. **Never wire the battery straight to GPIO4.** It must go through the two resistors; 4.2 V on a GPIO pin will damage the chip.
-3. **Check the OLED pin labels.** Some print GND, VCC, SCL, SDA and others VCC, GND, SCL, SDA. Wire by the text on *your* board.
+3. **Check the OLED pin labels.** 1.3" boards come in both orders, so wire by the printed labels: GND → G, VCC/VDD → 3.3, SCL/SCK → GPIO 9, SDA → GPIO 8. **Check GND and VCC on your own board first.**
 4. **Fit the diode (Step B).** It stops USB on the ESP32 from feeding back into the LiPo. Without it, the switch must be OFF before plugging USB-C into the ESP32-C3. Check the stripe direction before soldering: stripe towards the ESP32.
 5. **Never put the red "Soldering Paste" on the boards.** Those tins are usually acid-based (zinc chloride), sold for plumbing and sheet metal. On electronics the acid keeps working after the joint cools and eats copper tracks over the following months. The 50 g solder wire is **cored**, so the rosin it needs is already inside. Keep the tin for household metal work.
 
@@ -173,7 +154,11 @@ Stages 1–4 of the pre-flight checklist need only the board, OLED, touch sensor
 
 **Soldering the finished clip: use the final sheets.** Every part on one picture ([`docs/images/final_solder_1_wiring.png`](docs/images/final_solder_1_wiring.png)), the steps in order ([`docs/images/final_solder_2_steps.png`](docs/images/final_solder_2_steps.png)), and both for printing (`docs/images/final_solder_guide.pdf`). Drawn by `tools/make_final_solder.py`. They replace the older sheets in `docs/images/`, which draw the ESP32's pin rows as seen from the **back** (USB-C left, 5V row at the bottom) but call it the top face. From the chip side, USB-C left, the 5V row is at the top.
 
+> **Check GND and VCC on your own board first.** The pictures don't all show the same screen pin order (the final sheet shows GND, VCC, SCL, SDA; the older sheets show VCC, GND, SCK, SDA). 1.3" boards come in both orders, so wire by the printed labels: GND → G, VCC/VDD → 3.3, SCL/SCK → GPIO 9, SDA → GPIO 8.
+
 ### Step A: bench test with jumper wires (USB powered, no solder)
+
+> **Check GND and VCC on your own board first.** Wire by the printed labels: GND → G, VCC/VDD → 3.3, SCL/SCK → GPIO 9, SDA → GPIO 8.
 
 | ESP32-C3 | OLED | TTP223 | Purpose |
 |---|---|---|---|
@@ -259,7 +244,7 @@ The SuperMini's red power LED is on whenever the board has power, **including de
 **Arduino IDE** (Tools menu):
 - Board: **ESP32C3 Dev Module** (ESP32 core **3.x**)
 - USB CDC On Boot: **Enabled**
-- Partition Scheme: **Minimal SPIFFS (1.9MB APP with OTA/190KB SPIFFS)** (needed for Wi-Fi mode's OTA; harmless otherwise, so keep it for both)
+- Partition Scheme: **Minimal SPIFFS (1.9MB APP with OTA/190KB SPIFFS)**
 
 **Libraries** (Library Manager):
 
@@ -268,16 +253,18 @@ The SuperMini's red power LED is on whenever the board has power, **including de
 | Adafruit SSD1306 + Adafruit GFX Library | latest | always |
 | Adafruit SH110X | latest | only for the 1.3" OLED (`OLED_TYPE OLED_SH1106` in `config.h`) |
 | NimBLE-Arduino (h2zero) | **2.x** | always |
-| ArduinoJson (Benoit Blanchon) | **7.x** | Wi-Fi mode only |
-| TJpg_Decoder (Bodmer) | latest (1.1.x) | Wi-Fi mode only |
 
-The default Bluetooth-only build needs **no `secrets.h`**, no Spotify keys and no passwords. Just open `firmware/bag_clip/bag_clip.ino` and upload.
+The build needs **no `secrets.h`** and no passwords. Just open `firmware/bag_clip/bag_clip.ino` and upload.
 
 ### Phone app (Android 8 or newer)
 
 Your phone: **Google Pixel** (stock Android 13+). No background-killer settings needed; do the *Allow restricted settings* step below.
 
-1. **Get the APK.** On GitHub open **Actions → Build firmware and app**, click the latest green run, and download **bag-clip-app** at the bottom (a zip with `app-debug.apk` inside). On the phone: sign in to GitHub in Chrome first (artifact downloads need it), then **Files → Downloads → tap the zip → Extract**. Each build is kept for 90 days. Or build it yourself: open `phone-app/` in Android Studio and press Run.
+**Main app: My petPanda** (still being tested). Install it from https://github.com/aaronsunny007/ESP32C3/releases/download/app-latest/my-petpanda.apk (sign in to GitHub in Chrome first). It is the new React Native build of the same app, and its setup screens cover the same steps as below.
+
+**Fallback: the Bag Clip app** (`phone-app/`, the steps below), if My petPanda doesn't work for you.
+
+1. **Get the APK (fallback).** On GitHub open **Actions → Build firmware and app**, click the latest green run, and download **bag-clip-app** at the bottom (a zip with `app-debug.apk` inside). On the phone: sign in to GitHub in Chrome first (artifact downloads need it), then **Files → Downloads → tap the zip → Extract**. Each build is kept for 90 days. Or build it yourself: open `phone-app/` in Android Studio and press Run.
 2. **Install it.** Copy the APK to the phone and open it. Android asks to allow installing from that app (Files / Chrome): allow it. Play Protect may warn that it's an unknown app; choose *Install anyway*. **Updating later:** every build is signed with the same key (`phone-app/app/bagclip-debug.keystore`), so a newer APK installs straight over the old one and keeps all the permissions below. No uninstall needed.
 3. **Open Bag Clip** and do the three steps on its screen:
    1. **Allow Bluetooth** (Android asks for "Nearby devices").
@@ -302,22 +289,11 @@ Service `b4c1a000-6f1a-4a8e-9c3e-2f5d7a0e1c00`. All characteristics need the PIN
 | `b4c1a005…` Now playing | phone → clip | newline-separated `key=value`, any subset: `title`, `artist`, `next`, `dur` (ms, 0 = unknown length), `pos` (ms), `play` (1/0), `app`, `pbat` (%), `time` (the phone's local time in seconds since 1970, shifted into its time zone: the clip's clock), or `clear=1` for nothing playing. Up to 512 bytes |
 | `b4c1a006…` Album art | phone → clip | exactly 128 bytes: 32×32, 1 bit per pixel, rows top to bottom, MSB = leftmost, 1 = lit. An empty write (0 bytes) clears the art; longer writes are rejected |
 | `b4c1a007…` Buttons | clip → phone (notify) | `toggle`, `next`, `prev`, `refresh` when the pad is tapped. Subscribing marks the app as linked |
-| `b4c1a001…` Wi-Fi | read / write | Wi-Fi mode only: `add` ⏎ `SSID` ⏎ `password`, or `del` ⏎ `SSID` |
 | `b4c1a008…` Reminders | phone → clip | The whole list, one `<clock seconds>|<message>|<repeat minutes>|<sound 1 or 0>` per line (up to 8 lines; message up to 24 ASCII characters, no `|`; repeat 0 = once, otherwise 5 to 525600). Clock seconds are the phone's local time, as for `time=`. Send the list again after every change and on every connect. Up to 512 bytes |
 
 ### Reminders
 
 The app sets reminders with a date, a time, a short message, an optional "beep on the clip" tick (on by default) and an optional "repeat every N minutes/hours/days" (5 minutes to 1 year). The clip keeps the list in flash, so it works without the phone. When one is due, and it has sound on, it beeps (`SND_REMINDER`, repeated every 1.2 s for 5 s, follows Menu → Sound) and shows the message until the pad is tapped (or after a minute). A repeating one then moves on to its next time and stays in the list; a one-off is marked fired. It wakes from deep sleep for the next one (a timer, at most once a day). A reminder more than 5 minutes overdue when the list arrives is marked done without a beep (a repeating one just moves on to its next time). Menu → Reminders shows the upcoming ones. The phone shows its own notification at the same time, and moves a repeating reminder on to its next time too. The list is stored in flash under `list2`/`n2` (namespace `reminders`), so a list saved by the 3.3 firmware is ignored until the app sends it again. Lines sent as the older two fields are read as once, with sound on.
-
-### Browser settings page (optional)
-
-`phone/index.html` uses Web Bluetooth (Chrome on Android or a laptop) to show the clip's status and change settings, and in Wi-Fi mode to add Wi-Fi networks. Browsers only allow Bluetooth on `https://` pages, e.g. GitHub Pages. The app does the same job, so you only need this on a laptop or in Wi-Fi mode.
-
-### Wi-Fi mode extras: web page and OTA updates
-
-Only with `WIFI_MODE 1`. Once on Wi-Fi the clip serves **http://bagclip.local** (log in as `admin` with `ADMIN_PASSWORD`) with settings, the Wi-Fi list, play buttons and a firmware upload box. Arduino IDE can also upload over the air (**Tools → Port → bagclip at 192.168.x.x**). GitHub builds attach both `.bin` files (`bag_clip-firmware-ble` and `-wifi`).
-
-To read Spotify directly (no app connected), fill in `secrets.h`: create an app at developer.spotify.com/dashboard with redirect URI `http://127.0.0.1:8888/callback`, get a refresh token with scopes `user-read-currently-playing user-read-playback-state user-modify-playback-state`, and paste the client ID, secret and token. Controls then need Spotify Premium.
 
 ### Settings
 
@@ -422,27 +398,25 @@ Then look at `docs/images/greeting_1_preview.png`, `greeting_2_preview.png` and 
 | Info | Menu: version, phone link, which app is playing, phone battery, clip battery voltage |
 | Power off | Menu: deep sleep straight away (tap to turn on). The slide switch cuts the power completely |
 | Messages | Short pop-ups: "Next", "Previous", "Phone not connected", "Open the Bag Clip app" |
-| Wi-Fi mode only | Connecting / no Wi-Fi / Spotify error screens, OTA progress bar |
 
 ## Pre-flight checklist (do in order, before closing the case)
 
 - [ ] **1. USB & board:** plug in, select ESP32C3 Dev Module + USB CDC On Boot Enabled + Minimal SPIFFS partition, upload a blink/serial test. COM port shows up, upload clean.
-- [ ] **2. OLED & touch:** jumper-wire OLED + TTP223, flash `bag_clip` (with `BATT_FITTED 0`, the default). OLED shows "Bag Clip v3.0.1" then "Set me up!"; TTP223 LED lights when touched; holding it 1.5 s opens the menu (tap to move, hold to choose).
-- [ ] **3. App + Bluetooth:** install the app, do its three steps (PIN on the OLED), play a song in Spotify. Title, artist, album art and times within ~1 s; long titles scroll smoothly. Turn the phone screen off: the clip keeps updating. Hotspot and Wi-Fi can stay off.
-- [ ] **4. Touch, dim & sleep:** 1 tap pauses/plays, 2 taps skip, 3 taps go back (on the phone, within ~0.5 s). Pause: animated panda after 10 s (blinks, waves, yawns, smooth with no stutter), dims and freezes on the "zzz" picture after 8 s more, screen goes off 60 s after dimming (the next tap only turns it on), sleeps after 5 min. A tap while dimmed restarts the animation at full brightness. Tap → wakes, and the app reconnects within a few seconds.
+- [ ] **2. OLED & touch:** jumper-wire OLED + TTP223, flash `bag_clip` (with `BATT_FITTED 0`, the default). OLED shows "Bag Clip v3.4.0" then "Set me up!"; TTP223 LED lights when touched; holding it 1.5 s opens the menu (tap to move, hold to choose).
+- [ ] **3. App + Bluetooth:** install the app, do its three steps (PIN on the OLED), play a song in Spotify. Title, artist, album art and times within ~1 s; long titles scroll smoothly. Turn the phone screen off: the clip keeps updating.- [ ] **4. Touch, dim & sleep:** 1 tap pauses/plays, 2 taps skip, 3 taps go back (on the phone, within ~0.5 s). Pause: animated panda after 10 s (blinks, waves, yawns, smooth with no stutter), dims and freezes on the "zzz" picture after 8 s more, screen goes off 60 s after dimming (the next tap only turns it on), sleeps after 5 min. A tap while dimmed restarts the animation at full brightness. Tap → wakes, and the app reconnects within a few seconds.
 - [ ] **5. Battery:** USB unplugged, solder LiPo + TP4056 + switch + diode (stripe towards the ESP32) + the two resistors, remove the power LED (Step B3), set `BATT_FITTED 1` and flash, switch ON. Nothing warm, boots on battery, battery % shows; calibrate `BATT_CAL` against a multimeter. TP4056 LED red while charging / blue when full. Then plug USB into the ESP32 with the switch ON: the clip keeps running and nothing gets warm (the diode is doing its job).
 
 ## Build check
 
 There is no Arduino or Android toolchain in the cloud workspace, so `.github/workflows/build.yml` does it on GitHub for every push:
-- **Firmware**, twice: the default Bluetooth-only build and the Wi-Fi mode build (ESP32 core 3.1.1, NimBLE-Arduino 2.1.0, ArduinoJson 7.2.1, TJpg_Decoder 1.1.0, Minimal SPIFFS partition). Each `.bin` is attached.
-- **Android app**: `gradle assembleDebug` (Android Gradle Plugin 8.7, Kotlin 2.0, compileSdk 35, minSdk 26). The debug-signed APK is attached as `bag-clip-app`.
+- **Firmware**, twice: the 0.96" build (`ble`) and the 1.3" build (`ble-sh1106`) (ESP32 core 3.1.1, NimBLE-Arduino 2.1.0, Minimal SPIFFS partition). Each `.bin` is attached.
+- **Android app**: `gradle assembleDebug` (Android Gradle Plugin 8.7, Kotlin 2.0, compileSdk 35, minSdk 26). The debug-signed APK is attached as `bag-clip-app` (the fallback app). My petPanda is built in `phone-app-rn/` and published as `my-petpanda-app` and on the `app-latest` pre-release.
 
 A green check means it compiles; it doesn't test behaviour on real hardware or a real phone.
 
 ## Firmware notes (v3)
 
-- **Bluetooth only by default.** All Wi-Fi, HTTPS, Spotify, JPEG and web-server code is compiled out unless `WIFI_MODE 1`, which also frees a lot of RAM and flash.
+- **Bluetooth only.** The firmware has no Wi-Fi, HTTPS, Spotify, JPEG or web-server code.
 - **Taps go to the phone.** The clip sends `toggle`/`next`/`prev` as a BLE notification; the app calls play/pause/skip on the active media session (or sends a media key if no player is open, which resumes the last one). The play icon flips immediately and the phone's next update confirms it.
 - **Progress bar** is interpolated on the clip between updates; the app re-syncs the position on every play/pause/seek and every 30 s.
 - **Album art** is dithered on the phone (same Floyd–Steinberg + contrast stretch as v2's on-clip decoder), so the clip just copies 128 bytes.
@@ -455,14 +429,12 @@ A green check means it compiles; it doesn't test behaviour on real hardware or a
 ## Known risks / open questions
 
 - **Not tested on hardware or a phone yet.** Library APIs (NimBLE-Arduino 2.x, ESP32 core 3.x) are pinned in the build check; older versions (NimBLE 1.x, core 2.x) won't compile.
-- **Android only** for the Bluetooth-only mode (see "iPhone" above).
+- **Android only** (see "iPhone" above).
 - **Background killing:** some Android skins stop background apps despite notification access. If the clip stops updating with the phone screen off, set the app's battery use to *Unrestricted* (and *Autostart* on Xiaomi). If Android does unbind the app's listener, it asks to be reconnected straight away, and again whenever you open the app.
 - **Sideloaded app on Android 13+** needs *Allow restricted settings* before notification access can be switched on (see the app setup steps).
 - **Next up** only shows when the playing app shares its queue with Android. Many apps do; Spotify may or may not depending on version. Everything else works without it.
 - **Pairing a second phone / a new phone:** remove *BagClip* from the old phone's Bluetooth list and pair again from the new one. The clip keeps up to a few bonds.
-- **Memory (Wi-Fi mode):** Bluetooth + Wi-Fi + HTTPS together use a lot of the C3's 400 KB RAM. The firmware keeps only one HTTPS connection open at a time. If you see resets with "alloc failed" on the serial monitor, turn album art off first.
-- **Spotify certificates (Wi-Fi mode):** `certs.h` bundles 7 common root CAs. If every request fails with a TLS error, set `SPOTIFY_TLS_INSECURE 1` in `secrets.h` for a bench test and report it.
-- **Battery icon accuracy:** voltage-based, ±10 %. It reads a bit low under load (Wi-Fi mode especially) and a bit high while charging.
+- **Battery icon accuracy:** voltage-based, ±10 %. It reads a bit low under load and a bit high while charging.
 - **GPIO 8 is the SuperMini's onboard LED and a boot strapping pin.** With the OLED's pull-ups it boots fine; the LED may flicker with I2C traffic. GPIO 9 is the BOOT button, so don't hold it while powering on.
 - **Battery into the 5V pin through a diode:** the onboard regulator needs ~3.2 V+ at the 5V pin and the diode drops ~0.3 V, so the last ~10–15 % of the LiPo isn't usable (the clip sleeps at 3.5 V battery). An "ideal diode" chip would lose almost nothing, but needs SMD soldering.
 - **Bluetooth power:** advertising and the slow connection add a little drain while awake; both stop completely in deep sleep. Automatic light sleep between radio events would save more but isn't enabled in the stock Arduino core; a possible later improvement.

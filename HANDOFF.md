@@ -5,7 +5,7 @@ Paste this into a new chat (or say "read HANDOFF.md and PROJECT.md in aaronsunny
 **Never remove or delete anything (skills, files, features, branches, artifacts) without asking the user first.**
 
 ## Project
-ESP32-C3 "Now Playing" bag clip: 0.96" OLED shows the song playing on the phone; tap pad = play/pause/skip. **v3 = Bluetooth only** + a small Android app (`phone-app/`). Wi-Fi is an optional build flag (off). Source of truth: `PROJECT.md`. Repo: `aaronsunny007/esp32c3`, default branch `claude/project-thread-q67a4a`. PRs #1-#4 merged (#4 = birthday greeting).
+ESP32-C3 "Now Playing" bag clip: 0.96" OLED shows the song playing on the phone; tap pad = play/pause/skip. **v3 = Bluetooth only** + a small Android app (`phone-app/`). Wi-Fi is gone for good. Source of truth: `PROJECT.md`. Repo: `aaronsunny007/esp32c3`, default branch `claude/project-thread-q67a4a`. PRs #1-#4 merged (#4 = birthday greeting).
 
 ## Latest work (30 Nov): the app rebuilt in React Native ("My petPanda")
 - **Branch `claude/rn-app`.** New app in `phone-app-rn/` (Expo SDK 58, TypeScript, expo-router). The old Kotlin app in `phone-app/` stays untouched. The user chose "replace once it works", so **ask again before deleting `phone-app/`** after they've tested the new app on the Pixel.
@@ -44,7 +44,7 @@ App update stall after disconnect; PIN-only BLE pairing (unpaired links dropped 
 ## Parts
 **Ordered (₹868):** ESP32-C3 SuperMini HW-466AB (headers loose, must solder), blue 0.96" I2C OLED, red TTP223 (leave A/B pads open), TP4056 Type-C (check 6 pads), 450 mAh 602040 LiPo (40 mm long), SPDT slide switch, 4 mm heat-shrink, Walkers 10-in-1 soldering kit.
 
-**Status 29 Nov 2026:** stage 1 passed (Blink). User has the **1.3" SH1106** screen (pin order GND, VCC, SCL, SDA, read off the board 29 Dec 2026), so build with `OLED_TYPE OLED_SH1106` and order the **1.3" case**. The buzzer they bought is **active** (needs a passive one for tunes; or add an active-buzzer mode). No soldering iron yet: ESP32 header pins and OLED wires still to solder. Windows laptop: COM3–6 are Bluetooth, the ESP32 shows as COM7; Arduino IDE tends to auto-pick "ESP32 Family Device"/S3, so reselect ESP32C3 Dev Module.
+**Status 29 Nov 2026:** stage 1 passed (Blink). User has the **1.3" SH1106** screen (pin order not yet confirmed: 1.3" boards come in both orders, so wire by the printed labels), so build with `OLED_TYPE OLED_SH1106` and order the **1.3" case**. The buzzer they bought is **active** (needs a passive one for tunes; or add an active-buzzer mode). No soldering iron yet: ESP32 header pins and OLED wires still to solder. Windows laptop: COM3–6 are Bluetooth, the ESP32 shows as COM7; Arduino IDE tends to auto-pick "ESP32 Family Device"/S3, so reselect ESP32C3 Dev Module.
 
 **Still to buy (older list):** 400-point breadboard; jumper wire set with M-M, M-F, F-F; 1N5819 diodes; 2 × 100 kΩ resistors; metal badge clip; double-sided foam tape; Kapton/electrical tape (if kit has none); flux (if kit has none); optional 100 nF cap and multimeter; **passive piezo buzzer** (12 mm disc) + 100 Ω resistor for sound (GPIO 10); **1.3" SH1106 I2C 4-pin OLED** (bigger screen, same 128x64: firmware ready: `OLED_TYPE OLED_SH1106` in config.h, CI builds `bag_clip-firmware-ble-sh1106`; case a few mm bigger).
 
@@ -59,6 +59,8 @@ App update stall after disconnect; PIN-only BLE pairing (unpaired links dropped 
 - App install: Chrome on Pixel, sign in to GitHub → Actions → latest green "Build firmware and app" → artifact **bag-clip-app** → Files → Extract → install `app-debug.apk` → Settings → Apps → Bag Clip → ⋮ → Allow restricted settings → in app: Allow Bluetooth, Allow reading what's playing (skip Find my clip for now).
 
 ## Bench test wiring (Stage A, 9 wires)
+
+**Check GND and VCC on your own board first.** 1.3" boards come in both orders, so wire by the printed labels: GND → G, VCC/VDD → 3.3, SCL/SCK → GPIO 9, SDA → GPIO 8.
 ESP32 pins (USB-C at top) — left: 5V, G, 3.3, 4, 3, 2, 1, 0 · right: 5, 6, 7, 8, 9, 10, 20, 21.
 
 | # | From | To | Wire |
@@ -73,7 +75,7 @@ ESP32 pins (USB-C at top) — left: 5V, G, 3.3, 4, 3, 2, 1, 0 · right: 5, 6, 7,
 | 8 | blue − strip | TTP223 GND | M-F |
 | 9 | next to ESP32 3 | TTP223 I/O | M-F |
 
-Then flash `firmware/bag_clip` (ESP32C3 Dev Module, USB CDC On Boot Enabled, Minimal SPIFFS, `BATT_FITTED 0`): expect "Bag Clip v3.0.1" → "Set me up!".
+Then flash `firmware/bag_clip` (ESP32C3 Dev Module, USB CDC On Boot Enabled, Minimal SPIFFS, `BATT_FITTED 0`): expect "Bag Clip v3.4.0" → "Set me up!".
 
 ## Open / next
 1. User still finds the wiring confusing: last offer was a **simple flat top-down 2D drawing** (photo-like breadboard view, big labels) added to the guide. Ask which part is unclear (pin names, breadboard strips, or how wires plug in).

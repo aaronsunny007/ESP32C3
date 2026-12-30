@@ -2,7 +2,7 @@
 
 A wearable clip that shows the song playing on your phone on a 0.96" OLED, with black-and-white album art, what's next, elapsed/total time and a battery gauge. Tap once to play/pause, twice to skip, three times to go back. When nothing plays it shows a small animated panda (or any GIF you convert with `tools/gif_to_frames.py`), dims, and then sleeps (tap to wake).
 
-**Bluetooth only:** the clip connects to your Android phone over Bluetooth Low Energy. No Wi-Fi, no phone hotspot, no Spotify keys. The Bag Clip app on the phone sends the song (from Spotify or any music app) and handles the play/skip taps. Wi-Fi (OTA updates, web page) is an optional build setting, off by default. iPhone can't run the companion app; see `PROJECT.md`.
+**Bluetooth only:** the clip connects to your Android phone over Bluetooth Low Energy. No Wi-Fi, no phone hotspot, no Spotify keys. The Bag Clip app on the phone sends the song (from Spotify or any music app) and handles the play/skip taps. iPhone can't run the companion app; see `PROJECT.md`.
 
 Built on an ESP32-C3 SuperMini with a TTP223 touch sensor, powered by a 450 mAh LiPo and a TP4056 USB-C charger.
 
@@ -13,7 +13,6 @@ Built on an ESP32-C3 SuperMini with a TTP223 touch sensor, powered by a 450 mAh 
 | [`PROJECT.md`](PROJECT.md) | Parts, wiring (including the battery divider), safety rules, how the phone link works, app setup, Bluetooth protocol, settings, pre-flight checklist and status |
 | [`firmware/bag_clip/`](firmware/bag_clip/) | The firmware |
 | [`phone-app/`](phone-app/) | The Bag Clip Android app (Kotlin) |
-| [`phone/index.html`](phone/index.html) | Optional settings page in the browser over Bluetooth |
 | [`tools/png_to_bitmap.py`](tools/png_to_bitmap.py) | Turn any picture into the idle-screen bitmap |
 | [`docs/Spotify_Bag_Clip_Complete_Guide_v6.pdf`](docs/Spotify_Bag_Clip_Complete_Guide_v6.pdf) | The original build guide |
 
@@ -21,7 +20,7 @@ Built on an ESP32-C3 SuperMini with a TTP223 touch sensor, powered by a 450 mAh 
 
 1. Arduino IDE with the ESP32 core 3.x: board **ESP32C3 Dev Module**, **USB CDC On Boot: Enabled**, Partition Scheme **Minimal SPIFFS (1.9MB APP with OTA)**.
 2. Libraries: Adafruit SSD1306, Adafruit GFX, NimBLE-Arduino 2.x. Open `firmware/bag_clip/bag_clip.ino` and upload. No `secrets.h` needed.
-3. On GitHub, **Actions → Build firmware and app →** latest run → download **bag-clip-app**, and install `app-debug.apk` on your Android phone.
+3. **Install the phone app.** Main: **My petPanda**, still being tested: https://github.com/aaronsunny007/ESP32C3/releases/download/app-latest/my-petpanda.apk (sign in to GitHub in Chrome first). Fallback: on GitHub, **Actions → Build firmware and app →** latest run → download **bag-clip-app**, and install `app-debug.apk` (the older Bag Clip app in `phone-app/`).
 4. In the app: allow Bluetooth, allow reading what's playing, then **Find my clip** and type the PIN shown on the clip.
 5. Play a song.
 
