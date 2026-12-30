@@ -227,7 +227,7 @@ A linked project has either:
 
 Not needed when `VERCEL_ORG_ID` + `VERCEL_PROJECT_ID` are both set in the environment.
 
-**Do NOT** run `vercel project inspect` or `vercel link` in an unlinked directory to detect state — they will interactively prompt or silently link as a side-effect. `vercel ls` is safe (in an unlinked directory it defaults to showing all deployments for the scope). `vercel whoami` is safe anywhere.
+**Check for a `.vercel/` folder first** (unless `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` are both set). If it is missing, **do NOT** use `vercel project inspect`, `vercel ls`, or `vercel link` to detect state: without a `.vercel/` config they will interactively prompt (or with `--yes`, silently link as a side-effect). `vercel whoami` is safe to run anywhere.
 
 ## Managing Environment Variables
 
